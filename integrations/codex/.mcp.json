@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "tokenops": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["${PLUGIN_ROOT}/scripts/tokenops_mcp.py"],
+      "env_vars": ["PLUGIN_DATA"]
+    }
+  }
+}

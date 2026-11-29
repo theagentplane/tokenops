@@ -1,0 +1,68 @@
+{
+  "description": "TokenOps local usage measurement and opt-in saver adapters.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" SessionStart",
+            "commandWindows": "py -3 \"${PLUGIN_ROOT}\\scripts\\tokenops_hook.py\" SessionStart",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" UserPromptSubmit",
+            "commandWindows": "py -3 \"${PLUGIN_ROOT}\\scripts\\tokenops_hook.py\" UserPromptSubmit",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" PreToolUse",
+            "commandWindows": "py -3 \"${PLUGIN_ROOT}\\scripts\\tokenops_hook.py\" PreToolUse",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" PostToolUse",
+            "commandWindows": "py -3 \"${PLUGIN_ROOT}\\scripts\\tokenops_hook.py\" PostToolUse",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PostModelRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" PostModelRequest",
+            "commandWindows": "py -3 \"${PLUGIN_ROOT}\\scripts\\tokenops_hook.py\" PostModelRequest",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

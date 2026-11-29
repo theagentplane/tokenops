@@ -1,0 +1,8 @@
+{
+  "name": "tokenops",
+  "version": "0.2.0",
+  "description": "Give Codex a task-ranked code map, exact evidence expansion, and local saver policies.",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "hooks": "./hooks/hooks.json"
+}

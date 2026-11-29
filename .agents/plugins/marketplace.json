@@ -1,0 +1,17 @@
+{
+  "name": "tokenops-codex",
+  "plugins": [
+    {
+      "name": "tokenops",
+      "source": { "source": "local", "path": "./integrations/codex" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity",
+      "interface": {
+        "displayName": "TokenOps",
+        "shortDescription": "Give Codex a compact code map with exact evidence on demand.",
+        "longDescription": "Built-in task-ranked code maps, hash-checked source expansion, local usage reporting, and opt-in saver experiments.",
+        "developerName": "TokenOps"
+      }
+    }
+  ]
+}
