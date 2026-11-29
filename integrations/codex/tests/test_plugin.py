@@ -188,6 +188,13 @@ def test_mcp_tools_expose_usage_and_mode_controls(monkeypatch: pytest.MonkeyPatc
         "saver_mode",
         "saver_status",
     }
+    code_tool = next(tool for tool in listed["result"]["tools"] if tool["name"] == "code_context")
+    assert code_tool["inputSchema"]["properties"]["scope_mode"]["enum"] == ["auto", "all"]
+    assert "falls back to unweighted repo-wide ranking in the same call" in code_tool["description"]
+    expand_tool = next(
+        tool for tool in listed["result"]["tools"] if tool["name"] == "expand_context"
+    )
+    assert "range_complete" in expand_tool["description"]
     monkeypatch.setattr(rtk, "status", lambda: "available")
     changed = handle(
         {
@@ -216,13 +223,16 @@ def test_semantic_zoom_builds_ranked_map_and_expands_exact_source(
     (tmp_path / "unrelated.py").write_text("def render_home():\n    return 1\n", encoding="utf-8")
     (tmp_path / "middleware.py").write_text(
         "from typing import Any\nMAX_RETRIES = 3\nclass AuthMiddleware:\n"
+        "    # Preserve the wire field order consumed by old clients.\n"
         "    def reconcile_wire_frame(self, frame: Any):\n"
         "        # streaming token budget overflow is normalized here\n"
         "        return frame\n",
         encoding="utf-8",
     )
     (tmp_path / "auth.ts").write_text(
-        "export const validateSession = (token) => { return token; };\n", encoding="utf-8"
+        "// Token rotation order is security-sensitive.\n"
+        "export const validateSession = (token) => { return token; };\n",
+        encoding="utf-8",
     )
     ignored = tmp_path / "node_modules"
     ignored.mkdir()
@@ -259,11 +269,87 @@ def test_semantic_zoom_builds_ranked_map_and_expands_exact_source(
     assert any(anchor["source"] == "from typing import Any" for anchor in anchors)
     assert any(anchor["source"] == "MAX_RETRIES = 3" for anchor in anchors)
     assert any(anchor["kind"] == "enclosing_class" for anchor in anchors)
+    assert any(
+        anchor["source"] == "    # Preserve the wire field order consumed by old clients."
+        for anchor in anchors
+    )
     js_map = code_context.extract("validate session token", ".", 300)
     js_ref = next(item["ref_id"] for item in js_map["symbols"] if item["path"] == "auth.ts")
     assert code_context.expand(js_ref, ".")["source"] == (
         "export const validateSession = (token) => { return token; };"
     )
+    js_expansion = code_context.expand(js_ref, ".")
+    assert js_expansion["range_quality"] == "brace_balanced"
+    assert js_expansion["range_complete"] is True
+    assert any(
+        anchor["source"] == "// Token rotation order is security-sensitive."
+        for anchor in js_expansion["anchors"]
+    )
+
+    (tmp_path / "defaults.ts").write_text(
+        "export function normalize(options: { token: string } = { token: '}' }) {\n"
+        "    const result = { value: options.token };\n"
+        "    return result;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    defaults_map = code_context.extract("normalize token options", ".", 400)
+    defaults_ref = next(
+        item["ref_id"] for item in defaults_map["symbols"] if item["name"] == "normalize"
+    )
+    defaults_expansion = code_context.expand(defaults_ref, ".")
+    assert defaults_expansion["end_line"] == 4
+    assert "return result;" in defaults_expansion["source"]
+
+    (tmp_path / "returns.ts").write_text(
+        "export function makeContext(): { token: string } {\n"
+        "    const result = { token: 'sample' };\n"
+        "    return result;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    returns_map = code_context.extract("make context token", ".", 400)
+    returns_ref = next(
+        item["ref_id"] for item in returns_map["symbols"] if item["name"] == "makeContext"
+    )
+    returns_expansion = code_context.expand(returns_ref, ".")
+    assert returns_expansion["end_line"] == 4
+    assert "return result;" in returns_expansion["source"]
+
+    (tmp_path / "SessionClient.java").write_text(
+        "public class SessionClient {\n"
+        "    /** Preserve rotation order for refresh-token safety. */\n"
+        "    public String rotate(String token) {\n"
+        "        if (token != null) { return \"}\"; }\n"
+        "        return token;\n"
+        "    }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    java_map = code_context.extract("rotate refresh token safely", ".", 500)
+    java_method = next(
+        item
+        for item in java_map["symbols"]
+        if item["path"] == "SessionClient.java" and item["name"] == "rotate"
+    )
+    java_expansion = code_context.expand(java_method["ref_id"], ".")
+    assert java_expansion["source"].startswith("    public String rotate")
+    assert java_expansion["end_line"] == 6
+    assert any(
+        "Preserve rotation order" in anchor["source"]
+        for anchor in java_expansion["anchors"]
+    )
+
+    (tmp_path / "raw.rs").write_text(
+        'pub fn raw_payload() {\n    let data = r#"{ not a block }"#;\n}\n',
+        encoding="utf-8",
+    )
+    raw_map = code_context.extract("raw payload data", ".", 400)
+    raw = next(item for item in raw_map["symbols"] if item["name"] == "raw_payload")
+    raw_expansion = code_context.expand(raw["ref_id"], ".")
+    assert raw_expansion["range_quality"] == "line"
+    assert raw_expansion["range_complete"] is False
+    assert "Only the declaration line" in raw_expansion["range_warning"]
     with pytest.raises(ValueError, match="past the end"):
         code_context.expand(ref, ".", offset=1000)
     with pytest.raises(ValueError, match="line_count"):
@@ -295,6 +381,50 @@ def test_semantic_zoom_marks_scan_caps(tmp_path: Path, monkeypatch: pytest.Monke
     assert result["scan_limited"] is True
 
 
+def test_semantic_zoom_marks_unparseable_python_ranges_incomplete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "broken.py").write_text(
+        "def broken(:\n    marker = {'brace': True}\n\ndef later():\n    return 1\n",
+        encoding="utf-8",
+    )
+
+    result = code_context.extract("broken marker", ".", 300)
+    broken = next(item for item in result["symbols"] if item["name"] == "broken")
+    expanded = code_context.expand(broken["ref_id"], ".")
+    assert expanded["range_quality"] == "line"
+    assert expanded["range_complete"] is False
+    assert "inspect surrounding source" in expanded["range_warning"]
+
+
+def test_semantic_zoom_reuses_index_and_invalidates_it_on_stale_reference(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    source_path = tmp_path / "worker.py"
+    source_path.write_text("def process_job():\n    return 'old'\n", encoding="utf-8")
+    original_symbols = code_context._symbols
+    parsed_files = 0
+
+    def count_symbols(path: Path, source: str) -> list[dict]:
+        nonlocal parsed_files
+        parsed_files += 1
+        return original_symbols(path, source)
+
+    monkeypatch.setattr(code_context, "_symbols", count_symbols)
+    first = code_context.extract("process job", ".", 300)
+    code_context.extract("process job", ".", 300)
+    assert parsed_files == 1
+
+    source_path.write_text("def process_job():\n    return 'new'\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="content hash mismatch"):
+        code_context.expand(first["symbols"][0]["ref_id"], ".")
+    updated = code_context.extract("process job", ".", 300)
+    assert parsed_files == 2
+    assert code_context.expand(updated["symbols"][0]["ref_id"], ".")["source"].endswith("'new'")
+
+
 def test_semantic_zoom_prefers_implementation_unless_query_asks_for_tests(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -321,6 +451,77 @@ def test_semantic_zoom_prefers_implementation_unless_query_asks_for_tests(
 
     test_result = code_context.extract("test model request input and output tokens", ".", 300)
     assert test_result["symbols"][0]["name"].startswith("test_")
+
+
+def test_scope_aware_map_has_all_scopes_escape_hatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    for index in range(7):
+        package = tmp_path / f"decoy{index}"
+        package.mkdir()
+        (package / "quota.py").write_text(
+            "def reconcile_account_quota(): pass\n"
+            "def apply_account_quota(): pass\n"
+            "def reconcile_account_limits(): pass\n",
+            encoding="utf-8",
+        )
+    target = tmp_path / "zz_target"
+    target.mkdir()
+    (target / "quota.py").write_text(
+        "def reconcile_account_quota(): pass\n", encoding="utf-8"
+    )
+
+    automatic = code_context.extract("reconcile account quota", ".", 2000)
+    assert len(automatic["scopes"]) >= 8
+    target_auto = next(
+        item for item in automatic["symbols"] if item["path"] == "zz_target/quota.py"
+    )
+    assert target_auto["scope_relation"] == "cross-package"
+    assert automatic["cross_package_matches"] > 0
+    assert automatic["scope_fallback"] is True
+    assert "increase budget or use scope_mode='all'" in automatic["scope_hint"]
+    assert automatic["scope_mode"] == "auto"
+
+    complete = code_context.extract("reconcile account quota", ".", 2000, "all")
+    assert "zz_target/quota.py" in {item["path"] for item in complete["symbols"]}
+    assert any(item["path"] == "zz_target" and item["searched"] for item in complete["scopes"])
+    mcp_result = handle(
+        {
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "tools/call",
+            "params": {
+                "name": "code_context",
+                "arguments": {
+                    "query": "reconcile account quota",
+                    "repo_path": ".",
+                    "budget": 1000,
+                    "scope_mode": "all",
+                },
+            },
+        }
+    )
+    assert not mcp_result["result"]["isError"]
+    assert json.loads(mcp_result["result"]["content"][0]["text"])["scope_mode"] == "all"
+
+
+def test_scope_aware_map_uses_package_manifests(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    repository = tmp_path / "mono"
+    for package_name in ("alpha", "beta"):
+        package = repository / "packages" / package_name
+        (package / "src").mkdir(parents=True)
+        (package / "package.json").write_text("{}", encoding="utf-8")
+        (package / "src" / "index.js").write_text(
+            f"export function rotate_{package_name}_quota() {{ return 'quota'; }}\n",
+            encoding="utf-8",
+        )
+
+    result = code_context.extract("rotate quota", "mono", 500, "all")
+    scopes = {scope["path"] for scope in result["scopes"]}
+    assert "packages/alpha" in scopes
+    assert "packages/beta" in scopes
 
 
 def test_semantic_zoom_rejects_symlinked_source(

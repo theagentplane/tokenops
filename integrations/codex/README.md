@@ -33,10 +33,20 @@ Restart Codex, then review and trust the plugin hooks in `/hooks` (CLI) or Setti
 Ask Codex to use the TokenOps skill, or call its tools directly:
 
 - `code_context` builds a task-ranked code map for Python, JavaScript/TypeScript, Go, Rust, Java,
-  Ruby, PHP, C#, and C/C++. It is built in, local, and read-only.
+  Ruby, PHP, C#, and C/C++. It is built in, local, and read-only. Its default `scope_mode="auto"`
+  discovers package roots from common language manifests (with a path-based fallback), ranks them
+  by confidence, gives similarly relevant scopes priority, and retains matches from other
+  packages. If confidence is weak or an outside candidate is close to the best preferred-scope
+  match, auto disables the boost and ranks repo-wide in the same call. The response lists ranked
+  scopes, marks cross-package symbols, and explains strong matches omitted by the output budget.
+  Use `scope_mode="all"` to rank every package equally, especially when tracing callers/callees or
+  shared interfaces.
 - `expand_context` expands one map reference into exact current source. Python symbols include
   their AST range plus bounded import, module-constant, and enclosing-class anchors; other
-  languages expand the cited declaration line. Large ranges page in slices. Python body terms
+  supported brace languages use balanced-brace ranges and attached rationale comments. Check
+  `range_quality`, `range_complete`, and `range_warning`: brace ranges are heuristic, and syntax
+  that cannot be safely delimited falls back to a declaration line. Large ranges page in slices.
+  Python body terms
   contribute weakly to ranking so conceptual queries can match descriptions inside functions;
   this remains lexical retrieval, not semantic search.
 - `usage_report` — aggregate token usage and experiment results for the last 30 days (change
@@ -79,19 +89,28 @@ Run the 20-task local retrieval pilot with:
 python integrations/codex/scripts/benchmark_semantic_zoom.py
 ```
 
+The 20 checked-in tasks are the development set. Run the separate 15-case structural stress check
+with:
+
+```text
+python integrations/codex/scripts/benchmark_scope_generalization.py
+```
+
+That held-out check uses generated flat-package and 30-sibling-package fixtures to exercise the
+scope fallback; it is not a benchmark on an independent production repository.
+
 It compares a direct read of the annotated target file with the actual MCP map-and-expand loop,
 reporting exact response characters, top-1/top-5 target retrieval, tool calls, and local retrieval
 time. The tasks are drawn from this repository. It does not call a model or measure billed tokens,
 agent latency, or task completion; use it to find ranking regressions, not as a savings claim.
 
-Current pilot (20 manually labeled tasks): scanning the full repository found the target symbol at
-rank 1 in 2/20 tasks and in the top five in 9/20. Restricting `repo_path` to `integrations/codex`
-found it at rank 1 in 12/20 and in the top five in 19/20. Median response-character reduction was
-29.5% repo-wide and 32.8% in the scoped run, but the map-plus-expand path made two MCP calls for
-each selected result. Median local tool time was 461 ms repo-wide and 44 ms scoped, versus less than
-1 ms for the direct file-read baseline. This is an early retrieval diagnostic, not evidence that
-the feature saves end-to-end cost; broad-repository retrieval still needs work. When the task
-clearly belongs to a package, pass that package as `repo_path` to improve precision.
+Current pilot (20 manually labeled tasks) compares scope-aware `auto`, unrestricted `all`, and
+`auto` with `repo_path="integrations/codex"`. It reports both symbol recall and whether the target
+package appears among the top-ranked scopes. This is an early retrieval diagnostic, not evidence
+that the feature saves end-to-end cost; map-and-expand uses two MCP calls, and measured local
+retrieval time excludes model inference and agent round-trip latency. Run the benchmark for current
+numbers. Use `scope_mode="all"` when the task likely crosses package boundaries, and narrow
+`repo_path` when the task clearly belongs to a known package.
 
 Task: Find where model request token usage is aggregated. `code_context` ran against the full
 TokenOps repository (scan limit not reached) with an 800-token budget. It selected

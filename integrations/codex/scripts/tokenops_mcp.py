@@ -11,13 +11,14 @@ from tokenops_codex import code_context, rtk, store, usage
 TOOLS = [
     {
         "name": "code_context",
-        "description": "Build a bounded local task-ranked code map with hash-checked source references. Use for unfamiliar or large code areas; for a known file under about 150 lines, a direct read is usually faster and preserves its full context. Read-only, no extra binary. Check scan_limited and results_truncated before relying on completeness.",
+        "description": "Build a bounded local task-ranked code map with hash-checked source references. Auto (default) discovers package boundaries from manifests where available, ranks scopes by confidence, boosts similarly relevant scopes, and retains cross-package matches. If confidence is weak or an outside candidate is close to the best preferred-scope result, it falls back to unweighted repo-wide ranking in the same call. Use all when tracing callers/callees across packages or refactoring shared interfaces; it ranks packages equally. Use for unfamiliar or large code areas; for a known file under about 150 lines, a direct read is usually faster. Read-only. Check scope_hint, scan_limited, results_truncated, and scopes.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "minLength": 1},
                 "repo_path": {"type": "string", "default": "."},
                 "budget": {"type": "integer", "minimum": 100, "maximum": 5000, "default": 800},
+                "scope_mode": {"type": "string", "enum": ["auto", "all"], "default": "auto"},
             },
             "required": ["query"],
             "additionalProperties": False,
@@ -25,7 +26,7 @@ TOOLS = [
     },
     {
         "name": "expand_context",
-        "description": "Expand one code_context reference into exact current source. Rejects stale references and limits each slice to 80 lines.",
+        "description": "Expand one code_context reference into current source and attached comments. Rejects stale references and limits each slice to 80 lines. Check range_quality, range_complete, and range_warning: Python uses AST ranges, common brace languages use a brace-balanced heuristic, and unsupported syntax returns only a declaration line. Do not edit from an incomplete range; read or expand exact source first.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -123,6 +124,7 @@ def _call(request_id: Any, params: dict[str, Any]) -> dict[str, Any]:
                 arguments.get("query", ""),
                 arguments.get("repo_path", "."),
                 arguments.get("budget", 800),
+                arguments.get("scope_mode", "auto"),
             )
         elif name == "expand_context":
             result = code_context.expand(

@@ -18,6 +18,7 @@ from typing import Any
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
+from tokenops_codex import code_context  # noqa: E402
 from tokenops_mcp import handle  # noqa: E402
 
 REPO = SCRIPT_DIR.parents[2]
@@ -63,11 +64,13 @@ def _call(name: str, arguments: dict[str, Any], request_id: int) -> str:
     return response["result"]["content"][0]["text"]
 
 
-def _run_scope(scope_name: str, repo_path: str) -> list[dict[str, Any]]:
+def _run_scope(scope_name: str, repo_path: str, scope_mode: str = "auto") -> list[dict[str, Any]]:
     previous = Path.cwd()
     os.chdir(REPO)
     rows = []
     try:
+        scope_root = (REPO / repo_path).resolve()
+        _, _, package_roots = code_context._files(scope_root)
         for case_id, query, target_path, target_symbol in TASKS:
             started = time.perf_counter()
             baseline_source = (REPO / target_path).read_text(encoding="utf-8")
@@ -81,10 +84,17 @@ def _run_scope(scope_name: str, repo_path: str) -> list[dict[str, Any]]:
             )
             map_text = _call(
                 "code_context",
-                {"query": query, "repo_path": repo_path, "budget": BUDGET},
+                {
+                    "query": query,
+                    "repo_path": repo_path,
+                    "budget": BUDGET,
+                    "scope_mode": scope_mode,
+                },
                 1,
             )
-            entries = json.loads(map_text)["symbols"]
+            context_map = json.loads(map_text)
+            entries = context_map["symbols"]
+            target_scope = code_context._package_scope(map_target_path, package_roots)
             selected = entries[0] if entries else None
             expand_text = ""
             if selected:
@@ -107,6 +117,7 @@ def _run_scope(scope_name: str, repo_path: str) -> list[dict[str, Any]]:
             rows.append(
                 {
                     "scope": scope_name,
+                    "scope_mode": scope_mode,
                     "case": case_id,
                     "target": f"{target_path}:{target_symbol}",
                     "baseline_chars": len(baseline_source),
@@ -117,6 +128,15 @@ def _run_scope(scope_name: str, repo_path: str) -> list[dict[str, Any]]:
                     ),
                     "top1": selected_target,
                     "top5": top_five_target,
+                    "target_scope": target_scope,
+                    "scope_top1": bool(
+                        context_map.get("scopes")
+                        and context_map["scopes"][0]["path"] == target_scope
+                    ),
+                    "scope_top5": any(
+                        item["path"] == target_scope
+                        for item in context_map.get("scopes", [])[:5]
+                    ),
                     "selected": (
                         f"{selected['path']}:{selected['name']}" if selected else None
                     ),
@@ -137,6 +157,12 @@ def _summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "summary": {
             "top1_recall": round(sum(row["top1"] for row in rows) / len(rows), 3),
             "top5_recall": round(sum(row["top5"] for row in rows) / len(rows), 3),
+            "scope_top1_recall": round(
+                sum(row["scope_top1"] for row in rows) / len(rows), 3
+            ),
+            "scope_top5_recall": round(
+                sum(row["scope_top5"] for row in rows) / len(rows), 3
+            ),
             "median_character_reduction_pct": round(statistics.median(reductions), 1),
             "cases_with_fewer_response_chars": sum(
                 row["character_reduction_pct"] > 0 for row in rows
@@ -156,8 +182,9 @@ def _summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 def run() -> dict[str, Any]:
     scopes = {
-        "repository": ".",
-        "codex-integration": "integrations/codex",
+        "repository-auto": (".", "auto"),
+        "repository-all": (".", "all"),
+        "codex-integration-auto": ("integrations/codex", "auto"),
     }
     return {
         "benchmark": "semantic-zoom-local-pilot",
@@ -170,8 +197,8 @@ def run() -> dict[str, Any]:
             "no model calls, billed tokens, tool-schema overhead, or agent round-trip latency",
         ],
         "scopes": {
-            name: _summarize(_run_scope(name, repo_path))
-            for name, repo_path in scopes.items()
+            name: _summarize(_run_scope(name, repo_path, scope_mode))
+            for name, (repo_path, scope_mode) in scopes.items()
         },
     }
 
