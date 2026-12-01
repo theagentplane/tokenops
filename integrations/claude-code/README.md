@@ -44,6 +44,14 @@ In Claude Code:
 Then run `/tokenops:doctor` (last 7 days; `/tokenops:doctor 30` for 30). Needs Python 3.9+ on
 your PATH; nothing to `pip install`.
 
+Or, without installing anything, from any terminal with [uv](https://docs.astral.sh/uv/):
+
+```
+uvx tokenops doctor
+```
+
+(The `tokenops` package on PyPI is this CLI; the agent governance library is `agent-tokenops`.)
+
 ## Reading the report
 
 - **Prompts.** One prompt you type can make many model calls (tool use, subagents). They are all
@@ -57,7 +65,7 @@ your PATH; nothing to `pip install`.
   the same number: the cache writes of those calls.
 - **5-hour windows** are estimated from your first prompt in each, not read from Anthropic's
   meter. The cheaper costs are estimates: only the calls a break made expensive are re-priced.
-- **Sharing a screenshot?** From a terminal, `tokenops doctor --redact` hides your prompts and
+- **Sharing a screenshot?** From a terminal, `uvx tokenops doctor --redact` hides your prompts and
   project names ("project A", "project B").
 
 ## Saver mode

@@ -1,0 +1,36 @@
+# The Claude Code plugin's CLI as a small PyPI package, so `uvx tokenops why` runs without
+# installing the plugin (ADR 0012). Standard library only; the plugin itself does not use this file.
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tokenops"
+version = "0.2.0"
+description = "Which prompts ate your Claude Code limit, and why? Read from your own session logs."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+authors = [{ name = "Susheem Koul" }, { name = "Tisha Chawla" }]
+keywords = ["claude", "claude-code", "tokens", "usage", "rate-limit", "prompt-cache"]
+classifiers = [
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/theagentplane/tokenops/tree/main/integrations/claude-code"
+Repository = "https://github.com/theagentplane/tokenops"
+
+[project.scripts]
+tokenops = "tokenops_cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "scripts" }
+packages = ["tokenops_cc"]
+py-modules = ["tokenops_cli"]
+
+[tool.setuptools.package-data]
+tokenops_cc = ["prices.json"]
