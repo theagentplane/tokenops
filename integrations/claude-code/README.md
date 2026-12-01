@@ -65,6 +65,8 @@ uvx tokenops doctor
   the same number: the cache writes of those calls.
 - **5-hour windows** are estimated from your first prompt in each, not read from Anthropic's
   meter. The cheaper costs are estimates: only the calls a break made expensive are re-priced.
+- **Share yours.** The report ends with one line you can paste as is: your headline share and the
+  command, with no prompts, project names or dollars.
 - **Sharing a screenshot?** From a terminal, `uvx tokenops doctor --redact` hides your prompts and
   project names ("project A", "project B").
 

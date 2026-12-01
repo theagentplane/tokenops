@@ -113,3 +113,15 @@ def test_forked_session_is_counted_once(tmp_path):
 def test_nothing_to_show(tmp_path):
     assert find(str(tmp_path), days=7) == ([], [])
     assert "No Claude Code usage" in render(diagnose(str(tmp_path), days=7))
+
+
+def test_share_line_has_the_finding_and_nothing_private(tmp_path):
+    from tokenops_cc.doctor import share_line
+
+    _session(tmp_path / "p" / "s.jsonl", _break_session())
+    d = diagnose(str(tmp_path), days=7)
+    line = share_line(d)
+    assert "of my Claude Code usage went to coming back after breaks" in line
+    assert line.endswith("What's yours? uvx tokenops doctor")
+    assert "login" not in line and "shop-api" not in line and "$" not in line
+    assert line in render(d, redact=True)
