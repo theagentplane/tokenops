@@ -140,8 +140,18 @@ ControlPlaneClient`); the budget then lives in the plane and is shared across pr
 
 ## 🩺 Claude Code: why am I hitting my limit?
 
-Using Claude Code? One command shows where your usage goes and what to change, from your own
-session logs, on your machine:
+Using Claude Code? One command names the prompts that used your limit, why each one cost so much,
+and the cheaper move. It reads your session logs on your machine and sends nothing:
+
+```
+uvx tokenops doctor
+```
+
+On one developer's last 7 days, 37% of usage went to coming back after a break: the prompt cache
+had expired, so the next message wrote the whole conversation to the cache again at 2x the input
+price. One such prompt cost $7.41 at API list prices; with `/compact` before leaving, about $0.52.
+
+As a Claude Code plugin:
 
 ```
 /plugin marketplace add theagentplane/tokenops
@@ -149,11 +159,9 @@ session logs, on your machine:
 /tokenops:doctor
 ```
 
-It splits your usage by cause (re-buying the cache after breaks, re-reading context, output) and
-tells you whether tools like caveman or RTK can help your kind of work. Then `/tokenops:saver on`
-makes your limit last longer, like Low Power Mode: it warns before an expensive message after a
-break, uses RTK only where it helps, and keeps caveman or RTK only if they measurably save you
-usage. [More](integrations/claude-code/README.md).
+Then `/tokenops:saver on` makes your limit last longer, like Low Power Mode: it warns before an
+expensive message after a break, uses RTK only where it helps, and keeps caveman or RTK only if
+they measurably save you usage. [More](integrations/claude-code/README.md).
 
 ## 🐳 Quickdeploy
 
