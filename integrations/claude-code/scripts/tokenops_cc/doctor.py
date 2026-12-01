@@ -66,8 +66,11 @@ def _write_usd(model: str, usage: dict) -> float:
     return (w5m * CACHE_WRITE_5M + w1h * CACHE_WRITE_1H) * price_for(model)[0]["input"] / 1e6
 
 
-def _scan_tools(path: str) -> tuple[int, int, tuple[int, ...] | None]:
-    """Tool output chars, the part from RTK-compactable shell commands, newest Claude Code version."""
+def _scan_tools(path: str, seen: set[str]) -> tuple[int, int, tuple[int, ...] | None]:
+    """Tool output chars, the part from RTK-compactable shell commands, newest Claude Code version.
+
+    ``seen`` holds tool_use ids already counted in another file (forked sessions copy them).
+    """
     bash: dict[str, str] = {}
     total = rtk = 0
     version = None
@@ -87,6 +90,10 @@ def _scan_tools(path: str) -> tuple[int, int, tuple[int, ...] | None]:
                 if b.get("type") == "tool_use" and b.get("name") == "Bash":
                     bash[b.get("id", "")] = str((b.get("input") or {}).get("command", ""))
                 elif b.get("type") == "tool_result":
+                    tid = b.get("tool_use_id", "")
+                    if tid in seen:
+                        continue
+                    seen.add(tid)
                     c = b.get("content")
                     n = (
                         len(c)
@@ -105,20 +112,30 @@ def diagnose(projects_dir: str, days: int = 30, cwd: str | None = None) -> Diagn
     sessions = rebuys = tool_chars = rtk_chars = w5 = w1 = 0
     rebuy_usd = worst = 0.0
     version = None
-    for path in glob.glob(os.path.join(projects_dir, "*", "*.jsonl")):
+    # A forked or branched session starts with a copy of the parent's transcript, so the same
+    # responses appear in several files. Count each response id once across all files.
+    counted: set[str] = set()
+    counted_tools: set[str] = set()
+    for path in sorted(glob.glob(os.path.join(projects_dir, "*", "*.jsonl")), key=os.path.getmtime):
         if os.path.getmtime(path) < cutoff:
             continue
         ts = TranscriptState()
         update(ts, path)
-        if len(ts.responses) < 3:
+        new = {mid for mid in ts.responses if mid not in counted}
+        counted |= new
+        if len(new) < 3:
             continue
         sessions += 1
-        responses += ts.responses.values()
+        responses += [ts.responses[mid] for mid in new]
         main = sorted(
-            (r for r in ts.responses.values() if not r.sidechain), key=lambda r: r.ts or ""
+            ((mid, r) for mid, r in ts.responses.items() if not r.sidechain),
+            key=lambda x: x[1].ts or "",
         )
         prev = None
-        for r in main:
+        for mid, r in main:
+            if mid not in new:  # copied history: keep its time for gaps, count it nowhere
+                prev = _epoch(r.ts) or prev
+                continue
             a, b = write_tokens(r.usage)
             w5 += a
             w1 += b
@@ -134,7 +151,7 @@ def diagnose(projects_dir: str, days: int = 30, cwd: str | None = None) -> Diagn
                 rebuys += 1
                 worst = max(worst, usd)
             prev = t or prev
-        n, k, v = _scan_tools(path)
+        n, k, v = _scan_tools(path, counted_tools)
         tool_chars += n
         rtk_chars += k
         if v and (version is None or v > version):

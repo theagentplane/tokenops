@@ -89,3 +89,20 @@ def test_doctor_prices_rebuys_after_breaks(tmp_path):
     assert d.rebuy_usd == pytest.approx(200_000 * 4.0 * 2.0 / 1e6)
     text = render(d)
     assert "Re-buying context after breaks" in text and "/compact" in text
+
+
+def test_doctor_counts_a_forked_session_once(tmp_path):
+    parent = [
+        _assistant("m1", "2026-11-26T10:00:00Z", w1h=30_000),
+        _assistant("m2", "2026-11-26T10:01:00Z"),
+        _assistant("m3", "2026-11-26T12:30:00Z", w1h=200_000),  # back after 2.5 h
+    ]
+    _write(tmp_path / "p" / "parent.jsonl", parent)
+    alone = diagnose(str(tmp_path), days=36500)
+    # A fork copies the parent's history, then adds its own responses.
+    fork = parent + [_assistant(f"f{i}", f"2026-11-26T13:0{i}:00Z") for i in range(3)]
+    _write(tmp_path / "q" / "fork.jsonl", fork)
+    d = diagnose(str(tmp_path), days=36500)
+    assert d.sessions == 2
+    assert d.rebuys == alone.rebuys == 1
+    assert d.cost["responses"] == alone.cost["responses"] + 3
