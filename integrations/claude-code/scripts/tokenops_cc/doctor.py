@@ -146,6 +146,23 @@ def diagnose(projects_dir: str, days: int = 7, cwd: str | None = None, top: int 
     )
 
 
+def share_line(d: Diagnosis) -> str:
+    """One line a user can paste as is: their headline finding, no prompts, projects or dollars."""
+    total = d.cost["cost_usd"] or 1e-9
+    ask = "What's yours? uvx tokenops doctor"
+    if d.rebuy_usd / total >= LEAD_SHARE:
+        breaks = f"{100 * d.rebuy_usd / total:.0f}%"
+        return f"{breaks} of my Claude Code usage went to coming back after breaks. {ask}"
+    if d.top:
+        p = d.top[0]
+        return (
+            f"My most expensive Claude Code prompt cost {p.times_median:,.0f}x my typical one "
+            f"({p.cause.lower()}). {ask}"
+        )
+    reads = f"{100 * d.cost['cost_cache_read'] / total:.0f}%"
+    return f"{reads} of my Claude Code usage was re-reading the conversation. {ask}"
+
+
 def render(
     d: Diagnosis,
     redact: bool = False,
@@ -276,6 +293,7 @@ def render(
             "    /plugin marketplace add theagentplane/tokenops, then /tokenops:saver on",
         ]
     )
+    out += ["", paint("1", "  Share yours"), "  " + share_line(d)]
     out += [
         "",
         paint(

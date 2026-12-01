@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tokenops"
-version = "0.2.0"
+version = "0.2.1"
 description = "Which prompts ate your Claude Code limit, and why? Read from your own session logs."
 readme = "README.md"
 requires-python = ">=3.9"
