@@ -1,24 +1,35 @@
 # TokenOps for Claude Code
 
-**Why am I hitting my limit?** One command shows where your Claude Code usage goes and what to
-change, read from your own session logs on your machine.
+**Why am I hitting my limit?** One command names the prompts that cost you the most, says why,
+and what to change. Read from your own session logs, on your machine.
 
 ```
 /tokenops:doctor
 
-Why am I hitting my limit?   (last 30 days, 79 sessions, $5,041 at API list prices)
+  Why am I hitting my limit?   (last 7 days, 12 sessions, 304 prompts, $235 at API list prices)
 
-Where your usage goes
-   46%  Re-reading context every turn
-   35%  Re-buying context after breaks
-   10%  Claude's output
-    8%  Caching new context
+  37% of your Claude usage went to coming back after a break.
+  39 times the cache had expired, so Claude re-paid for the whole conversation.
+  /compact before you step away would have saved ~31%.
 
-What to change
-  1. Breaks cost you 35%: 672 times you came back to an expired cache ...
-  2. Re-reading is 46%: use /clear when you switch to an unrelated task.
-  3. Output is 10% of your usage, so caveman can save at most that ...
-  4. 3% of the tool output came from shell commands RTK can compact ...
+  Your 3 most expensive prompts  (9% of usage)
+
+  #2  Wed 21:56  project B  (prompt hidden)
+      █████████░░░░░░░░░░░ 44% of that 5-hour window  |  24x your typical prompt
+      CACHE EXPIRED  away 4h 45m, past the 1h cache: one call re-wrote your
+                     whole 965k-token conversation to the cache at 2x the input price
+      1 model call, paid $7.41  ->  /compact before leaving ~$0.52 (14x less) | /clear + note ~$0.27
+  ...
+  Where your usage goes
+     41%  Re-reading context every call
+     37%  Coming back after breaks (cache re-written)
+     12%  Claude's output
+     11%  Caching new context
+
+  What to change
+    1. Re-reading is 41%: every call reads the whole conversation again ... Use /clear when you
+       switch to an unrelated task.
+    2. Output is 12% of your usage, so a terse-output tool like caveman can save at most that ...
 ```
 
 ## Install
@@ -30,8 +41,24 @@ In Claude Code:
 /plugin install tokenops@tokenops
 ```
 
-Then run `/tokenops:doctor` (or `/tokenops:doctor 7` for the last 7 days). Needs Python 3.9+
-on your PATH; nothing to `pip install`.
+Then run `/tokenops:doctor` (last 7 days; `/tokenops:doctor 30` for 30). Needs Python 3.9+ on
+your PATH; nothing to `pip install`.
+
+## Reading the report
+
+- **Prompts.** One prompt you type can make many model calls (tool use, subagents). They are all
+  counted under the prompt that started them. The doctor shows the 3 most expensive prompts,
+  with the project they were typed in.
+- **Tokens** are the size of the whole conversation that one call sent, not a sum over calls.
+  Models with a 1M-token context can carry a conversation that long.
+- **CACHE EXPIRED** means the call came more than the cache lifetime (1 hour on a Claude plan,
+  5 minutes with an API key) after the previous one, and wrote most of the conversation to the
+  cache again at the cache-write price. The headline and the "Coming back after breaks" row are
+  the same number: the cache writes of those calls.
+- **5-hour windows** are estimated from your first prompt in each, not read from Anthropic's
+  meter. The cheaper costs are estimates: only the calls a break made expensive are re-priced.
+- **Sharing a screenshot?** From a terminal, `tokenops doctor --redact` hides your prompts and
+  project names ("project A", "project B").
 
 ## Saver mode
 
@@ -79,13 +106,14 @@ fails open.
 
 Claude Code writes every model response to `~/.claude/projects/*/*.jsonl`, often on several
 lines with the same message id. The doctor keeps the last line per response, includes subagent
-transcripts, and prices each response at Anthropic's list rates: input, output, cache reads,
+transcripts, counts a response once even when a forked session copies it, and prices each response at Anthropic's list rates: input, output, cache reads,
 and cache writes (1.25x input for the 5-minute cache, 2x for the 1-hour cache). Prices come from
 TokenOps' price book (`src/tokenops/framework/pricing.py`).
 
-- **Re-buying context after breaks:** a cache write of 20,000+ tokens more than an hour after the
-  previous response. The cache had expired, so the whole conversation was written again.
-- **Re-reading context:** cache reads. Every turn reads the conversation again.
+- **Coming back after breaks:** a cache write of 20,000+ tokens, at least half the conversation,
+  more than the cache lifetime after the previous call. The cache had expired, so the whole
+  conversation was written again.
+- **Re-reading context:** cache reads. Every call reads the conversation again.
 - **Caveman and RTK advice** is a ceiling from your own usage mix (what share is output, what
   share of tool output came from shell commands RTK compacts), not a measured A/B.
 
