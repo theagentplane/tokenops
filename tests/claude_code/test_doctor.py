@@ -89,11 +89,11 @@ def test_doctor_prices_rebuys_after_breaks(tmp_path):
     assert (d.sessions, d.rebuys) == (1, 1)
     assert d.rebuy_usd == pytest.approx(200_000 * 4.0 * 2.0 / 1e6)
     text = render(d)
-    assert "Coming back after breaks" in text and "/compact" in text
+    assert "First message after a break" in text and "/compact" in text
     # one number for breaks: the headline and the usage row agree
     share = f"{100 * d.rebuy_usd / d.cost['cost_usd']:.0f}%"
-    assert f"{share} of your Claude usage went to coming back after a break" in text
-    assert re.search(rf"{share}\s+Coming back after breaks", text)
+    assert f"{share} of your Claude usage went to the first message after a break" in text
+    assert re.search(rf"{share}\s+First message after a break", text)
 
 
 def test_doctor_counts_a_forked_session_once(tmp_path):

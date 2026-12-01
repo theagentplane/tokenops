@@ -8,8 +8,8 @@ and what to change. Read from your own session logs, on your machine.
 
   Why am I hitting my limit?   (last 7 days, 12 sessions, 304 prompts, $235 at API list prices)
 
-  37% of your Claude usage went to coming back after a break.
-  39 times the cache had expired, so Claude re-paid for the whole conversation.
+  37% of your Claude usage went to the first message after a break.
+  39 times the cache had expired, so Claude reloaded the whole conversation.
   /compact before you step away would have saved ~31%.
 
   Your 3 most expensive prompts  (9% of usage)
@@ -22,7 +22,7 @@ and what to change. Read from your own session logs, on your machine.
   ...
   Where your usage goes
      41%  Re-reading context every call
-     37%  Coming back after breaks (cache re-written)
+     37%  First message after a break (cache reloaded)
      12%  Claude's output
      11%  Caching new context
 
@@ -61,7 +61,7 @@ uvx tokenops doctor
   Models with a 1M-token context can carry a conversation that long.
 - **CACHE EXPIRED** means the call came more than the cache lifetime (1 hour on a Claude plan,
   5 minutes with an API key) after the previous one, and wrote most of the conversation to the
-  cache again at the cache-write price. The headline and the "Coming back after breaks" row are
+  cache again at the cache-write price. The headline and the "First message after a break" row are
   the same number: the cache writes of those calls.
 - **5-hour windows** are estimated from your first prompt in each, not read from Anthropic's
   meter. The cheaper costs are estimates: only the calls a break made expensive are re-priced.
@@ -120,7 +120,7 @@ transcripts, counts a response once even when a forked session copies it, and pr
 and cache writes (1.25x input for the 5-minute cache, 2x for the 1-hour cache). Prices come from
 TokenOps' price book (`src/tokenops/framework/pricing.py`).
 
-- **Coming back after breaks:** a cache write of 20,000+ tokens, at least half the conversation,
+- **First message after a break:** a cache write of 20,000+ tokens, at least half the conversation,
   more than the cache lifetime after the previous call. The cache had expired, so the whole
   conversation was written again.
 - **Re-reading context:** cache reads. Every call reads the conversation again.

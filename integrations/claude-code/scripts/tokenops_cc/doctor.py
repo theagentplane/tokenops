@@ -2,7 +2,7 @@
 
 Read from your own transcripts, nothing estimated from benchmarks:
 
-* **Coming back after a break.** Claude Code caches the conversation. Once the cache expires
+* **The first message after a break.** Claude Code caches the conversation. Once the cache expires
   (1 hour on Claude plans, 5 minutes on an API key by default), the next call writes the whole
   conversation again, at 1.25x (5 min) or 2x (1 hour) the input price.
 * **The most expensive prompts,** with every model call each one led to (``prompts``).
@@ -152,7 +152,7 @@ def share_line(d: Diagnosis) -> str:
     ask = "What's yours? uvx tokenops doctor"
     if d.rebuy_usd / total >= LEAD_SHARE:
         breaks = f"{100 * d.rebuy_usd / total:.0f}%"
-        return f"{breaks} of my Claude Code usage went to coming back after breaks. {ask}"
+        return f"{breaks} of my Claude Code usage went to the first message after a break. {ask}"
     if d.top:
         p = d.top[0]
         return (
@@ -202,9 +202,8 @@ def render(
         out += [
             "  "
             + paint("1;31", pct(d.rebuy_usd))
-            + paint("1", " of your Claude usage went to coming back after a break."),
-            f"  {d.rebuys} times the cache had expired, so Claude re-paid for the whole"
-            " conversation.",
+            + paint("1", " of your Claude usage went to the first message after a break."),
+            f"  {d.rebuys} times the cache had expired, so Claude reloaded the whole conversation.",
             "  " + paint("1;32", break_fix),
             "",
         ]
@@ -224,7 +223,7 @@ def render(
 
     growth = max(0.0, c["cost_cache_write"] - d.rebuy_usd)
     rows = [
-        ("Coming back after breaks (cache re-written)", d.rebuy_usd),
+        ("First message after a break (cache reloaded)", d.rebuy_usd),
         ("Re-reading context every call", c["cost_cache_read"]),
         ("Caching new context", growth),
         ("Claude's output", c["cost_output"]),
@@ -241,7 +240,7 @@ def render(
     fixes = []
     if not lead and d.rebuy_usd / total >= 0.05:  # when breaks lead, the headline says this
         fixes.append(
-            f"Breaks cost you {pct(d.rebuy_usd)}: {d.rebuys} times you came back to an expired "
+            f"Breaks cost you {pct(d.rebuy_usd)}: {d.rebuys} times the first message after a break found an expired "
             f"cache (worst: ${d.worst_rebuy_usd:.2f} for one call). {break_fix}"
         )
     if c["cost_cache_read"] / total >= 0.3:

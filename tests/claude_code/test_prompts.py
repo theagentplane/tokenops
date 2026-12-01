@@ -68,7 +68,7 @@ def test_names_the_prompt_project_and_the_expired_cache(tmp_path):
     assert "shop-api" in text  # the project the prompt was typed in
     assert "400k-token conversation" in text and "2 model calls" in text
     assert "a1b2c3d4" not in text  # long key-like strings are masked
-    assert "went to coming back after a break" in text and "x less)" in text
+    assert "went to the first message after a break" in text and "x less)" in text
 
 
 def test_redact_hides_prompts_and_project_names(tmp_path):
@@ -121,7 +121,7 @@ def test_share_line_has_the_finding_and_nothing_private(tmp_path):
     _session(tmp_path / "p" / "s.jsonl", _break_session())
     d = diagnose(str(tmp_path), days=7)
     line = share_line(d)
-    assert "of my Claude Code usage went to coming back after breaks" in line
+    assert "of my Claude Code usage went to the first message after a break" in line
     assert line.endswith("What's yours? uvx tokenops doctor")
     assert "login" not in line and "shop-api" not in line and "$" not in line
     assert line in render(d, redact=True)

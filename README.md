@@ -147,8 +147,8 @@ and the cheaper move. It reads your session logs on your machine and sends nothi
 uvx tokenops doctor
 ```
 
-On one developer's last 7 days, 37% of usage went to coming back after a break: the prompt cache
-had expired, so the next message wrote the whole conversation to the cache again at 2x the input
+On one developer's last 7 days, 37% of usage went to the first message after a break: the prompt
+cache had expired, so Claude reloaded the whole conversation into the cache at 2x the input
 price. One such prompt cost $7.41 at API list prices; with `/compact` before leaving, about $0.52.
 
 As a Claude Code plugin:
