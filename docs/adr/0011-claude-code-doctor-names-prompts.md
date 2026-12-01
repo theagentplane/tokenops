@@ -56,7 +56,7 @@ We will make the prompts part of `/tokenops:doctor` (Option B) and not ship `/to
   of `/compact` before the break or `/clear` with a short note.
 - One break rule everywhere: a call more than the cache lifetime (1 hour or 5 minutes, from the
   call's own cache writes) after the previous one, writing at least 20,000 tokens and at least
-  half of its context. Its cache writes are the "coming back after breaks" share.
+  half of its context. Its cache writes are the "first message after a break" share.
 - The default period is 7 days, the length of the weekly limit, instead of 30.
 - `tokenops` with no subcommand runs the doctor.
 - Prompts are clipped and key-like strings masked; `--redact` hides prompts and project names.
