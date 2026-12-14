@@ -146,6 +146,11 @@ def diagnose(projects_dir: str, days: int = 7, cwd: str | None = None, top: int 
     )
 
 
+STAR = "\u2b50"
+STAR_ASCII = "*"
+STAR_TEXT = "Saved you tokens? Star the repo: https://github.com/theagentplane/tokenops"
+
+
 def share_line(d: Diagnosis) -> str:
     """One line a user can paste as is: their headline finding, no prompts, projects or dollars."""
     total = d.cost["cost_usd"] or 1e-9
@@ -304,6 +309,7 @@ def render(
             "  5-hour windows are estimated from your first prompt in each, not read from Anthropic.",
         ),
         *(paint("2", w) for w in warn),
+        paint("2", f"  {STAR_ASCII if ascii_only else STAR} {STAR_TEXT}"),
         "",
     ]
     return "\n".join(out)

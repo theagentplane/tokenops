@@ -125,3 +125,10 @@ def test_share_line_has_the_finding_and_nothing_private(tmp_path):
     assert line.endswith("What's yours? uvx tokenops doctor")
     assert "login" not in line and "shop-api" not in line and "$" not in line
     assert line in render(d, redact=True)
+
+
+def test_render_ends_with_star_line(tmp_path):
+    _session(tmp_path / "p" / "s.jsonl", _break_session())
+    d = diagnose(str(tmp_path), days=7)
+    assert "Star the repo: https://github.com/theagentplane/tokenops" in render(d)
+    assert "⭐" not in render(d, ascii_only=True)
