@@ -7,6 +7,7 @@ agent in the run the same wrapped object and they all spend from one budget.
 | Framework | Install | Wrap |
 |---|---|---|
 | OpenAI Agents SDK | `pip install "agent-tokenops[openai-agents]"` | `GovernedModel(inner_model, bound, model="gpt-4o")` |
+| AutoGen 0.4+ | `pip install "agent-tokenops[autogen]"` | `GovernedChatCompletionClient(inner_client, bound, model="gpt-4o")` |
 | LangChain | `pip install "agent-tokenops[examples]"` | `GovernedChatModel(governed, provider=..., model=...)` |
 
 `bound` comes from `tokenops_run`:
@@ -39,11 +40,23 @@ agent = Agent(name="researcher", instructions="...", model=model, tools=[...])
 await Runner.run(agent, "...")
 ```
 
+## AutoGen
+
+```python
+from autogen_agentchat.agents import AssistantAgent
+from autogen_ext.models.openai import OpenAIChatCompletionClient
+from tokenops.adapters.autogen import GovernedChatCompletionClient
+
+client = GovernedChatCompletionClient(OpenAIChatCompletionClient(model="gpt-4o"), bound, model="gpt-4o")
+writer = AssistantAgent("writer", model_client=client)
+reviewer = AssistantAgent("reviewer", model_client=client)   # same client, same budget
+```
+
 ## Limits
 
 - **Halt, not steer.** The adapters stop a run and account for its spend. Policies that rewrite
   the next request (cheaper model, shorter output, injected guidance, compaction) do not apply
   here; use `wrap_complete` directly for those. See [ADR 0013](../adr/0013-framework-adapters-delegate.md).
 - **Streaming is refused,** not left ungoverned: use `Runner.run`, not `run_streamed` (Agents
-  SDK).
+  SDK), and leave `model_client_stream` off (AutoGen).
 - **The call that crosses the cap is made;** the one after it halts.

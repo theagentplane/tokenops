@@ -77,3 +77,28 @@ def test_openai_agents_model_halts_and_passes_result_through():
 
         made = _calls_until_halt(call)
     assert 0 < made < 10 and Fake.calls == made + 1  # the call that crosses the cap is made
+
+
+def test_autogen_client_halts_and_passes_result_through():
+    pytest.importorskip("autogen_core")
+    from autogen_core.models import CreateResult, RequestUsage, UserMessage
+
+    from tokenops.adapters.autogen import GovernedChatCompletionClient
+
+    class Fake:
+        calls = 0
+
+        async def create(self, messages: Any, **kwargs: Any) -> CreateResult:
+            Fake.calls += 1
+            usage = RequestUsage(prompt_tokens=20_000, completion_tokens=2_000)
+            return CreateResult(finish_reason="stop", content="ok", usage=usage, cached=False)
+
+    with _run() as bound:
+        client = GovernedChatCompletionClient(Fake(), bound, model="gpt-4o")  # type: ignore[arg-type]
+
+        def call() -> None:
+            out = asyncio.run(client.create([UserMessage(content="hi", source="user")]))
+            assert out.content == "ok"
+
+        made = _calls_until_halt(call)
+    assert 0 < made < 10 and Fake.calls == made + 1  # the call that crosses the cap is made

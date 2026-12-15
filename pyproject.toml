@@ -69,6 +69,7 @@ contract = [
   "agentplane-control-plane>=1.0.3",
 ]
 openai-agents = ["openai-agents>=0.27"]
+autogen = ["autogen-core>=0.7"]
 examples = [
   "ddgs>=9.0",
   "langchain-core>=0.3",
