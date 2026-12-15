@@ -8,6 +8,7 @@ agent in the run the same wrapped object and they all spend from one budget.
 |---|---|---|
 | OpenAI Agents SDK | `pip install "agent-tokenops[openai-agents]"` | `GovernedModel(inner_model, bound, model="gpt-4o")` |
 | AutoGen 0.4+ | `pip install "agent-tokenops[autogen]"` | `GovernedChatCompletionClient(inner_client, bound, model="gpt-4o")` |
+| CrewAI | `pip install "agent-tokenops[crewai]"` | `GovernedLLM(LLM(model="gpt-4o"), bound)` |
 | LangChain | `pip install "agent-tokenops[examples]"` | `GovernedChatModel(governed, provider=..., model=...)` |
 
 `bound` comes from `tokenops_run`:
@@ -50,6 +51,18 @@ from tokenops.adapters.autogen import GovernedChatCompletionClient
 client = GovernedChatCompletionClient(OpenAIChatCompletionClient(model="gpt-4o"), bound, model="gpt-4o")
 writer = AssistantAgent("writer", model_client=client)
 reviewer = AssistantAgent("reviewer", model_client=client)   # same client, same budget
+```
+
+## CrewAI
+
+```python
+from crewai import LLM, Agent, Crew
+from tokenops.adapters.crewai import GovernedLLM
+
+llm = GovernedLLM(LLM(model="gpt-4o"), bound)
+crew = Crew(agents=[Agent(role="researcher", llm=llm, ...), Agent(role="writer", llm=llm, ...)],
+            tasks=[...])
+crew.kickoff()
 ```
 
 ## Limits

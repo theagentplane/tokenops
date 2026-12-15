@@ -102,3 +102,23 @@ def test_autogen_client_halts_and_passes_result_through():
 
         made = _calls_until_halt(call)
     assert 0 < made < 10 and Fake.calls == made + 1  # the call that crosses the cap is made
+
+
+def test_crewai_llm_halts_and_reads_usage_from_the_wrapped_llm():
+    pytest.importorskip("crewai")
+    from crewai.llms.base_llm import BaseLLM
+
+    from tokenops.adapters.crewai import GovernedLLM
+
+    class Fake(BaseLLM):
+        calls = 0
+
+        def call(self, messages: Any, *args: Any, **kwargs: Any) -> str:
+            Fake.calls += 1
+            self._track_token_usage_internal({"prompt_tokens": 20_000, "completion_tokens": 2_000})
+            return "ok"
+
+    with _run() as bound:
+        llm = GovernedLLM(Fake(model="gpt-4o"), bound)
+        made = _calls_until_halt(lambda: llm.call("hi"))
+    assert 0 < made < 10 and Fake.calls == made + 1  # the call that crosses the cap is made
