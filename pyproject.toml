@@ -68,6 +68,7 @@ dev = [
 contract = [
   "agentplane-control-plane>=1.0.3",
 ]
+openai-agents = ["openai-agents>=0.27"]
 examples = [
   "ddgs>=9.0",
   "langchain-core>=0.3",
