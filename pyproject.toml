@@ -71,6 +71,7 @@ contract = [
 openai-agents = ["openai-agents>=0.27"]
 autogen = ["autogen-core>=0.7"]
 crewai = ["crewai>=1.6"]
+claude-agent-sdk = ["claude-agent-sdk>=0.2"]
 examples = [
   "ddgs>=9.0",
   "langchain-core>=0.3",

@@ -9,6 +9,7 @@ agent in the run the same wrapped object and they all spend from one budget.
 | OpenAI Agents SDK | `pip install "agent-tokenops[openai-agents]"` | `GovernedModel(inner_model, bound, model="gpt-4o")` |
 | AutoGen 0.4+ | `pip install "agent-tokenops[autogen]"` | `GovernedChatCompletionClient(inner_client, bound, model="gpt-4o")` |
 | CrewAI | `pip install "agent-tokenops[crewai]"` | `GovernedLLM(LLM(model="gpt-4o"), bound)` |
+| Claude Agent SDK | `pip install "agent-tokenops[claude-agent-sdk]"` | `RunBudget(bound, model=...)`, see below |
 | LangChain | `pip install "agent-tokenops[examples]"` | `GovernedChatModel(governed, provider=..., model=...)` |
 
 `bound` comes from `tokenops_run`:
@@ -65,6 +66,26 @@ crew = Crew(agents=[Agent(role="researcher", llm=llm, ...), Agent(role="writer",
 crew.kickoff()
 ```
 
+## Claude Agent SDK
+
+The Claude Agent SDK makes its model calls inside the Claude Code process, so TokenOps cannot
+check a call before it is sent. `RunBudget` records each assistant turn as it arrives, raises
+`Halt` once the run is out, and denies any further tool call:
+
+```python
+from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
+from tokenops.adapters.claude_agent_sdk import RunBudget
+
+budget = RunBudget(bound, model="claude-sonnet-5-5")
+async with ClaudeSDKClient(ClaudeAgentOptions(hooks=budget.hooks())) as client:
+    await client.query("...")
+    try:
+        async for message in client.receive_response():
+            budget.observe(message)
+    except Halt:
+        await client.interrupt()
+```
+
 ## Limits
 
 - **Halt, not steer.** The adapters stop a run and account for its spend. Policies that rewrite
@@ -72,4 +93,5 @@ crew.kickoff()
   here; use `wrap_complete` directly for those. See [ADR 0013](../adr/0013-framework-adapters-delegate.md).
 - **Streaming is refused,** not left ungoverned: use `Runner.run`, not `run_streamed` (Agents
   SDK), and leave `model_client_stream` off (AutoGen).
-- **The call that crosses the cap is made;** the one after it halts.
+- **The call that crosses the cap is made;** the one after it halts. The Claude Agent SDK can go
+  over by one model turn.

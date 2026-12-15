@@ -122,3 +122,30 @@ def test_crewai_llm_halts_and_reads_usage_from_the_wrapped_llm():
         llm = GovernedLLM(Fake(model="gpt-4o"), bound)
         made = _calls_until_halt(lambda: llm.call("hi"))
     assert 0 < made < 10 and Fake.calls == made + 1  # the call that crosses the cap is made
+
+
+def test_claude_agent_sdk_budget_halts_counts_once_and_denies_tools():
+    pytest.importorskip("claude_agent_sdk")
+    from claude_agent_sdk import AssistantMessage, TextBlock
+
+    from tokenops.adapters.claude_agent_sdk import RunBudget
+
+    def turn(i: int) -> Any:
+        return AssistantMessage(
+            content=[TextBlock(text="ok")],
+            model="claude-sonnet-4-5",
+            usage={"input_tokens": 20_000, "output_tokens": 2_000},
+            message_id=f"m{i}",
+        )
+
+    with _run("anthropic", "claude-sonnet-4-5") as bound:
+        budget = RunBudget(bound, model="claude-sonnet-4-5")
+        budget.observe(turn(0))
+        budget.observe(turn(0))  # same response, second content block: not counted again
+        with pytest.raises(Halt):
+            for i in range(1, 20):
+                budget.observe(turn(i))
+        hook = budget.hooks()["PreToolUse"][0].hooks[0]
+        decision = asyncio.run(hook({}, None, None))
+    assert decision["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert i == 2  # $0.09 a turn: turns 0 and 1 fit, turn 2 crosses; m0 counted once
