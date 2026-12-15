@@ -120,6 +120,7 @@ ControlPlaneClient`); the budget then lives in the plane and is shared across pr
 |---|---|
 | Change the budget | [Set the budget](.claude/skills/integrate-tokenops/SKILL.md#set-the-budget) |
 | One budget across several agent processes | [Shared plane](.claude/skills/integrate-tokenops/SKILL.md#tier-2--several-processes-one-budget) |
+| OpenAI Agents SDK | [Framework adapters](docs/guides/framework-adapters.md) |
 | FastAPI or A2A services | [Instrumented app](.claude/skills/integrate-tokenops/SKILL.md#tier-3--fastapi--a2a) |
 | Something other than stopping | [The ten policies](docs/policies/) |
 | Cost per agent in a dashboard | [Quickdeploy](#-quickdeploy) |
