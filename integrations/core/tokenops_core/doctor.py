@@ -135,7 +135,7 @@ def render(
         + paint(
             "2",
             f"   (last {d.days} days, {d.sessions} sessions, {len(d.prompts):,} prompts, "
-            f"${total:,.0f} at API list prices)",
+            f"${total:,.{0 if total >= 10 else 2}f} at API list prices)",
         ),
         "",
     ]

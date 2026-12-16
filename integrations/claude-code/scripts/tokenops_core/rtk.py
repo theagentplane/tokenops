@@ -25,6 +25,11 @@ from . import settings
 VERBATIM = re.compile(r"^\s*(cat|head|tail|less|nl|sed\s+-n|git\s+(diff|show))\b")
 TEST = re.compile(r"\b(pytest|jest|vitest|go\s+test|cargo\s+test|npm\s+(run\s+)?test|tox)\b")
 FAILED = re.compile(r"\b(\d+\s+failed|FAILED|FAIL:|Traceback|Error:)", re.IGNORECASE)
+#: Shell commands whose output RTK can compact (for the doctor's ceiling, not the rewrite).
+RTK_CMD = re.compile(
+    r"^\s*(git|ls|cat|head|tail|grep|rg|find|tree|wc|pytest|python3? -m pytest|npm|npx|pnpm|yarn|"
+    r"bun|cargo|go (test|build)|tsc|eslint|jest|vitest|make|docker|kubectl|curl)\b"
+)
 
 
 def rtk_command() -> list[str] | None:
