@@ -19,7 +19,12 @@ TARGET = ROOT / "integrations" / "claude-code" / "scripts" / "tokenops_cc" / "pr
 
 
 def rendered() -> str:
-    from tokenops.framework.pricing import CACHE_WRITE_1H, CACHE_WRITE_5M, DEFAULT_RATES
+    from tokenops.framework.pricing import (
+        CACHE_WRITE_1H,
+        CACHE_WRITE_5M,
+        DEFAULT_RATES,
+        PRICES_AS_OF,
+    )
 
     models = {
         name: {
@@ -28,10 +33,11 @@ def rendered() -> str:
             "cache_read": (r.cached if r.cached is not None else r.input // 2) / 1e6,
         }
         for name, r in sorted(DEFAULT_RATES.items())
-        if name.startswith("claude-")
+        if not name.startswith("gpt-4o")  # approximate rows, not used by a coding agent
     }
     data = {
         "_generated": "by scripts/sync-claude-prices.py from tokenops.framework.pricing; USD per 1M tokens",
+        "as_of": PRICES_AS_OF,
         "cache_write_5m": CACHE_WRITE_5M,
         "cache_write_1h": CACHE_WRITE_1H,
         "models": models,

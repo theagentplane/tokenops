@@ -38,13 +38,49 @@ class Rate:
 CACHE_WRITE_5M = 1.25
 CACHE_WRITE_1H = 2.0
 
+#: The day ``DEFAULT_RATES`` was last checked against the providers' list prices. The coding-agent
+#: plugins show how old their prices are from this date.
+PRICES_AS_OF = "2026-12-17"
+
 #: List prices (micros per 1M tokens). Claude rates are Anthropic's first-party list prices from
 #: https://platform.claude.com/docs/en/about-claude/pricing (read 2026-11-26); ``cached`` is the
-#: cache-read rate. Haiku 5.5 prompts over 100K tokens cost 5x and are not modelled. OpenAI rows
-#: are approximate.
+#: cache-read rate. Haiku 5.5 prompts over 100K tokens cost 5x and are not modelled. The
+#: gpt-4o rows are approximate. The OpenAI (Codex) and Gemini (Gemini CLI, Antigravity) rows are a
+#: one-time pull of list prices from LiteLLM's ``model_prices_and_context_window.json`` (read
+#: 2026-12-17), checked against OpenRouter's ``/api/v1/models``; Claude rows matched both.
+#: Gemini's implicit cache has no write premium; OpenAI bills cache writes at 1.25x input, like
+#: Anthropic's 5-minute cache. Gemini prompts over 200K tokens cost more and are not modelled.
 DEFAULT_RATES: dict[str, Rate] = {
     "gpt-4o-mini": Rate(input=150_000, output=600_000),
     "gpt-4o": Rate(input=2_500_000, output=10_000_000),
+    "gpt-6-luna": Rate(input=100_000, output=500_000, cached=10_000),
+    "gpt-6-sol": Rate(input=2_000_000, output=10_000_000, cached=200_000),
+    "gpt-6-astra": Rate(input=10_000_000, output=50_000_000, cached=1_000_000),
+    "gpt-6.1-sol": Rate(input=2_000_000, output=10_000_000, cached=100_000),
+    "gpt-6.1-terra": Rate(input=1_000_000, output=5_000_000, cached=50_000),
+    "gpt-6.2-sol": Rate(input=2_000_000, output=10_000_000, cached=100_000),
+    "gpt-6.2-astra": Rate(input=8_000_000, output=40_000_000, cached=400_000),
+    "gpt-6.3-astra": Rate(input=8_000_000, output=40_000_000, cached=400_000),
+    "gpt-5.6": Rate(input=5_000_000, output=30_000_000, cached=500_000),
+    "gpt-5.6-sol": Rate(input=5_000_000, output=30_000_000, cached=500_000),
+    "gpt-5.6-terra": Rate(input=2_000_000, output=12_000_000, cached=200_000),
+    "gpt-5.6-luna": Rate(input=200_000, output=1_200_000, cached=20_000),
+    "gpt-5.5": Rate(input=5_000_000, output=30_000_000, cached=500_000),
+    "gpt-5.3-codex": Rate(input=1_750_000, output=14_000_000, cached=175_000),
+    "gpt-5.2-codex": Rate(input=1_750_000, output=14_000_000, cached=175_000),
+    "gpt-5.1-codex-max": Rate(input=1_250_000, output=10_000_000, cached=125_000),
+    "gpt-5.1-codex-mini": Rate(input=250_000, output=2_000_000, cached=25_000),
+    "gemini-4-argon": Rate(input=4_000_000, output=20_000_000, cached=200_000),
+    "gemini-4-carbon": Rate(input=4_000_000, output=20_000_000, cached=200_000),
+    "gemini-4-neon": Rate(input=3_000_000, output=15_000_000, cached=150_000),
+    "gemini-4-hydrogen": Rate(input=1_500_000, output=7_500_000, cached=75_000),
+    "gemini-3.8-flash": Rate(input=750_000, output=3_750_000, cached=75_000),
+    "gemini-3.7-flash": Rate(input=750_000, output=3_750_000, cached=75_000),
+    "gemini-3.6-flash": Rate(input=750_000, output=3_750_000, cached=75_000),
+    "gemini-3.5-flash": Rate(input=1_500_000, output=9_000_000, cached=150_000),
+    "gemini-3.5-flash-lite": Rate(input=300_000, output=2_500_000, cached=30_000),
+    "gemini-3.1-pro-preview": Rate(input=2_000_000, output=12_000_000, cached=200_000),
+    "gemini-3.1-flash-lite": Rate(input=250_000, output=1_500_000, cached=25_000),
     "claude-fable-5-2": Rate(input=8_000_000, output=40_000_000, cached=200_000),
     "claude-mythos-5-2": Rate(input=8_000_000, output=40_000_000, cached=200_000),
     "claude-fable-5-1": Rate(input=10_000_000, output=50_000_000, cached=250_000),

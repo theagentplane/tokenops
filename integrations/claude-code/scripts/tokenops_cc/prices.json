@@ -1,5 +1,6 @@
 {
  "_generated": "by scripts/sync-claude-prices.py from tokenops.framework.pricing; USD per 1M tokens",
+ "as_of": "2026-12-17",
  "cache_write_5m": 1.25,
  "cache_write_1h": 2.0,
  "models": {
@@ -92,6 +93,146 @@
    "input": 2.0,
    "output": 10.0,
    "cache_read": 0.1
+  },
+  "gemini-3.1-flash-lite": {
+   "input": 0.25,
+   "output": 1.5,
+   "cache_read": 0.025
+  },
+  "gemini-3.1-pro-preview": {
+   "input": 2.0,
+   "output": 12.0,
+   "cache_read": 0.2
+  },
+  "gemini-3.5-flash": {
+   "input": 1.5,
+   "output": 9.0,
+   "cache_read": 0.15
+  },
+  "gemini-3.5-flash-lite": {
+   "input": 0.3,
+   "output": 2.5,
+   "cache_read": 0.03
+  },
+  "gemini-3.6-flash": {
+   "input": 0.75,
+   "output": 3.75,
+   "cache_read": 0.075
+  },
+  "gemini-3.7-flash": {
+   "input": 0.75,
+   "output": 3.75,
+   "cache_read": 0.075
+  },
+  "gemini-3.8-flash": {
+   "input": 0.75,
+   "output": 3.75,
+   "cache_read": 0.075
+  },
+  "gemini-4-argon": {
+   "input": 4.0,
+   "output": 20.0,
+   "cache_read": 0.2
+  },
+  "gemini-4-carbon": {
+   "input": 4.0,
+   "output": 20.0,
+   "cache_read": 0.2
+  },
+  "gemini-4-hydrogen": {
+   "input": 1.5,
+   "output": 7.5,
+   "cache_read": 0.075
+  },
+  "gemini-4-neon": {
+   "input": 3.0,
+   "output": 15.0,
+   "cache_read": 0.15
+  },
+  "gpt-5.1-codex-max": {
+   "input": 1.25,
+   "output": 10.0,
+   "cache_read": 0.125
+  },
+  "gpt-5.1-codex-mini": {
+   "input": 0.25,
+   "output": 2.0,
+   "cache_read": 0.025
+  },
+  "gpt-5.2-codex": {
+   "input": 1.75,
+   "output": 14.0,
+   "cache_read": 0.175
+  },
+  "gpt-5.3-codex": {
+   "input": 1.75,
+   "output": 14.0,
+   "cache_read": 0.175
+  },
+  "gpt-5.5": {
+   "input": 5.0,
+   "output": 30.0,
+   "cache_read": 0.5
+  },
+  "gpt-5.6": {
+   "input": 5.0,
+   "output": 30.0,
+   "cache_read": 0.5
+  },
+  "gpt-5.6-luna": {
+   "input": 0.2,
+   "output": 1.2,
+   "cache_read": 0.02
+  },
+  "gpt-5.6-sol": {
+   "input": 5.0,
+   "output": 30.0,
+   "cache_read": 0.5
+  },
+  "gpt-5.6-terra": {
+   "input": 2.0,
+   "output": 12.0,
+   "cache_read": 0.2
+  },
+  "gpt-6-astra": {
+   "input": 10.0,
+   "output": 50.0,
+   "cache_read": 1.0
+  },
+  "gpt-6-luna": {
+   "input": 0.1,
+   "output": 0.5,
+   "cache_read": 0.01
+  },
+  "gpt-6-sol": {
+   "input": 2.0,
+   "output": 10.0,
+   "cache_read": 0.2
+  },
+  "gpt-6.1-sol": {
+   "input": 2.0,
+   "output": 10.0,
+   "cache_read": 0.1
+  },
+  "gpt-6.1-terra": {
+   "input": 1.0,
+   "output": 5.0,
+   "cache_read": 0.05
+  },
+  "gpt-6.2-astra": {
+   "input": 8.0,
+   "output": 40.0,
+   "cache_read": 0.4
+  },
+  "gpt-6.2-sol": {
+   "input": 2.0,
+   "output": 10.0,
+   "cache_read": 0.1
+  },
+  "gpt-6.3-astra": {
+   "input": 8.0,
+   "output": 40.0,
+   "cache_read": 0.4
   }
  }
 }
