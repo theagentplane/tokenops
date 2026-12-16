@@ -43,11 +43,12 @@ def main(
     in_plugin: bool = True,
 ) -> None:
     argv = sys.argv[1:] if argv is None else list(argv)
-    if not argv or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
+    if not argv or argv[0].isdigit() or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
         argv = ["doctor", *argv]  # `tokenops` on its own runs the doctor
     ap = argparse.ArgumentParser(prog="tokenops")
     sub = ap.add_subparsers(dest="cmd", required=True)
     doctor = sub.add_parser("doctor", help="why am I hitting my limit? (the default)")
+    doctor.add_argument("since", nargs="?", type=int, help="days to look back (same as --days)")
     doctor.add_argument("--days", type=int, default=7)
     doctor.add_argument("--top", type=int, default=3, help="how many prompts to show")
     doctor.add_argument(
@@ -70,7 +71,8 @@ def main(
     )
     ascii_only = "utf" not in (getattr(sys.stdout, "encoding", "") or "").lower()
     nudge = pricebook.before_report()
-    d = diagnose(a.days, a.top)
+    days = a.since or a.days
+    d = diagnose(days, a.top)
     print(render(d, a.redact, color, ascii_only, in_plugin) + ab_report())
     if nudge:
         print(nudge)
