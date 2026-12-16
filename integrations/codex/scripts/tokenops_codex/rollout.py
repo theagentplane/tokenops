@@ -1,0 +1,122 @@
+"""Read Codex CLI session logs (``~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl``).
+
+Each model response is a ``token_usage_record`` line (``response_id``, ``model``, ``usage``).
+Older Codex versions only write ``event_msg`` / ``token_count`` with ``last_token_usage``; then
+the model comes from the turn's ``turn_context`` and a repeated count (same running total) is
+skipped. OpenAI counts cached tokens inside ``input_tokens`` and reasoning inside
+``output_tokens``; ``usage`` maps them to the core's shape (uncached input, cache reads, writes).
+
+Prompts are ``item_completed`` events of type ``UserMessage`` (or the older ``user_message``
+event). Shell output comes from ``CommandExecution`` items.
+"""
+
+from __future__ import annotations
+
+import glob
+import json
+import os
+import time
+
+from tokenops_core.calls import Prompt
+from tokenops_core.rtk import RTK_CMD
+from tokenops_core.sessions import Typed, Used, epoch, project_name, prompts
+
+
+def home() -> str:
+    return os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
+
+
+def usage(u: dict) -> dict:
+    """OpenAI usage to the core's shape."""
+    cached = u.get("cached_input_tokens") or 0
+    written = u.get("cache_write_input_tokens") or 0
+    return {
+        "input_tokens": max(0, (u.get("input_tokens") or 0) - cached - written),
+        "cache_read_input_tokens": cached,
+        "cache_creation": {"ephemeral_5m_input_tokens": written, "ephemeral_1h_input_tokens": 0},
+        "output_tokens": u.get("output_tokens") or 0,
+    }
+
+
+def _command(item: dict) -> str:
+    parsed = item.get("parsed_cmd") or []
+    if parsed and isinstance(parsed[0], dict) and parsed[0].get("cmd"):
+        return str(parsed[0]["cmd"])
+    cmd = item.get("command")
+    return str(cmd[-1] if isinstance(cmd, list) and cmd else cmd or "")
+
+
+def read(path: str) -> tuple[list, str | None, tuple[int, int]]:
+    """(events, cwd, (tool output chars, chars from RTK-compactable commands))."""
+    events: list = []
+    cwd = None
+    model = ""
+    sub = False
+    records = False
+    last_total = None
+    tool = rtk = 0
+    pending: list[Used] = []
+    with open(path, encoding="utf-8", errors="ignore") as f:
+        for raw in f:
+            try:
+                o = json.loads(raw)
+            except ValueError:
+                continue
+            p = o.get("payload") or {}
+            kind, ptype = o.get("type"), p.get("type")
+            ts = epoch(o.get("timestamp"))
+            if kind == "session_meta":
+                cwd = p.get("cwd") or cwd
+                sub = bool(p.get("parent_thread_id"))  # a subagent's own rollout
+            elif kind == "turn_context":
+                model = p.get("model") or model
+                cwd = cwd or p.get("cwd")
+            elif kind == "token_usage_record":
+                records = True
+                rid = p.get("response_id") or f"{path}:{len(events)}"
+                events.append(
+                    Used(ts, rid, p.get("model") or model, usage(p.get("usage") or {}), sub)
+                )
+            elif kind == "event_msg" and ptype == "token_count":
+                info = p.get("info") or {}
+                total = (info.get("total_token_usage") or {}).get("total_tokens")
+                last = info.get("last_token_usage")
+                if last and total != last_total:
+                    last_total = total
+                    pending.append(Used(ts, f"{path}:tc{len(pending)}", model, usage(last), sub))
+            elif kind == "event_msg" and ptype in ("item_completed", "user_message"):
+                item = p.get("item") or {}
+                if ptype == "user_message" or item.get("type") == "UserMessage":
+                    text = p.get("message") or " ".join(
+                        str(c.get("text", ""))
+                        for c in item.get("content") or []
+                        if isinstance(c, dict)
+                    )
+                    if text.strip():
+                        events.append(Typed(ts, " ".join(text.split())))
+                elif item.get("type") == "CommandExecution":
+                    n = len(str(item.get("aggregated_output") or ""))
+                    tool += n
+                    rtk += n if RTK_CMD.match(_command(item)) else 0
+    if not records:  # older Codex: no per-response records, use the token counts
+        events = sorted(events + pending, key=lambda e: e.ts or 0)
+    return events, cwd, (tool, rtk)
+
+
+def find(days: int = 7, top: int = 3) -> tuple[list[Prompt], list[Prompt], int, int]:
+    """(top prompts, all prompts, tool chars, RTK chars) for the last ``days`` days."""
+    from tokenops_core.calls import rank
+
+    cutoff = time.time() - days * 86400
+    files = glob.glob(os.path.join(home(), "sessions", "*", "*", "*", "rollout-*.jsonl"))
+    files += glob.glob(os.path.join(home(), "archived_sessions", "rollout-*.jsonl"))
+    seen: set[str] = set()
+    out: list[Prompt] = []
+    tool = rtk = 0
+    for path in sorted((p for p in files if os.path.getmtime(p) >= cutoff), key=os.path.getmtime):
+        events, cwd, (t, r) = read(path)
+        tool += t
+        rtk += r
+        out += prompts(events, path, project_name(cwd, "codex"), seen)
+    worst, all_prompts = rank(out, cutoff, top)
+    return worst, all_prompts, tool, rtk

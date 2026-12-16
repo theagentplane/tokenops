@@ -1,0 +1,55 @@
+{
+  "description": "TokenOps saver mode. Every hook fails open and does nothing until $tokenops-saver on.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" SessionStart || true",
+            "commandWindows": "python \"${PLUGIN_ROOT}\\\\scripts\\\\tokenops_hook.py\" SessionStart",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" UserPromptSubmit || true",
+            "commandWindows": "python \"${PLUGIN_ROOT}\\\\scripts\\\\tokenops_hook.py\" UserPromptSubmit",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|shell|exec_command|local_shell|unified_exec)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" PreToolUse || true",
+            "commandWindows": "python \"${PLUGIN_ROOT}\\\\scripts\\\\tokenops_hook.py\" PreToolUse",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Bash|shell|exec_command|local_shell|unified_exec)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" PostToolUse || true",
+            "commandWindows": "python \"${PLUGIN_ROOT}\\\\scripts\\\\tokenops_hook.py\" PostToolUse",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
