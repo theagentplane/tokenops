@@ -1,0 +1,57 @@
+"""The coding agent a plugin runs in: its names, commands and cache rules.
+
+A plugin calls ``use(PROFILE)`` once at start; the report, the guard and the settings read
+``current()``. The default is Claude Code, so the Claude Code plugin needs no call.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Surface:
+    name: str  # the agent, as users call it: "Claude Code"
+    model: str  # what does the work: "Claude"
+    slug: str  # data folder name: ~/.tokenops/<slug>
+    default_model: str  # priced when a model is unknown, and flagged
+    data_env: str = ""  # env var the agent sets to the plugin's data folder, if any
+    cache_writes: bool = True  # the provider bills writing the cache (Anthropic, some OpenAI)
+    ttl: int = 300  # cache lifetime in seconds, when the log does not say
+    window: str = "5-hour window"  # how the plan meters usage
+    window_s: int = 5 * 3600
+    saver: str = "/tokenops:saver on"
+    doctor: str = "/tokenops:doctor"
+    prices: str = "/tokenops:prices"
+    compact: str = "/compact"
+    clear: str = "/clear"
+    install: tuple[str, ...] = ()  # how to get saver mode when run outside the plugin
+    share: str = "uvx tokenops doctor"
+    plan_note: str = ""
+    provider: str = "Anthropic"  # who meters the plan's windows
+    idle_compaction: tuple[int, ...] | None = None  # agent version that compacts idle sessions
+
+
+CLAUDE_CODE = Surface(
+    name="Claude Code",
+    model="Claude",
+    slug="claude-code",
+    default_model="claude-opus-5-5",
+    data_env="CLAUDE_PLUGIN_DATA",
+    install=(
+        "  Warn me before the next one, in Claude Code:",
+        "    /plugin marketplace add theagentplane/tokenops, then /tokenops:saver on",
+    ),
+    plan_note="Dollars are API list prices; on a Claude plan they are usage against your limit.",
+    idle_compaction=(2, 1, 299),
+)
+
+_current = [CLAUDE_CODE]
+
+
+def use(surface: Surface) -> None:
+    _current[0] = surface
+
+
+def current() -> Surface:
+    return _current[0]

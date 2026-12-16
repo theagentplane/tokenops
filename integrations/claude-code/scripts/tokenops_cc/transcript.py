@@ -19,14 +19,7 @@ import json
 import os
 from dataclasses import dataclass, field
 
-
-@dataclass
-class Response:
-    model: str
-    usage: dict
-    speed: str | None
-    sidechain: bool
-    ts: str | None = None
+from tokenops_core.usage import Response
 
 
 @dataclass

@@ -1,5 +1,5 @@
 {
- "_generated": "by scripts/sync-claude-prices.py from tokenops.framework.pricing; USD per 1M tokens",
+ "_generated": "by scripts/sync-agent-plugins.py from tokenops.framework.pricing; USD per 1M tokens",
  "as_of": "2026-12-17",
  "cache_write_5m": 1.25,
  "cache_write_1h": 2.0,
