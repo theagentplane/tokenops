@@ -12,7 +12,8 @@ Antigravity CLI (`agy`) writes each conversation to
 `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl`; each
 `PLANNER_RESPONSE` step carries the model, uncached input, cached input and output tokens. agy
 plugins (`plugin.json`) ship skills, MCP servers, rules and hooks (`hooks.json`), but no slash
-commands: a skill named `tokenops-doctor` is typed as `/tokenops-doctor`. Hooks get camelCase JSON
+commands; agy names a plugin's skill `<plugin>:<skill>`, so a skill `doctor` in the plugin `tokenops`
+is typed as `/tokenops:doctor`, the same command as in Claude Code and Gemini CLI. Hooks get camelCase JSON
 on stdin (`conversationId`, `transcriptPath`, `lastUserInput`, `toolCall`), run in the plugin
 folder, and must print a JSON object that agy parses strictly. A `PreInvocation` hook runs before
 each model call and can show text to the user only (`systemMessage` with `metadata.user_markdown`)
@@ -24,7 +25,7 @@ were checked on a live install.
 
 ### Option A: skills for the commands, answered by the `PreInvocation` hook
 
-`/tokenops-doctor 3` reaches the hook as `lastUserInput`; the hook runs the CLI, shows the report
+`/tokenops:doctor 3` reaches the hook as `lastUserInput`; the hook runs the CLI, shows the report
 to the user and ends the turn. The skill bodies only say what to do if the hooks did not run.
 
 - Good: no model call; the same hooks carry saver mode (`PreInvocation` for the resume guard,

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Antigravity plugin 0.1.1: the commands are `/tokenops:doctor`, `/tokenops:saver` and `/tokenops:prices`, as in
+  Claude Code and Gemini CLI. agy prefixes a plugin's skills with its name, so the menu showed
+  `/tokenops:tokenops-doctor`, which the hook did not answer. The old spellings still work. If a command
+  says the hooks did not run right after an install, restart agy.
+
 ## [2.6.0] - 2026-12-17
 
 Compatible: additive only. The `tokenops` CLI package (`uvx tokenops doctor`) and the Claude Code
