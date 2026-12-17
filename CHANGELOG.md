@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gemini CLI extension (`integrations/gemini-cli`, ADR 0015): `/tokenops:doctor`, `/tokenops:saver` and
   `/tokenops:prices`, answered by the extension's hook without a model call, plus the resume guard and smart
   RTK. Install from a clone with `gemini extensions install tokenops/integrations/gemini-cli`.
+- Codex plugin (`integrations/codex`, ADR 0014): `$tokenops-doctor`, `$tokenops-saver` and `$tokenops-prices`
+  skills on Codex's own session logs, with the resume guard and smart RTK as hooks. Install with
+  `codex plugin marketplace add theagentplane/tokenops`, then `codex plugin add tokenops@tokenops`.
 - One doctor core for every coding-agent plugin (`integrations/core`, ADR 0013), copied into each plugin by
   `scripts/sync-agent-plugins.py`. `/tokenops:prices` shows how old the prices are and `refresh` fetches
   them; automatic refresh is opt-in (`auto on`), otherwise the doctor nudges at 7, 15, 30, 45... days.

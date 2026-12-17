@@ -56,6 +56,7 @@ Do not write one for routine changes: a bug fix, a rename, a small refactor.
 | [0013](0013-shared-doctor-core-and-price-refresh.md) | One doctor core for every coding-agent plugin, copied into each; price refresh is opt-in | Proposed |
 | [0016](0016-antigravity-plugin.md) | TokenOps for Antigravity CLI: a plugin whose commands are answered by a hook | Proposed |
 | [0015](0015-gemini-cli-extension.md) | TokenOps for Gemini CLI: an extension whose commands are answered by a hook | Proposed |
+| [0014](0014-codex-plugin.md) | Ship TokenOps for Codex as skills and hooks, installed from this repository's marketplace | Proposed |
 
 Decisions taken in the suite for the 1.0 rework (trace as run, governance pulled from the
 database, halt as a trace attribute, no deduplication of ledger events, ledger counters) are
