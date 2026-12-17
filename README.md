@@ -163,6 +163,10 @@ Then `/tokenops:saver on` makes your limit last longer, like Low Power Mode: it 
 expensive message after a break, uses RTK only where it helps, and keeps caveman or RTK only if
 they measurably save you usage. [More](integrations/claude-code/README.md).
 
+The same doctor and saver run in [Codex](integrations/codex/README.md),
+[Gemini CLI](integrations/gemini-cli/README.md), [Antigravity](integrations/antigravity/README.md),
+[opencode](integrations/opencode/README.md) and [Copilot CLI](integrations/copilot-cli/README.md).
+
 ## 🐳 Quickdeploy
 
 > [!NOTE]

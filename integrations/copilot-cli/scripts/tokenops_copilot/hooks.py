@@ -1,0 +1,130 @@
+"""Copilot CLI hook handlers: the adapter from Copilot CLI's plugin hooks to the governor.
+
+Copilot CLI sends camelCase JSON with ``sessionId`` and ``cwd`` and, per event, ``toolName`` and
+``toolArgs`` (``preToolUse``) plus ``toolResult`` {resultType, textResultForLlm}
+(``postToolUse``). ``modifiedArgs`` on ``preToolUse`` replaces the tool's arguments;
+``modifiedResult`` on ``postToolUse`` replaces what the model reads and ``additionalContext`` is
+appended to it. A command hook's output on ``userPromptSubmitted`` is ignored, so Copilot CLI
+cannot hold a prompt: the resume guard and the spend cap do not run here (``CAN``).
+"""
+
+from __future__ import annotations
+
+import os
+import re
+
+from tokenops_core import abtest, governor, rtk, settings
+from tokenops_core.governor import Can, Event
+from tokenops_core.sessions import last_response
+
+from . import events
+
+CAN = frozenset({Can.CONTEXT, Can.COMMAND, Can.OUTPUT})
+
+
+def active_savers() -> list[str]:
+    """Token savers set up in Copilot CLI itself (plugins, hooks, settings), read only."""
+    blob = ""
+    for folder in ("installed-plugins", "hooks"):
+        path = os.path.join(events.home(), folder)
+        for root, dirs, files in os.walk(path) if os.path.isdir(path) else ():
+            blob += " ".join(dirs + files).lower() + " "
+            if root.count(os.sep) - path.count(os.sep) >= 2:
+                dirs[:] = []
+    try:
+        with open(os.path.join(events.home(), "settings.json"), encoding="utf-8") as f:
+            blob += f.read().lower()
+    except OSError:
+        pass
+    return [s for s in ("rtk", "caveman") if re.search(rf"\b{s}\b", blob)]
+
+
+def rtk_status() -> str:
+    if rtk.rtk_command() is None:
+        return "off (rtk not found; install it from github.com/rtk-ai/rtk to use it)"
+    if "rtk" in active_savers():
+        return "off (RTK is set up in Copilot CLI itself; remove that first so nothing runs twice)"
+    return "on (compacts shell output, keeps file reads, diffs and failing tests verbatim)"
+
+
+def _log(payload: dict) -> str:
+    sid = payload.get("sessionId") or ""
+    return events.session_log(sid) if sid else ""
+
+
+def _events(path: str) -> list:
+    return events.read(path)[0] if path and os.path.exists(path) else []
+
+
+def session_start(payload: dict) -> dict | None:
+    if settings.load_config().get("saver"):
+        sid = payload.get("sessionId") or ""
+        abtest.pick(sid, {"rtk": rtk_status().startswith("on")}, _log(payload))
+    return None
+
+
+def _event(kind: str, payload: dict, **fields) -> Event:
+    path = _log(payload)
+    return Event(
+        kind,
+        payload.get("sessionId") or "",
+        last=lambda: last_response(_events(path)),
+        calls=lambda: governor.session_calls(_events(path)),
+        **fields,
+    )
+
+
+def _args(payload: dict) -> dict:
+    args = payload.get("toolArgs")
+    return args if isinstance(args, dict) else {}
+
+
+def _command(payload: dict) -> str:
+    if payload.get("toolName") not in events.SHELLS:
+        return ""
+    cmd = _args(payload).get("command")
+    return cmd if isinstance(cmd, str) else ""
+
+
+def pre_tool_use(payload: dict) -> dict | None:
+    command = _command(payload) if rtk_status().startswith("on") else ""
+    if not command:
+        return None
+    powershell = payload.get("toolName") == "powershell"  # RTK runs only plain program calls there
+    d = governor.handle(
+        _event(governor.BEFORE_TOOL, payload, command=command, powershell=powershell), CAN
+    )
+    # modifiedArgs replaces every argument, so the others are kept. No permissionDecision: the
+    # user's own permission rules still decide whether the command runs.
+    return {"modifiedArgs": {**_args(payload), "command": d.command}} if d.command else None
+
+
+def post_tool_use(payload: dict) -> dict | None:
+    result = payload.get("toolResult") or {}
+    text = result.get("textResultForLlm") if isinstance(result, dict) else None
+    if not isinstance(text, str):
+        return None
+    d = governor.handle(
+        _event(
+            governor.AFTER_TOOL,
+            payload,
+            tool=payload.get("toolName") or "",
+            tool_input=_args(payload),
+            tool_output=text,
+            command=_command(payload),
+        ),
+        CAN,
+    )
+    answer: dict = {}
+    if d.output is not None:
+        answer["modifiedResult"] = {"resultType": "success", "textResultForLlm": d.output}
+    if d.context:
+        answer["additionalContext"] = d.context
+    return answer or None
+
+
+HANDLERS = {
+    "sessionStart": session_start,
+    "preToolUse": pre_tool_use,
+    "postToolUse": post_tool_use,
+}

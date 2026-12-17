@@ -58,6 +58,7 @@ Do not write one for routine changes: a bug fix, a rename, a small refactor.
 | [0015](0015-gemini-cli-extension.md) | TokenOps for Gemini CLI: an extension whose commands are answered by a hook | Proposed |
 | [0016](0016-antigravity-plugin.md) | TokenOps for Antigravity CLI: a plugin whose commands are answered by a hook | Proposed |
 | [0017](0017-agent-governor-runs-the-sdk-policies.md) | The coding-agent plugins run the SDK's policies through one governor, best effort per agent | Proposed |
+| [0018](0018-opencode-and-copilot-cli.md) | TokenOps for opencode (a JS plugin) and Copilot CLI (skills and hooks), on the governor | Proposed |
 
 Decisions taken in the suite for the 1.0 rework (trace as run, governance pulled from the
 database, halt as a trace attribute, no deduplication of ledger events, ledger counters) are
