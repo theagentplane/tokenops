@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Prices for OpenAI (GPT-5.x, GPT-6.x, Codex) and Gemini (3.x, 4) models in the price book, pulled once
+  from LiteLLM and checked against OpenRouter; dated by `PRICES_AS_OF`.
+
 ### Changed
 
 - Claude Code plugin 0.1.1: adds an icon, lists "TokenOps" as the author, and no longer reads
