@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- One doctor core for every coding-agent plugin (`integrations/core`, ADR 0013), copied into each plugin by
+  `scripts/sync-agent-plugins.py`. `/tokenops:prices` shows how old the prices are and `refresh` fetches
+  them; automatic refresh is opt-in (`auto on`), otherwise the doctor nudges at 7, 15, 30, 45... days.
+  `tokenops doctor 30` takes the number of days as a plain argument.
 - Prices for OpenAI (GPT-5.x, GPT-6.x, Codex) and Gemini (3.x, 4) models in the price book, pulled once
   from LiteLLM and checked against OpenRouter; dated by `PRICES_AS_OF`.
 
