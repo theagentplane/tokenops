@@ -110,6 +110,14 @@ fails open.
   For caveman, set its own default to off (`"defaultMode": "off"` in caveman's config file, or
   `CAVEMAN_DEFAULT_MODE=off`) so TokenOps decides per session.
 
+- **Tool policies** (the same ones the TokenOps SDK runs): after a tool result over about 8,000
+  tokens Claude is told to read only the part it needs next time (Claude Code cannot replace a
+  built-in tool's output), and when Claude repeats a call that keeps returning the same thing it
+  is told so, then its turn is stopped. `/tokenops:saver policy <name> off` turns one off.
+- **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
+  today's spend reaches $5, at API list prices. Sending it again goes through; `/tokenops:saver cap off`
+  removes it.
+
 `/tokenops:saver status` shows what is on; `/tokenops:saver off` turns it all off.
 
 ## Prices

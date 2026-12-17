@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Saver mode in the Claude Code, Codex, Gemini CLI and Antigravity plugins runs the SDK's own policies
+  through one governor in the shared core (ADR 0017). Each plugin carries a generated copy of
+  `tokenops.framework` (`tokenops_engine`), and each agent gets as much as its hooks allow:
+  - `tool_output_cap`: a tool result over 8,000 tokens is trimmed to its start and end (Gemini CLI), or the
+    model is told to read less next time (Claude Code).
+  - `progress_guard`: an agent repeating a call that returns the same thing is steered, then its turn is
+    stopped (Claude Code, Gemini CLI).
+  - A spend cap in every agent: `saver cap <dollars> [day|session]` holds the next prompt once the session's
+    or today's spend reaches it, at API list prices; sending again goes through.
+  - `saver policy <name> on|off` turns a policy on or off; `tool_output_prune` (hides comments and
+    docstrings in code the agent reads) is opt-in. `saver status` lists the policies, the cap and what acted.
+  - Codex plugin, Gemini CLI extension and Antigravity plugin move to 0.2.0. In Claude Code and Gemini CLI a hook now runs after every tool call;
+    with saver mode off it returns before starting Python.
+
 ### Fixed
 
 - Antigravity plugin 0.1.1: the commands are `/tokenops:doctor`, `/tokenops:saver` and `/tokenops:prices`, as in

@@ -49,6 +49,13 @@ off: `/hooks` lists them. Needs Node (which Gemini CLI has) and Python 3.9+; not
   with a short note. Sending it again goes through.
 - **Smart RTK.** With [RTK](https://github.com/rtk-ai/rtk) installed, shell commands are rewritten
   to their compact RTK form, except file reads, diffs and the test run after a failing one.
+- **Tool policies** (the same ones the TokenOps SDK runs): a tool result over about 8,000 tokens
+  is trimmed to its start and end with a note on how to read the rest, and an agent that repeats a call that keeps returning the same thing is told so, then
+  stopped. `/tokenops:saver policy tool_output_prune on` also hides comments and docstrings in code the
+  agent reads (line numbers stay the same). `/tokenops:saver policy <name> off` turns one off.
+- **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
+  today's spend reaches $5, at API list prices. Sending it again goes through; `/tokenops:saver cap off`
+  removes it.
 - **Measured, not guessed.** Smart RTK is on in a random half of your sessions; after 10 on and 10
   off the saver keeps it only if it saves.
 

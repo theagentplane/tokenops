@@ -1,19 +1,24 @@
-"""Gemini CLI hook handlers: resume guard, smart RTK and the saver A/B.
+"""Gemini CLI hook handlers: the adapter from Gemini CLI's hooks to the governor.
 
 Gemini CLI sends ``session_id``, ``transcript_path``, ``cwd`` and, per event, ``prompt``
 (``BeforeAgent``) or ``tool_name`` / ``tool_input`` / ``tool_response`` (``BeforeTool``,
 ``AfterTool``). ``{"decision": "deny", "reason": ...}`` on ``BeforeAgent`` holds the prompt;
 ``hookSpecificOutput.tool_input`` on ``BeforeTool`` is merged over the tool's arguments.
+On ``AfterTool``, ``decision: "deny"`` with a ``reason`` replaces the output the model reads,
+``hookSpecificOutput.additionalContext`` is appended to it, and ``continue: false`` stops the turn.
+Gemini CLI can do everything the governor asks for (``CAN``).
 """
 
 from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import shlex
 
-from tokenops_core import abtest, guard, rtk, settings
+from tokenops_core import abtest, governor, rtk, settings
+from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
 from . import chats
@@ -66,16 +71,32 @@ def run_command(prompt: str) -> dict | None:
     return {"decision": "deny", "reason": out.getvalue().rstrip() or "TokenOps: no output."}
 
 
+CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.OUTPUT, Can.STOP})
+
+
+def _events(path: str) -> list:
+    return chats.read(path)[0] if path and os.path.exists(path) else []
+
+
+def _event(kind: str, payload: dict, **fields) -> Event:
+    path = payload.get("transcript_path") or ""
+    return Event(
+        kind,
+        payload.get("session_id") or "",
+        last=lambda: last_response(_events(path)),
+        calls=lambda: governor.session_calls(_events(path)),
+        **fields,
+    )
+
+
 def before_agent(payload: dict, now: float | None = None) -> dict | None:
     answered = run_command(payload.get("prompt") or "")
     if answered:
         return answered
-    if not settings.load_config().get("saver"):
-        return None
-    path = payload.get("transcript_path") or ""
-    last = last_response(chats.read(path)[0]) if path and os.path.exists(path) else None
-    reason = guard.hold(last, payload.get("session_id") or "", now)
-    return {"decision": "deny", "reason": reason} if reason else None
+    d = governor.handle(
+        _event(governor.PROMPT, payload, prompt=payload.get("prompt") or "", now=now), CAN
+    )
+    return {"decision": "deny", "reason": d.block} if d.block else None
 
 
 def _command(payload: dict) -> str:
@@ -86,21 +107,43 @@ def _command(payload: dict) -> str:
 
 
 def before_tool(payload: dict) -> dict | None:
-    command = _command(payload)
-    if not command or not rtk_status().startswith("on"):
+    command = _command(payload) if rtk_status().startswith("on") else ""
+    if not command:
         return None
-    new = rtk.for_session(payload.get("session_id") or "", command)
-    if new is None:
+    d = governor.handle(_event(governor.BEFORE_TOOL, payload, command=command), CAN)
+    if not d.command:
         return None
-    return {"hookSpecificOutput": {"hookEventName": "BeforeTool", "tool_input": {"command": new}}}
+    return {
+        "hookSpecificOutput": {"hookEventName": "BeforeTool", "tool_input": {"command": d.command}}
+    }
 
 
-def after_tool(payload: dict) -> None:
-    command = _command(payload)
-    if command:
-        response = payload.get("tool_response") or {}
-        out = response.get("llmContent") if isinstance(response, dict) else response
-        rtk.after(payload.get("session_id") or "", command, str(out or ""))
+def after_tool(payload: dict) -> dict | None:
+    response = payload.get("tool_response") or {}
+    out = response.get("llmContent") if isinstance(response, dict) else response
+    text = out if isinstance(out, str) else json.dumps(out, default=str) if out else ""
+    d = governor.handle(
+        _event(
+            governor.AFTER_TOOL,
+            payload,
+            tool=payload.get("tool_name") or "",
+            tool_input=payload.get("tool_input") or {},
+            tool_output=text,
+            command=_command(payload),
+        ),
+        CAN,
+    )
+    answer: dict = {}
+    if d.output is not None:
+        answer.update(decision="deny", reason=d.output)
+    if d.context:
+        answer["hookSpecificOutput"] = {
+            "hookEventName": "AfterTool",
+            "additionalContext": d.context,
+        }
+    if d.block:
+        answer.update({"continue": False, "stopReason": d.block})
+    return answer or None
 
 
 HANDLERS = {
