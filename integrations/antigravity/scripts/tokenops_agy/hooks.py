@@ -44,9 +44,14 @@ def _show(markdown: str) -> dict:
 
 
 def run_command(text: str) -> dict | None:
-    """Answer /tokenops-doctor, -saver and -prices here, so they cost no model call."""
+    """Answer /tokenops-doctor, -saver and -prices here, so they cost no model call.
+
+    ``/tokenops:doctor`` (the spelling Claude Code and Gemini CLI use) works too: agy passes an unknown
+    command to the model as text, and this hook answers it first. Only the skill names show in agy's menu.
+    """
     words = text.strip().split(None, 1)
-    name = words[0][len("/tokenops-") :] if words and words[0].startswith("/tokenops-") else ""
+    prefix = words[0][: len("/tokenops-")] if words else ""
+    name = words[0][len(prefix) :] if prefix in ("/tokenops-", "/tokenops:") else ""
     if name not in COMMANDS:
         return None
     import tokenops_cli

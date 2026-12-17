@@ -129,6 +129,8 @@ def test_commands_end_the_turn_without_a_model_call(tmp_path):
         "Saver mode is off"
         in status["injectSteps"][0]["systemMessage"]["metadata"]["user_markdown"]
     )
+    colon = hooks.pre_invocation({"invocationNum": 0, "lastUserInput": "/tokenops:saver status"})
+    assert colon == status  # the Claude Code and Gemini CLI spelling works too
     assert hooks.pre_invocation({"invocationNum": 0, "lastUserInput": "/tokenops-nope"}) is None
     assert hooks.pre_invocation({"invocationNum": 1, "lastUserInput": "/tokenops-doctor"}) is None
 

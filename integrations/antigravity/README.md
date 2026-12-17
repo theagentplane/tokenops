@@ -32,7 +32,9 @@ agy plugin install https://github.com/theagentplane/tokenops/tree/main/integrati
 | `/tokenops-saver on\|off\|status` | Saver mode (below) |
 | `/tokenops-prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
 
-agy plugins ship skills, not slash commands, so the commands are skills. The plugin's
+agy plugins ship skills, not slash commands, so the commands are skills, and a skill name cannot
+contain `:`. Typing `/tokenops:doctor`, as in Claude Code and Gemini CLI, works too, but only the
+`/tokenops-` names appear in agy's command menu. The plugin's
 `PreInvocation` hook answers them before the model is called and ends the turn. Needs Python 3.9+;
 nothing to `pip install`. From a terminal, `python scripts/tokenops_cli.py doctor` in this folder
 runs the same report.
