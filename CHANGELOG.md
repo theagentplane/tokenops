@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Antigravity CLI plugin (`integrations/antigravity`, ADR 0016): `/tokenops-doctor`, `/tokenops-saver` and
+  `/tokenops-prices`, answered by the plugin's hook without a model call, plus the resume guard and smart RTK.
+  Install with `agy plugin install integrations/antigravity`.
 - One doctor core for every coding-agent plugin (`integrations/core`, ADR 0013), copied into each plugin by
   `scripts/sync-agent-plugins.py`. `/tokenops:prices` shows how old the prices are and `refresh` fetches
   them; automatic refresh is opt-in (`auto on`), otherwise the doctor nudges at 7, 15, 30, 45... days.
