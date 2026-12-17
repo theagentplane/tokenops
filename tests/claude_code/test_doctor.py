@@ -42,12 +42,12 @@ def _write(path: pathlib.Path, lines: list[dict]) -> None:
 
 def test_prices_match_the_framework_price_book():
     spec = importlib.util.spec_from_file_location(
-        "sync", ROOT / "scripts" / "sync-claude-prices.py"
+        "sync", ROOT / "scripts" / "sync-agent-plugins.py"
     )
     sync = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sync)
-    assert sync.TARGET.read_text(encoding="utf-8") == sync.rendered(), (
-        "prices.json is stale: run python scripts/sync-claude-prices.py"
+    assert not sync.stale(), (
+        "prices or core copies are stale: run python scripts/sync-agent-plugins.py"
     )
 
 

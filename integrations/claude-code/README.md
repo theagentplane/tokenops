@@ -112,6 +112,17 @@ fails open.
 
 `/tokenops:saver status` shows what is on; `/tokenops:saver off` turns it all off.
 
+## Prices
+
+Prices ship with the plugin, dated. `/tokenops:prices` shows how old they are. The doctor
+reminds you when they are 7 days old, then at 15, 30, 45 days and every 15 days after, once each.
+
+- `/tokenops:prices refresh` fetches the latest list prices once from
+  [LiteLLM's public price list](https://github.com/BerriAI/litellm) and keeps them in the plugin's
+  data folder.
+- `/tokenops:prices auto on` refreshes them whenever they are a day old, when you run the doctor.
+  Off by default.
+
 ## How it reads your usage
 
 Claude Code writes every model response to `~/.claude/projects/*/*.jsonl`, often on several
@@ -137,16 +148,18 @@ bill. Nothing leaves your machine.
   <command>` to ask RTK how it would compact a shell command. Nothing else.
 - **Reads:** your Claude Code session logs (`~/.claude/projects/*/*.jsonl`), your Claude Code
   settings files (to see which token savers are installed), caveman's installed skill file and
-  config (only when caveman is installed), and this plugin's own `prices.json`.
+  config (only when caveman is installed), and this plugin's own `prices.json` (plus refreshed prices, if you asked for them).
 - **Stores:** a small settings file and one small JSON file per session in Claude Code's plugin
   data folder (`$CLAUDE_PLUGIN_DATA`): whether Saver mode is on, the A/B choices and results.
-- **Sends:** nothing. It makes no network requests and keeps no copy of your prompts or code.
+- **Sends:** nothing. It keeps no copy of your prompts or code. Its only network request is the
+  price refresh, and only when you ask for it (`/tokenops:prices refresh` or `auto on`): one GET
+  of LiteLLM's public price file from GitHub, with nothing of yours in it.
 - **Changes:** with Saver mode on, it can hold one message after a break (you send it again to
   go on) and rewrite a shell command to its RTK form. With Saver mode off, it only reads.
 
 ## Development
 
 ```
-python scripts/sync-claude-prices.py   # after changing DEFAULT_RATES
+python scripts/sync-agent-plugins.py   # after changing DEFAULT_RATES or integrations/core
 python -m pytest tests/claude_code
 ```

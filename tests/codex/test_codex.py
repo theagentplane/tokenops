@@ -1,0 +1,182 @@
+"""Codex plugin: rollout reading, pricing, the doctor and the saver hooks."""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import subprocess
+import sys
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+PLUGIN = ROOT / "integrations" / "codex"
+FIXTURE = pathlib.Path(__file__).with_name("fixtures") / "rollout-fix-a-test.jsonl"
+FAKE_RTK = ROOT / "tests" / "claude_code" / "fake_rtk.py"
+
+
+@pytest.fixture(autouse=True)
+def plugin(tmp_path, monkeypatch):
+    """Import the Codex plugin's copy of the core, fresh for each test."""
+    for name in list(sys.modules):
+        if name.startswith(("tokenops_core", "tokenops_codex", "tokenops_cli")):
+            del sys.modules[name]
+    monkeypatch.syspath_prepend(str(PLUGIN / "scripts"))
+    monkeypatch.setenv("TOKENOPS_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex"))
+    yield
+    for name in list(sys.modules):
+        if name.startswith(("tokenops_core", "tokenops_codex", "tokenops_cli")):
+            del sys.modules[name]
+
+
+def _rollout(tmp_path, lines: list[dict], name="rollout-2026-12-16T10-00-00-x.jsonl"):
+    path = tmp_path / "codex" / "sessions" / "2026" / "12" / "16" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+    return path
+
+
+def _typed(ts, text):
+    item = {"type": "UserMessage", "content": [{"type": "text", "text": text}]}
+    return {
+        "type": "event_msg",
+        "timestamp": ts,
+        "payload": {"type": "item_completed", "item": item},
+    }
+
+
+def _record(ts, rid, inp, cached, out=100):
+    usage = {"input_tokens": inp, "cached_input_tokens": cached, "output_tokens": out}
+    payload = {"response_id": rid, "model": "gpt-6-sol", "usage": usage}
+    return {"type": "token_usage_record", "timestamp": ts, "payload": payload}
+
+
+def test_real_rollout_is_read_and_priced():
+    from tokenops_codex import rollout
+    from tokenops_core.sessions import prompts
+
+    events, cwd, (tool, rtk) = rollout.read(str(FIXTURE))
+    found = prompts(events, str(FIXTURE), "fx", set())
+    assert cwd == "/home/dev/fx" and len(found) == 1
+    p = found[0]
+    assert p.text.startswith("The test in test_calc.py fails")
+    assert len(p.calls) == 6
+    # 74,910 input of which 71,083 cached, 523 output, at gpt-6-luna $0.10 / $0.01 / $0.50 per 1M
+    assert p.cost == pytest.approx(((74_910 - 71_083) * 0.1 + 71_083 * 0.01 + 523 * 0.5) / 1e6)
+    assert tool > 0 and 0 < rtk < tool  # pytest runs count for RTK, PowerShell listings do not
+
+
+def test_older_codex_without_records_uses_token_counts(tmp_path):
+    from tokenops_codex import rollout
+
+    def count(ts, total, last):
+        info = {"total_token_usage": {"total_tokens": total}, "last_token_usage": last}
+        return {
+            "type": "event_msg",
+            "timestamp": ts,
+            "payload": {"type": "token_count", "info": info},
+        }
+
+    last = {"input_tokens": 1000, "cached_input_tokens": 800, "output_tokens": 10}
+    path = _rollout(
+        tmp_path,
+        [
+            {
+                "type": "turn_context",
+                "timestamp": "2026-12-16T10:00:00Z",
+                "payload": {"model": "gpt-6-sol"},
+            },
+            _typed("2026-12-16T10:00:00Z", "hi"),
+            count("2026-12-16T10:00:01Z", 1010, last),
+            count("2026-12-16T10:00:02Z", 1010, last),  # repeated: same running total
+        ],
+    )
+    events = rollout.read(str(path))[0]
+    used = [e for e in events if type(e).__name__ == "Used"]
+    assert len(used) == 1 and used[0].model == "gpt-6-sol"
+    assert used[0].usage["input_tokens"] == 200 and used[0].usage["cache_read_input_tokens"] == 800
+
+
+def test_doctor_finds_the_first_message_after_a_break(tmp_path):
+    import tokenops_cli
+
+    _rollout(
+        tmp_path,
+        [
+            {
+                "type": "session_meta",
+                "timestamp": "2026-12-16T10:00:00Z",
+                "payload": {"cwd": "/w/shop"},
+            },
+            _typed("2026-12-16T10:00:00Z", "add the cart page"),
+            _record("2026-12-16T10:00:05Z", "r1", 120_000, 0),
+            _record("2026-12-16T10:01:00Z", "r2", 121_000, 119_000),
+            _typed("2026-12-16T12:00:00Z", "now the tests"),
+            _record("2026-12-16T12:00:05Z", "r3", 122_000, 0),  # back after 2 h: all uncached
+        ],
+    )
+    d = tokenops_cli.diagnose(36500, 3)
+    assert (d.sessions, d.rebuys) == (1, 1)
+    assert d.rebuy_usd == pytest.approx(122_000 * 2.0 / 1e6)
+    back = next(p for p in d.prompts if p.text == "now the tests")
+    assert back.cause == "CACHE EXPIRED"
+    assert next(p for p in d.prompts if p.text != back.text).cause == "BIG NEW INPUT"  # cold start
+    from tokenops_core.doctor import render
+
+    text = render(d)
+    assert "of your Codex usage went to the first message after a break" in text
+    assert "/compact before leaving" in text and "/new + note" in text
+
+
+def test_guard_holds_once_after_the_cache_expired(tmp_path):
+    from tokenops_codex import hooks
+    from tokenops_core import settings
+    from tokenops_core.sessions import epoch
+
+    settings.save_config({"saver": True})
+    path = _rollout(tmp_path, [_record("2026-12-16T10:00:00Z", "r1", 200_000, 190_000)])
+    payload = {"session_id": "s1", "transcript_path": str(path), "prompt": "go on"}
+    later = epoch("2026-12-16T11:00:00Z")
+    held = hooks.user_prompt_submit(payload, now=later)
+    assert held["decision"] == "block" and "uncached, at the full input price" in held["reason"]
+    assert "/new and paste" in held["reason"]
+    assert hooks.user_prompt_submit(payload, now=later) is None  # sent again: goes through
+    soon = epoch("2026-12-16T10:05:00Z")
+    assert hooks.user_prompt_submit({**payload, "session_id": "s2"}, now=soon) is None
+
+
+def test_rtk_rewrites_shell_commands_with_an_allow(monkeypatch):
+    from tokenops_codex import hooks
+    from tokenops_core import settings
+
+    monkeypatch.setenv("TOKENOPS_RTK", f'"{sys.executable}" "{FAKE_RTK}"')
+    settings.save_config({"saver": True})
+    payload = {"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "git status"}}
+    out = hooks.pre_tool_use(payload)["hookSpecificOutput"]
+    assert (
+        out["permissionDecision"] == "allow" and out["updatedInput"]["command"] == "rtk git status"
+    )
+    assert hooks.pre_tool_use({**payload, "tool_input": {"command": "cat a.py"}}) is None
+    assert hooks.pre_tool_use({**payload, "tool_name": "apply_patch"}) is None
+
+
+def test_hook_entry_point_fails_open():
+    r = subprocess.run(
+        [sys.executable, str(PLUGIN / "scripts" / "tokenops_hook.py"), "UserPromptSubmit"],
+        input="not json",
+        capture_output=True,
+        text=True,
+    )
+    assert (r.returncode, r.stdout) == (0, "")
+
+
+def test_manifest_and_marketplace_point_at_the_plugin():
+    manifest = json.loads((PLUGIN / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    market = json.loads((ROOT / ".agents" / "plugins" / "marketplace.json").read_text("utf-8"))
+    assert manifest["name"] == market["plugins"][0]["name"] == "tokenops"
+    assert (ROOT / market["plugins"][0]["source"]["path"] / ".codex-plugin").is_dir()
+    hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+    assert set(hooks) == {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"}
+    for skill in ("tokenops-doctor", "tokenops-saver", "tokenops-prices"):
+        assert (PLUGIN / "skills" / skill / "SKILL.md").exists()

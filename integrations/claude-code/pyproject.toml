@@ -29,8 +29,8 @@ tokenops = "tokenops_cli:main"
 
 [tool.setuptools]
 package-dir = { "" = "scripts" }
-packages = ["tokenops_cc"]
+packages = ["tokenops_cc", "tokenops_core"]
 py-modules = ["tokenops_cli"]
 
 [tool.setuptools.package-data]
-tokenops_cc = ["prices.json"]
+tokenops_core = ["prices.json"]

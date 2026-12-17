@@ -1,4 +1,4 @@
-"""Resume guard: hold the first message to a session whose prompt cache has expired.
+"""Resume guard for Claude Code: find the last response, then the core decides.
 
 After a break longer than the cache lifetime (1 hour on Claude plans, 5 minutes on an API key by
 default), the next message writes the whole conversation to the cache again, at 2x (1 hour) or
@@ -11,13 +11,12 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
-import time
+
+from tokenops_core import guard
 
 from . import settings
-from .prices import CACHE_WRITE_1H, CACHE_WRITE_5M, price_for
 
 TAIL_BYTES = 4_000_000
-MIN_CONTEXT_TOKENS = int(os.environ.get("TOKENOPS_GUARD_MIN_TOKENS", "50000"))
 
 
 def last_response(transcript_path: str) -> dict | None:
@@ -62,30 +61,5 @@ def check(payload: dict, now: float | None = None) -> dict | None:
     if not settings.load_config().get("saver"):
         return None
     last = last_response(payload.get("transcript_path") or "")
-    now = time.time() if now is None else now
-    if not last or last["context"] < MIN_CONTEXT_TOKENS or now - last["ts"] <= last["ttl"]:
-        return None
-    sid = payload.get("session_id") or "unknown"
-    state = settings.load_session(sid)
-    if state.get("guard_warned_for") == last["ts"]:
-        return None  # second send: the user chose to go on
-    state["guard_warned_for"] = last["ts"]
-    settings.save_session(sid, state)
-
-    p, _ = price_for(last["model"])
-    write = CACHE_WRITE_1H if last["ttl"] == 3600 else CACHE_WRITE_5M
-    cold = last["context"] * p["input"] * write / 1e6
-    warm = last["context"] * p["cache_read"] / 1e6
-    hours = (now - last["ts"]) / 3600
-    away = f"{hours:.1f} h" if hours >= 1 else f"{(now - last['ts']) / 60:.0f} min"
-    return {
-        "decision": "block",
-        "reason": (
-            f"TokenOps: this session's cache expired ({away} since the last reply). Sending now "
-            f"re-reads {last['context'] / 1000:,.0f}k tokens at the cache-write price: about "
-            f"${cold:.2f} API-equivalent, against ${warm:.2f} while the cache was warm.\n"
-            "  - Send the same message again to continue anyway.\n"
-            "  - Or run /compact first: it keeps the gist in far fewer tokens.\n"
-            "  - Or /clear and paste a 3-line summary of where you were (cheapest)."
-        ),
-    }
+    reason = guard.hold(last, payload.get("session_id") or "unknown", now)
+    return {"decision": "block", "reason": reason} if reason else None

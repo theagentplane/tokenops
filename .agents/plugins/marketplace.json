@@ -1,0 +1,20 @@
+{
+  "name": "tokenops",
+  "interface": {
+    "displayName": "TokenOps"
+  },
+  "plugins": [
+    {
+      "name": "tokenops",
+      "source": {
+        "source": "local",
+        "path": "./integrations/codex"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

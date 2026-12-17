@@ -1,0 +1,98 @@
+"""Shared doctor core: price age nudges, the opt-in refresh, and caches without a write price."""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+import time
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "integrations" / "core"))
+
+from tokenops_core import calls, pricebook, prices, settings, surface  # noqa: E402
+
+DAY = 86400
+NO_WRITES = surface.Surface(
+    name="Codex", model="Codex", slug="codex", default_model="gpt-6-luna", cache_writes=False
+)
+
+
+@pytest.fixture(autouse=True)
+def data(tmp_path, monkeypatch):
+    monkeypatch.setenv("TOKENOPS_DATA", str(tmp_path))
+    yield
+    surface.use(surface.CLAUDE_CODE)
+
+
+def test_nudge_steps_are_7_then_every_15_days():
+    assert [pricebook.step(d) for d in (0, 6, 7, 14, 15, 29, 30, 44, 45, 61)] == [
+        0,
+        0,
+        7,
+        7,
+        15,
+        15,
+        30,
+        30,
+        45,
+        60,
+    ]
+
+
+def test_nudges_once_per_step_and_starts_over_after_a_refresh():
+    t0 = pricebook.checked_at()
+    assert pricebook.before_report(t0 + 3 * DAY) == ""
+    assert "8 days old" in pricebook.before_report(t0 + 8 * DAY)
+    assert pricebook.before_report(t0 + 9 * DAY) == ""  # same step: said once
+    assert "16 days old" in pricebook.before_report(t0 + 16 * DAY)
+    settings.write_json(pricebook.FILE, {"fetched_at": t0 + 16 * DAY, "models": {}})
+    pricebook.reset_nudges_if_refreshed()
+    assert "7 days old" in pricebook.before_report(t0 + 23 * DAY)
+
+
+def test_refreshed_rows_are_laid_over_the_bundled_ones():
+    rows = pricebook._rows(
+        {
+            "gpt-6-luna": {
+                "litellm_provider": "openai",
+                "input_cost_per_token": 2e-7,
+                "output_cost_per_token": 1e-6,
+                "cache_read_input_token_cost": 2e-8,
+            },
+            "openrouter/gpt-6-luna": {"litellm_provider": "openrouter"},
+            "dall-e-3": {"litellm_provider": "openai", "mode": "image_generation"},
+        }
+    )
+    assert rows == {"gpt-6-luna": {"input": 0.2, "output": 1.0, "cache_read": 0.02}}
+    settings.write_json(pricebook.FILE, {"fetched_at": time.time(), "models": rows})
+    prices.reload()
+    assert prices.price_for("gpt-6-luna")[0]["input"] == pytest.approx(0.2)
+    assert "refreshed by you" in pricebook.command("status")
+
+
+def test_auto_refresh_is_off_unless_asked(monkeypatch):
+    called = []
+    monkeypatch.setattr(pricebook, "refresh", lambda: called.append(1) or 1)
+    pricebook.before_report(pricebook.checked_at() + 3 * DAY)
+    assert not called
+    pricebook.command("auto on")
+    pricebook.before_report(pricebook.checked_at() + 3 * DAY)
+    assert called
+
+
+def test_a_break_without_cache_writes_is_uncached_input():
+    surface.use(NO_WRITES)
+    warm = {"input_tokens": 2_000, "cache_read_input_tokens": 100_000, "output_tokens": 50}
+    cold = {"input_tokens": 102_000, "cache_read_input_tokens": 0, "output_tokens": 50}
+    assert not calls.new_call(0, "gpt-6-luna", warm, gap=3600).expired
+    assert not calls.new_call(0, "gpt-6-luna", cold, gap=60).expired  # within the cache lifetime
+    c = calls.new_call(0, "gpt-6-luna", cold, gap=3600)
+    assert c.expired and c.ttl == NO_WRITES.ttl
+    assert calls.rebuy_usd(c) == pytest.approx(102_000 * 0.1 / 1e6)
+    p = calls.Prompt(0, "go on", "shop")
+    p.calls = [c]
+    calls._explain(p)
+    assert p.cause == "CACHE EXPIRED" and "uncached, at 10x the cached price" in p.detail[1]
+    assert prices.price_for("some-future-model") == (prices.PRICES["gpt-6-luna"], False)

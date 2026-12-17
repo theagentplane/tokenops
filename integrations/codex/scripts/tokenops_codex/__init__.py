@@ -1,0 +1,27 @@
+"""TokenOps for Codex CLI: the doctor and saver mode on Codex's session logs (stdlib only)."""
+
+from tokenops_core import surface
+
+CODEX = surface.Surface(
+    name="Codex",
+    model="Codex",
+    slug="codex",
+    default_model="gpt-6-sol",
+    data_env="PLUGIN_DATA",
+    cache_writes=False,  # OpenAI's automatic cache: no write premium in Codex's logs
+    ttl=600,  # OpenAI keeps an idle prompt cache about 5 to 10 minutes
+    saver="$tokenops-saver on",
+    doctor="$tokenops-doctor",
+    prices="$tokenops-prices",
+    compact="/compact",
+    clear="/new",
+    install=(
+        "  Warn me before the next one, in Codex:",
+        "    codex plugin marketplace add theagentplane/tokenops, then $tokenops-saver on",
+    ),
+    share="github.com/theagentplane/tokenops",
+    plan_note="Dollars are API list prices; on a ChatGPT plan they are usage against your limit.",
+    provider="OpenAI",
+)
+
+surface.use(CODEX)
