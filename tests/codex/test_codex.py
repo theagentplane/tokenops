@@ -178,5 +178,5 @@ def test_manifest_and_marketplace_point_at_the_plugin():
     assert (ROOT / market["plugins"][0]["source"]["path"] / ".codex-plugin").is_dir()
     hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
     assert set(hooks) == {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"}
-    for skill in ("tokenops-doctor", "tokenops-saver", "tokenops-prices"):
+    for skill in ("doctor", "saver", "prices"):
         assert (PLUGIN / "skills" / skill / "SKILL.md").exists()

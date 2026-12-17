@@ -5,7 +5,7 @@ and what to change. Read from your own Codex session logs, on your machine. Same
 [TokenOps for Claude Code](../claude-code/README.md).
 
 ```
-$tokenops-doctor
+$tokenops:doctor
 
   Why am I hitting my limit?   (last 7 days, 9 sessions, 41 prompts, $3.20 at API list prices)
 
@@ -31,9 +31,9 @@ Then restart Codex and, in Codex:
 
 | Skill | What it does |
 |---|---|
-| `$tokenops-doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
-| `$tokenops-saver on\|off\|status` | Saver mode (below) |
-| `$tokenops-prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
+| `$tokenops:doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
+| `$tokenops:saver on\|off\|status` | Saver mode (below) |
+| `$tokenops:prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
 
 Codex plugins ship skills, not slash commands, so the commands are skills (`$name`). Needs Python
 3.9+; nothing to `pip install`. From a terminal, `python scripts/tokenops_cli.py doctor` in this
@@ -44,7 +44,7 @@ skill's command outside the sandbox when Codex asks, or install Python from pyth
 
 ## Saver mode
 
-`$tokenops-saver on` turns on the hooks. Off by default; every hook fails open.
+`$tokenops:saver on` turns on the hooks. Off by default; every hook fails open.
 
 - **Resume guard.** OpenAI caches your conversation automatically for a few minutes. After a
   longer break, the next message sends the whole conversation uncached, at about 10x the cached
@@ -71,7 +71,7 @@ cache-read rate. A response copied into a forked session is counted once.
 - **First message after a break:** 20,000+ uncached input tokens, at least half the conversation,
   more than 10 minutes after the previous call.
 - Prices come from TokenOps' price book (`src/tokenops/framework/pricing.py`), dated; see
-  `$tokenops-prices`.
+  `$tokenops:prices`.
 
 ## What it runs, reads and stores
 

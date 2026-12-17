@@ -61,6 +61,7 @@ def results(usage_per_prompt: Callable[[str], float | None]) -> dict[str, dict]:
         for saver, on in state["arms"].items():
             groups[saver][on].append(value)
     config = settings.load_config()
+    before = dict(config.get("decisions", {}))
     out: dict[str, dict] = {}
     for saver, g in groups.items():
         on, off = g[True], g[False]
@@ -78,7 +79,11 @@ def results(usage_per_prompt: Callable[[str], float | None]) -> dict[str, dict]:
             if row["verdict"] != "testing":
                 config.setdefault("decisions", {})[saver] = row["verdict"]
         out[saver] = row
-    settings.save_config(config)
+    if config.get("decisions", {}) != before:
+        try:
+            settings.save_config(config)
+        except OSError:  # a read-only sandbox (Codex): the report still prints
+            pass
     return out
 
 
