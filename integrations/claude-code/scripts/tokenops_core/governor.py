@@ -62,6 +62,8 @@ class Event:
     tool_output: str = ""
     command: str = ""  # the shell command, when the tool is the agent's shell
     now: float | None = None  # the clock, for tests
+    #: Whether the agent's shell is PowerShell: most agents' on Windows (Claude Code uses Git Bash).
+    powershell: bool = os.name == "nt"
     #: The session's newest response, for the resume guard (``sessions.last_response``).
     last: Callable[[], dict | None] = lambda: None
     #: The session's model calls so far (``calls.Call``), for the spend cap.
@@ -111,7 +113,7 @@ def handle(event: Event, can: set[str] | frozenset[str]) -> Decision:
             if reason:
                 d.block, d.acted = reason, ["cost_budget"]
         elif event.kind == BEFORE_TOOL and event.command and Can.COMMAND in can:
-            new = rtk.for_session(event.session_id, event.command)
+            new = rtk.for_session(event.session_id, event.command, event.powershell)
             if new:
                 d.command, d.acted = new, ["rtk"]
         elif event.kind == AFTER_TOOL:

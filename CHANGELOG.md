@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `$tokenops:tokenops-doctor`). On Windows the skills run `bin\tokenops.cmd`, which finds a real `python.exe`:
   Codex's sandbox cannot start the Microsoft Store `python` alias, so the doctor failed after trying for
   minutes. The doctor no longer fails when its state folder is read-only (Codex's sandbox).
+- Smart RTK on Windows: in agents whose shell is PowerShell (Codex, Gemini CLI, Antigravity), only plain calls of
+  programs RTK knows (`git`, `npm`, `pytest`, `cargo`, ...) with no pipes, variables or other PowerShell syntax are
+  rewritten. `rtk rewrite` speaks POSIX shell, so `Get-Content big.log` became `rtk Get-Content big.log`, which failed.
 - Codex and Gemini CLI READMEs: run the install in a terminal, not inside the agent; `codex.cmd` on Windows
   when PowerShell blocks `codex.ps1`.
 

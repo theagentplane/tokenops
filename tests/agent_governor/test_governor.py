@@ -252,3 +252,29 @@ def test_agents_without_output_hooks_get_the_spend_cap(monkeypatch, plugin):
         out = hooks.pre_invocation({"conversationId": "x", "lastUserInput": "hi"})
         assert out["terminationBehavior"] == "terminate"
         assert "$0.90" in out["injectSteps"][0]["errorMessage"]["userMessage"]
+
+
+def test_rtk_leaves_powershell_alone_unless_it_is_a_plain_program_call(gov, monkeypatch):
+    from tokenops_core import rtk
+
+    monkeypatch.setattr(rtk, "rtk_command", lambda: ["rtk"])
+
+    class Done:
+        returncode, stdout = 0, ""
+
+    def fake_run(args, **kw):
+        Done.stdout = "rtk " + args[-1]
+        return Done
+
+    monkeypatch.setattr(rtk.subprocess, "run", fake_run)
+    for cmd in (
+        "Get-Content big.log",
+        "git log | Select -First 5",
+        "ls $env:TEMP",
+        "npm test; echo",
+    ):
+        assert rtk.rewrite(cmd, False, powershell=True) is None
+    assert rtk.rewrite("git status", False, powershell=True) == "rtk git status"
+    assert rtk.rewrite("Get-Content big.log", False) == "rtk Get-Content big.log"  # POSIX shell
+    event = gov.Event(gov.BEFORE_TOOL, "s1", command="Get-Content x", powershell=True)
+    assert not gov.handle(event, ALL).command

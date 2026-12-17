@@ -45,7 +45,9 @@ def pre_tool_use(payload: dict) -> dict | None:
     command = str(tool_input.get("command") or "")
     if payload.get("tool_name") != "Bash" or not command or not _active():
         return None
-    d = governor.handle(event(governor.BEFORE_TOOL, payload, command=command), CAN)
+    d = governor.handle(
+        event(governor.BEFORE_TOOL, payload, command=command, powershell=False), CAN
+    )  # Claude Code runs Bash, Git Bash on Windows
     if not d.command:
         return None
     return {
