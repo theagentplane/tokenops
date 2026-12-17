@@ -37,21 +37,30 @@ def rtk_status() -> str:
     return "on (compacts shell output, keeps file reads, diffs and failing tests verbatim)"
 
 
-def _show(markdown: str) -> dict:
-    """Show text to the user only, and end the turn before any model call."""
-    step = {"systemMessage": {"systemMessage": "", "metadata": {"user_markdown": markdown}}}
-    return {"injectSteps": [step], "terminationBehavior": "terminate"}
+def _show(text: str) -> dict:
+    """Show the report and end the turn before any model call.
+
+    Injected as a ``userMessage``: agy 1.6's terminal screen renders it in full. It does not render
+    ``systemMessage.metadata.user_markdown``, and an ``errorMessage`` shows in red as an error. The
+    report stays in the conversation, so a later prompt in the same session carries it as context.
+    """
+    return {"injectSteps": [{"userMessage": text}], "terminationBehavior": "terminate"}
 
 
 def run_command(text: str) -> dict | None:
-    """Answer /tokenops-doctor, -saver and -prices here, so they cost no model call.
+    """Answer /tokenops:doctor, :saver and :prices here, so they cost no model call.
 
-    ``/tokenops:doctor`` (the spelling Claude Code and Gemini CLI use) works too: agy passes an unknown
-    command to the model as text, and this hook answers it first. Only the skill names show in agy's menu.
+    agy names a plugin's skill ``<plugin>:<skill>``, so the menu shows ``/tokenops:doctor``. The older
+    spellings ``/tokenops-doctor`` and ``/tokenops:tokenops-doctor`` are answered too.
     """
     words = text.strip().split(None, 1)
-    prefix = words[0][: len("/tokenops-")] if words else ""
-    name = words[0][len(prefix) :] if prefix in ("/tokenops-", "/tokenops:") else ""
+    head = words[0] if words else ""
+    for prefix in ("/tokenops:tokenops-", "/tokenops:", "/tokenops-"):
+        if head.startswith(prefix):
+            name = head[len(prefix) :]
+            break
+    else:
+        name = ""
     if name not in COMMANDS:
         return None
     import tokenops_cli
@@ -62,7 +71,7 @@ def run_command(text: str) -> dict | None:
             tokenops_cli.main([name, *shlex.split(words[1] if len(words) > 1 else "")])
     except SystemExit:
         pass
-    return _show("```\n" + (out.getvalue().rstrip() or "TokenOps: no output.") + "\n```")
+    return _show(out.getvalue().rstrip() or "TokenOps: no output.")
 
 
 def session_start(payload: dict) -> dict | None:

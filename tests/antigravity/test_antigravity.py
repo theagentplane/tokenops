@@ -122,15 +122,15 @@ def test_commands_end_the_turn_without_a_model_call(tmp_path):
         "injectSteps",
         "terminationBehavior",
     }
-    shown = out["injectSteps"][0]["systemMessage"]
-    assert shown["systemMessage"] == "" and "last 36500 days" in shown["metadata"]["user_markdown"]
+    assert "last 36500 days" in out["injectSteps"][0]["userMessage"]
     status = hooks.pre_invocation({"invocationNum": 0, "lastUserInput": "/tokenops-saver status"})
-    assert (
-        "Saver mode is off"
-        in status["injectSteps"][0]["systemMessage"]["metadata"]["user_markdown"]
-    )
+    assert "Saver mode is off" in status["injectSteps"][0]["userMessage"]
     colon = hooks.pre_invocation({"invocationNum": 0, "lastUserInput": "/tokenops:saver status"})
     assert colon == status  # the Claude Code and Gemini CLI spelling works too
+    menu = hooks.pre_invocation(
+        {"invocationNum": 0, "lastUserInput": "/tokenops:tokenops-saver status"}
+    )
+    assert menu == status  # what agy 1.5 shows for a skill folder named tokenops-saver
     assert hooks.pre_invocation({"invocationNum": 0, "lastUserInput": "/tokenops-nope"}) is None
     assert hooks.pre_invocation({"invocationNum": 1, "lastUserInput": "/tokenops-doctor"}) is None
 
@@ -181,5 +181,5 @@ def test_manifest_skills_and_hooks():
     assert {"SessionStart", "PreInvocation", "PreToolUse", "PostToolUse"} <= set(hooks)
     assert hooks["PreToolUse"][0]["matcher"] == "run_command"
     for name in ("doctor", "saver", "prices"):
-        skill = (PLUGIN / "skills" / f"tokenops-{name}" / "SKILL.md").read_text(encoding="utf-8")
-        assert f"name: tokenops-{name}" in skill and "disable-model-invocation: true" in skill
+        skill = (PLUGIN / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        assert f"name: {name}" in skill and "disable-model-invocation: true" in skill

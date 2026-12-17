@@ -6,7 +6,7 @@ without a model call, so it uses none of your quota. Same engine as
 [TokenOps for Claude Code](../claude-code/README.md).
 
 ```
-/tokenops-doctor
+/tokenops:doctor
 
   Why am I hitting my limit?   (last 7 days, 6 sessions, 6 prompts, $0.11 at API list prices)
 
@@ -24,24 +24,24 @@ without a model call, so it uses none of your quota. Same engine as
 agy plugin install https://github.com/theagentplane/tokenops/tree/main/integrations/antigravity
 ```
 
-(Or, from a clone: `agy plugin install integrations/antigravity`.) Then, in Antigravity:
+Run it in a terminal, not inside an agy session: agy loads plugin hooks when it starts, so restart any
+open agy. (Or, from a clone: `agy plugin install integrations/antigravity`.) Then, in Antigravity:
 
 | Command | What it does |
 |---|---|
-| `/tokenops-doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
-| `/tokenops-saver on\|off\|status` | Saver mode (below) |
-| `/tokenops-prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
+| `/tokenops:doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
+| `/tokenops:saver on\|off\|status` | Saver mode (below) |
+| `/tokenops:prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
 
-agy plugins ship skills, not slash commands, so the commands are skills, and a skill name cannot
-contain `:`. Typing `/tokenops:doctor`, as in Claude Code and Gemini CLI, works too, but only the
-`/tokenops-` names appear in agy's command menu. The plugin's
+agy plugins ship skills, not slash commands, so the commands are skills (`doctor`, `saver`, `prices`);
+agy names a plugin's skill `<plugin>:<skill>`, so they read as in Claude Code and Gemini CLI. The plugin's
 `PreInvocation` hook answers them before the model is called and ends the turn. Needs Python 3.9+;
 nothing to `pip install`. From a terminal, `python scripts/tokenops_cli.py doctor` in this folder
 runs the same report.
 
 ## Saver mode
 
-`/tokenops-saver on` turns on the hooks' saver features. Off by default; every hook fails open.
+`/tokenops:saver on` turns on the hooks' saver features. Off by default; every hook fails open.
 
 - **Resume guard.** Gemini caches your conversation implicitly for a few minutes. After a longer
   break, the next message sends the whole conversation uncached, at about 10x the cached price.
@@ -64,7 +64,7 @@ conversations; others show as `agy`.
 - **First message after a break:** 20,000+ uncached input tokens, at least half the conversation,
   more than 5 minutes after the previous call.
 - Prices come from TokenOps' price book (`src/tokenops/framework/pricing.py`), dated; see
-  `/tokenops-prices`. A model name with an effort suffix (`gemini-4-hydrogen-low`) is priced as
+  `/tokenops:prices`. A model name with an effort suffix (`gemini-4-hydrogen-low`) is priced as
   its base model.
 
 ## What it runs, reads and stores

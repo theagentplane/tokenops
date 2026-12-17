@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Antigravity plugin 0.1.1: the commands are `/tokenops:doctor`, `/tokenops:saver` and `/tokenops:prices`, as in
+  Claude Code and Gemini CLI. agy prefixes a plugin's skills with its name, so the menu showed
+  `/tokenops:tokenops-doctor`, which the hook did not answer. The old spellings still work. If a command
+  says the hooks did not run right after an install, restart agy. The report now shows in agy 1.6's terminal
+  screen (sent as a user message; it showed nothing before).
+- Codex plugin 0.1.1: the skills are `$tokenops:doctor`, `$tokenops:saver` and `$tokenops:prices` (Codex showed
+  `$tokenops:tokenops-doctor`). On Windows the skills run `bin\tokenops.cmd`, which finds a real `python.exe`:
+  Codex's sandbox cannot start the Microsoft Store `python` alias, so the doctor failed after trying for
+  minutes. The doctor no longer fails when its state folder is read-only (Codex's sandbox).
+- Codex and Gemini CLI READMEs: run the install in a terminal, not inside the agent; `codex.cmd` on Windows
+  when PowerShell blocks `codex.ps1`.
+
 ## [2.6.0] - 2026-12-17
 
 Compatible: additive only. The `tokenops` CLI package (`uvx tokenops doctor`) and the Claude Code

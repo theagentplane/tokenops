@@ -109,7 +109,10 @@ def before_report(now: float | None = None) -> str:
         return ""
     config["prices_nudged_at"] = reached
     config["prices_nudged_from"] = checked_at()
-    settings.save_config(config)
+    try:
+        settings.save_config(config)
+    except OSError:  # a read-only sandbox (Codex): nudge again next time
+        pass
     cmd = surface.current().prices
     return (
         f"  Prices are {days} days old. Refresh them: {cmd} refresh (or keep fresh: {cmd} auto on)"

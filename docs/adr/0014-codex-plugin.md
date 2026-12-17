@@ -21,13 +21,13 @@ prefix for minutes, not an hour.
 
 ### Option A: a Codex plugin from the shared core, skills for the commands
 
-`integrations/codex/` holds the manifest, three skills (`$tokenops-doctor`, `$tokenops-saver`,
-`$tokenops-prices`) that run the bundled CLI, four hooks (session start, prompt submit, shell
+`integrations/codex/` holds the manifest, three skills (`$tokenops:doctor`, `$tokenops:saver`,
+`$tokenops:prices`) that run the bundled CLI, four hooks (session start, prompt submit, shell
 before and after) and a rollout reader. Installed with `codex plugin marketplace add
 theagentplane/tokenops`.
 
 - Good: the same report, guard and RTK rules as Claude Code; one install for doctor and saver.
-- Bad: `$tokenops-doctor` instead of `/tokenops:doctor`; users trust the hooks once.
+- Bad: `$tokenops:doctor` instead of `/tokenops:doctor`; users trust the hooks once.
 
 ### Option B: doctor only, listed in the public directory
 
