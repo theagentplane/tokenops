@@ -1,0 +1,43 @@
+{
+  "tokenops": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/tokenops_hook.py SessionStart || python ./scripts/tokenops_hook.py SessionStart",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/tokenops_hook.py PreInvocation || python ./scripts/tokenops_hook.py PreInvocation",
+        "timeout": 60
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./scripts/tokenops_hook.py PreToolUse || python ./scripts/tokenops_hook.py PreToolUse",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./scripts/tokenops_hook.py PostToolUse || python ./scripts/tokenops_hook.py PostToolUse",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

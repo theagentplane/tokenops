@@ -1,0 +1,117 @@
+"""Antigravity hook handlers: the /tokenops-* commands, resume guard, smart RTK and the A/B.
+
+agy sends camelCase JSON: ``conversationId``, ``transcriptPath``, ``lastUserInput`` and, per
+event, ``invocationNum`` (``PreInvocation``, 0 for a turn's first model call) or ``toolCall``
+{name, args} and ``error`` (``PreToolUse``, ``PostToolUse``). Output is parsed strictly: a
+``PreInvocation`` result is only ``injectSteps`` and ``terminationBehavior``; ``PreToolUse``
+``overwrite`` is merged over the tool's arguments.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+import shlex
+
+from tokenops_core import abtest, guard, rtk, settings
+from tokenops_core.sessions import last_response
+
+from . import transcripts
+
+COMMANDS = ("doctor", "saver", "prices")
+
+
+def active_savers() -> list[str]:
+    """Token savers already installed as agy plugins, read only."""
+    plugins = os.path.join(os.path.dirname(transcripts.home()), "config", "plugins")
+    names = " ".join(os.listdir(plugins)).lower() if os.path.isdir(plugins) else ""
+    return [s for s in ("rtk", "caveman") if s in names]
+
+
+def rtk_status() -> str:
+    if rtk.rtk_command() is None:
+        return "off (rtk not found; install it from github.com/rtk-ai/rtk to use it)"
+    if "rtk" in active_savers():
+        return "off (an RTK plugin is installed in Antigravity; remove it so nothing runs twice)"
+    return "on (compacts shell output, keeps file reads, diffs and failing tests verbatim)"
+
+
+def _show(markdown: str) -> dict:
+    """Show text to the user only, and end the turn before any model call."""
+    step = {"systemMessage": {"systemMessage": "", "metadata": {"user_markdown": markdown}}}
+    return {"injectSteps": [step], "terminationBehavior": "terminate"}
+
+
+def run_command(text: str) -> dict | None:
+    """Answer /tokenops-doctor, -saver and -prices here, so they cost no model call."""
+    words = text.strip().split(None, 1)
+    name = words[0][len("/tokenops-") :] if words and words[0].startswith("/tokenops-") else ""
+    if name not in COMMANDS:
+        return None
+    import tokenops_cli
+
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            tokenops_cli.main([name, *shlex.split(words[1] if len(words) > 1 else "")])
+    except SystemExit:
+        pass
+    return _show("```\n" + (out.getvalue().rstrip() or "TokenOps: no output.") + "\n```")
+
+
+def session_start(payload: dict) -> dict | None:
+    if settings.load_config().get("saver"):
+        testable = {"rtk": rtk_status().startswith("on")}
+        sid = payload.get("conversationId") or ""
+        abtest.pick(sid, testable, payload.get("transcriptPath") or "")
+    return None
+
+
+def pre_invocation(payload: dict, now: float | None = None) -> dict | None:
+    if payload.get("invocationNum"):
+        return None  # a follow-up call inside the turn
+    answered = run_command(payload.get("lastUserInput") or "")
+    if answered or not settings.load_config().get("saver"):
+        return answered
+    path = payload.get("transcriptPath") or ""
+    last = last_response(transcripts.read(path)[0]) if path and os.path.exists(path) else None
+    reason = guard.hold(last, payload.get("conversationId") or "", now)
+    if not reason:
+        return None
+    return {
+        "injectSteps": [{"errorMessage": {"userMessage": reason}}],
+        "terminationBehavior": "terminate",
+    }
+
+
+def _command(payload: dict) -> str:
+    call = payload.get("toolCall") or {}
+    if call.get("name") != transcripts.SHELL:
+        return ""
+    cmd = (call.get("args") or {}).get("CommandLine")
+    return cmd if isinstance(cmd, str) else ""
+
+
+def pre_tool_use(payload: dict) -> dict | None:
+    command = _command(payload)
+    if not command or not rtk_status().startswith("on"):
+        return None
+    new = rtk.for_session(payload.get("conversationId") or "", command)
+    return {"overwrite": {"CommandLine": new}} if new else None  # no decision: agy still asks
+
+
+def post_tool_use(payload: dict) -> None:
+    command = _command(payload)
+    if command:  # agy does not pass the output; a failed command reports an error
+        rtk.after(
+            payload.get("conversationId") or "", command, "FAILED" if payload.get("error") else ""
+        )
+
+
+HANDLERS = {
+    "SessionStart": session_start,
+    "PreInvocation": pre_invocation,
+    "PreToolUse": pre_tool_use,
+    "PostToolUse": post_tool_use,
+}

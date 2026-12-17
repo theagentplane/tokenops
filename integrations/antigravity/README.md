@@ -1,0 +1,82 @@
+# TokenOps for Antigravity
+
+**Why am I hitting my Antigravity limit?** One command names the prompts that cost you the most,
+says why, and what to change. Read from your own `agy` transcripts, on your machine, and answered
+without a model call, so it uses none of your quota. Same engine as
+[TokenOps for Claude Code](../claude-code/README.md).
+
+```
+/tokenops-doctor
+
+  Why am I hitting my limit?   (last 7 days, 6 sessions, 6 prompts, $0.11 at API list prices)
+
+  Your 3 most expensive prompts  (56% of usage)
+
+  #1  Thu 00:16  fx        "Read test_calc.py and calc.py, then f..."
+      #####............... 25% of that day  |  2x your typical prompt
+      BIG NEW INPUT  15k new tokens entered the context
+  ...
+```
+
+## Install
+
+```
+agy plugin install https://github.com/theagentplane/tokenops/tree/main/integrations/antigravity
+```
+
+(Or, from a clone: `agy plugin install integrations/antigravity`.) Then, in Antigravity:
+
+| Command | What it does |
+|---|---|
+| `/tokenops-doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
+| `/tokenops-saver on\|off\|status` | Saver mode (below) |
+| `/tokenops-prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
+
+agy plugins ship skills, not slash commands, so the commands are skills. The plugin's
+`PreInvocation` hook answers them before the model is called and ends the turn. Needs Python 3.9+;
+nothing to `pip install`. From a terminal, `python scripts/tokenops_cli.py doctor` in this folder
+runs the same report.
+
+## Saver mode
+
+`/tokenops-saver on` turns on the hooks' saver features. Off by default; every hook fails open.
+
+- **Resume guard.** Gemini caches your conversation implicitly for a few minutes. After a longer
+  break, the next message sends the whole conversation uncached, at about 10x the cached price.
+  The guard stops that turn once, says what it will cost, and suggests `/compact` or `/new` with a
+  short note. Sending it again goes through.
+- **Smart RTK.** With [RTK](https://github.com/rtk-ai/rtk) installed, `run_command` calls are
+  rewritten to their compact RTK form, except file reads, diffs and the test run after a failing
+  one. agy still asks for permission as usual.
+- **Measured, not guessed.** Smart RTK is on in a random half of your sessions; after 10 on and 10
+  off the saver keeps it only if it saves.
+
+## How it reads your usage
+
+agy writes each conversation to
+`~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl`. Each
+`PLANNER_RESPONSE` step is a model call with uncached input, cached input and output tokens; the
+tool results follow as steps of their own. `history.jsonl` names the workspace of interactive
+conversations; others show as `agy`.
+
+- **First message after a break:** 20,000+ uncached input tokens, at least half the conversation,
+  more than 5 minutes after the previous call.
+- Prices come from TokenOps' price book (`src/tokenops/framework/pricing.py`), dated; see
+  `/tokenops-prices`. A model name with an effort suffix (`gemini-4-hydrogen-low`) is priced as
+  its base model.
+
+## What it runs, reads and stores
+
+- **Runs:** Python with the scripts in this folder, standard library only, and `rtk rewrite` when
+  saver mode is on and RTK is installed.
+- **Reads:** your agy transcripts and `history.jsonl`, and the names of installed agy plugins to
+  see whether RTK or caveman is already set up.
+- **Stores:** saver settings and per-session A/B choices in the plugin's data folder
+  (`$PLUGIN_DATA`, else `~/.tokenops/antigravity`).
+- **Sends:** nothing, except a price refresh you ask for (one GET of LiteLLM's public price file).
+
+## Development
+
+The `tokenops_core` folder here is generated from `integrations/core`: edit the core, then run
+`python scripts/sync-agent-plugins.py`. Tests: `python -m pytest tests/antigravity`. Check the
+plugin with `agy plugin validate --strict integrations/antigravity`.
