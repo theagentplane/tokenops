@@ -16,8 +16,8 @@ commands; agy names a plugin's skill `<plugin>:<skill>`, so a skill `doctor` in 
 is typed as `/tokenops:doctor`, the same command as in Claude Code and Gemini CLI. Hooks get camelCase JSON
 on stdin (`conversationId`, `transcriptPath`, `lastUserInput`, `toolCall`), run in the plugin
 folder, and must print a JSON object that agy parses strictly. A `PreInvocation` hook runs before
-each model call and can show text to the user only (`systemMessage` with `metadata.user_markdown`)
-and end the turn (`terminationBehavior: "terminate"`). A `PreToolUse` hook can merge `overwrite`
+each model call and can show text (an injected `userMessage`; agy 1.6's terminal screen does not render
+`systemMessage.metadata.user_markdown`, and an `errorMessage` shows as a red error) and end the turn (`terminationBehavior: "terminate"`). A `PreToolUse` hook can merge `overwrite`
 into a tool's arguments. The contract is documented inside the agy 1.5.32 binary, and the payloads
 were checked on a live install.
 

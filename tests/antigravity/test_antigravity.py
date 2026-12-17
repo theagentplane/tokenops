@@ -122,13 +122,9 @@ def test_commands_end_the_turn_without_a_model_call(tmp_path):
         "injectSteps",
         "terminationBehavior",
     }
-    shown = out["injectSteps"][0]["systemMessage"]
-    assert shown["systemMessage"] == "" and "last 36500 days" in shown["metadata"]["user_markdown"]
+    assert "last 36500 days" in out["injectSteps"][0]["userMessage"]
     status = hooks.pre_invocation({"invocationNum": 0, "lastUserInput": "/tokenops-saver status"})
-    assert (
-        "Saver mode is off"
-        in status["injectSteps"][0]["systemMessage"]["metadata"]["user_markdown"]
-    )
+    assert "Saver mode is off" in status["injectSteps"][0]["userMessage"]
     colon = hooks.pre_invocation({"invocationNum": 0, "lastUserInput": "/tokenops:saver status"})
     assert colon == status  # the Claude Code and Gemini CLI spelling works too
     menu = hooks.pre_invocation(
