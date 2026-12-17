@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-17
+
+Compatible: additive only. The `tokenops` CLI package (`uvx tokenops doctor`) and the Claude Code
+plugin move to 0.3.0.
+
 ### Added
 
 - Antigravity CLI plugin (`integrations/antigravity`, ADR 0016): `/tokenops-doctor`, `/tokenops-saver` and
