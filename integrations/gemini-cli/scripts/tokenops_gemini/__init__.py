@@ -15,7 +15,8 @@ GEMINI_CLI = surface.Surface(
     clear="/clear",
     install=(
         "  Warn me before the next one, in Gemini CLI:",
-        "    gemini extensions install https://github.com/theagentplane/tokenops, then /tokenops:saver on",
+        "    git clone https://github.com/theagentplane/tokenops",
+        "    gemini extensions install tokenops/integrations/gemini-cli, then /tokenops:saver on",
     ),
     share="github.com/theagentplane/tokenops",
     plan_note="Dollars are Gemini API list prices; on a free or plan quota they are usage, not a bill.",
