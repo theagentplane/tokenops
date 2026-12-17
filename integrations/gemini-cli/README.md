@@ -1,0 +1,81 @@
+# TokenOps for Gemini CLI
+
+**Why am I hitting my Gemini CLI limit?** One command names the prompts that cost you the most,
+says why, and what to change. Read from your own Gemini CLI chat logs, on your machine, and
+answered without a model call, so it uses none of your quota. Same engine as
+[TokenOps for Claude Code](../claude-code/README.md).
+
+```
+/tokenops:doctor
+
+  Why am I hitting my limit?   (last 7 days, 3 sessions, 3 prompts, $0.03 at API list prices)
+
+  Your 3 most expensive prompts  (100% of usage)
+
+  #1  Thu 00:14  fx        "Read test_calc.py and calc.py, then f..."
+      #############....... 67% of that day  |  3x your typical prompt
+      BIG NEW INPUT  15k new tokens entered the context
+  ...
+```
+
+## Install
+
+```
+git clone https://github.com/theagentplane/tokenops
+gemini extensions install tokenops/integrations/gemini-cli
+```
+
+Gemini CLI installs extensions from the root of a repository or from a folder, so this one installs
+from a clone. Then, in Gemini CLI:
+
+| Command | What it does |
+|---|---|
+| `/tokenops:doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
+| `/tokenops:saver on\|off\|status` | Saver mode (below) |
+| `/tokenops:prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
+
+The commands are answered by the extension's `BeforeAgent` hook, so they show under Gemini CLI's
+"blocked" label and never reach the model. If a command reaches the model instead, the hooks are
+off: `/hooks` lists them. Needs Node (which Gemini CLI has) and Python 3.9+; nothing to
+`pip install`. From a terminal, `node bin/run.js doctor` in this folder runs the same report.
+
+## Saver mode
+
+`/tokenops:saver on` turns on the hooks' saver features. Off by default; every hook fails open.
+
+- **Resume guard.** Gemini caches your conversation implicitly for a few minutes. After a longer
+  break, the next message sends the whole conversation uncached, at about 10x the cached price.
+  The guard holds that message once, says what it will cost, and suggests `/compress` or `/clear`
+  with a short note. Sending it again goes through.
+- **Smart RTK.** With [RTK](https://github.com/rtk-ai/rtk) installed, shell commands are rewritten
+  to their compact RTK form, except file reads, diffs and the test run after a failing one.
+- **Measured, not guessed.** Smart RTK is on in a random half of your sessions; after 10 on and 10
+  off the saver keeps it only if it saves.
+
+## How it reads your usage
+
+Gemini CLI writes each session to `~/.gemini/tmp/<project>/chats/session-*.jsonl`
+(`$GEMINI_CLI_HOME/.gemini` if set). Each model response carries `tokens`; a response written
+again as its tool calls are added counts once. Gemini counts cached tokens inside `input` and
+bills `thoughts` as output; TokenOps prices cached input at the cache-read rate. Subagent sessions
+count toward cost but not as your prompts.
+
+- **First message after a break:** 20,000+ uncached input tokens, at least half the conversation,
+  more than 5 minutes after the previous call.
+- Prices come from TokenOps' price book (`src/tokenops/framework/pricing.py`), dated; see
+  `/tokenops:prices`.
+
+## What it runs, reads and stores
+
+- **Runs:** Node (`bin/run.js`) to start Python with the scripts in this folder, standard library
+  only, and `rtk rewrite` when saver mode is on and RTK is installed.
+- **Reads:** your Gemini CLI chat logs, and `~/.gemini/settings.json` and the installed
+  extensions' names to see whether RTK or caveman is already set up.
+- **Stores:** saver settings and per-session A/B choices in `~/.tokenops/gemini-cli`
+  (`$TOKENOPS_DATA` if set).
+- **Sends:** nothing, except a price refresh you ask for (one GET of LiteLLM's public price file).
+
+## Development
+
+The `tokenops_core` folder here is generated from `integrations/core`: edit the core, then run
+`python scripts/sync-agent-plugins.py`. Tests: `python -m pytest tests/gemini_cli`.
