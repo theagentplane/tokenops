@@ -101,7 +101,7 @@ def workspaces() -> dict[str, str]:
                 except ValueError:
                     continue
                 if h.get("conversationId") and h.get("workspace"):
-                    out[h["conversationId"]] = os.path.basename(h["workspace"].rstrip("\\/"))
+                    out[h["conversationId"]] = re.split(r"[\\/]", h["workspace"].rstrip("\\/"))[-1]
     except OSError:
         pass
     return out
