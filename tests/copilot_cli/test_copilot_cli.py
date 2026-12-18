@@ -123,6 +123,36 @@ def test_subagent_calls_and_tokenops_reports(tmp_path):
     assert [u.sub for u in used] == [False, True]
 
 
+def test_vscode_chats_count_with_cli_sessions(tmp_path):
+    """VS Code's Copilot agent writes to the same folder, with a model the price book lacks."""
+    from datetime import datetime, timezone
+
+    from tokenops_copilot import events
+
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    _session(
+        tmp_path,
+        [_ev("user.message", now, content="from the CLI"), _call(now, "claude-sonnet-5.5", 9_000)],
+        sid="cli",
+    )
+    log = _session(
+        tmp_path,
+        [
+            _ev("hook.start", now, hookType="sessionStart", input={"source": "new"}),
+            _ev("user.message", now, content="from VS Code"),
+            _call(f"{now[:-1]}.5Z", "mai-code-2-flash", 17_206, read=5_632, out=28),
+        ],
+        sid="vscode",
+    )
+    (log.parent / "workspace.yaml").write_text("client_name: vscode-agent-host\n", encoding="utf-8")
+    (tmp_path / ".copilot" / "session-state" / "never-prompted").mkdir()
+
+    found = {p.text: p for p in events.find(days=1)[1]}
+    assert set(found) == {"from the CLI", "from VS Code"}
+    assert [c.model for c in found["from VS Code"].calls] == ["mai-code-2-flash"]
+    assert found["from VS Code"].cost > 0
+
+
 def test_doctor_report_names_copilot_commands(tmp_path):
     import tokenops_cli
     from tokenops_core.doctor import render

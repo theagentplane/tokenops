@@ -43,6 +43,20 @@ the skills and hooks start Python through `bin\tokenops.cmd`, which finds a real
 and skips the Microsoft Store alias. From a terminal, `python scripts/tokenops_cli.py doctor` in
 this folder runs the same report.
 
+## In VS Code
+
+The same install covers Copilot Chat in VS Code. Its Copilot agent runs on the Copilot CLI engine, so
+VS Code finds the plugin by itself and writes its chats to the same `~/.copilot/session-state` folder.
+Open a new chat after installing. `/tokenops-doctor` adds up your VS Code and terminal sessions together,
+and saver mode works in both.
+
+- VS Code asks before it runs a command RTK rewrote (`rtk git status`), even where it runs the plain
+  command without asking. If that is too many prompts, `/tokenops-saver set rtk off`.
+- Chats on VS Code's older *Local* agent are not counted: VS Code keeps those elsewhere and does not
+  save the cached tokens or every model call of a prompt.
+
+Checked on VS Code 1.148 on Windows.
+
 ## Saver mode
 
 `/tokenops-saver on` turns on the hooks' saver features. Off by default; every hook fails open
@@ -93,7 +107,8 @@ If a saver costs you more than it saves, you can help us find out why, without s
 
 ## How it reads your usage
 
-Copilot CLI writes each session to `~/.copilot/session-state/<session id>/events.jsonl`
+Copilot CLI, and Copilot Chat in VS Code, write each session to
+`~/.copilot/session-state/<session id>/events.jsonl`
 (`$COPILOT_HOME` if set). Each `session.usage_record` event is one model call with `model`,
 `inputTokens` (cached included), `cacheReadTokens`, `cacheWriteTokens` and `outputTokens`
 (reasoning included). Typed prompts are the `user.message` events. Calls made by a subagent
