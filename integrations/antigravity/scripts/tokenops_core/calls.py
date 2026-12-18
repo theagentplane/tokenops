@@ -222,6 +222,11 @@ def rank(prompts: list[Prompt], cutoff: float, top: int = 3) -> tuple[list[Promp
     return sorted(prompts, key=lambda p: p.cost, reverse=True)[:top], prompts
 
 
+def usd(x: float) -> str:
+    """Dollars, with enough digits that amounts under a cent are not shown as $0.00."""
+    return f"${x:,.2f}" if x >= 0.01 or x == 0 else f"${x:.4f}"
+
+
 def _k(tokens: int) -> str:
     return f"{tokens / 1000:,.0f}k"
 
@@ -278,7 +283,7 @@ def prompt_lines(
         ]
         lines += [f"      {' ' * len(p.cause)}  {d}" for d in p.detail[1:]]
         lines += [
-            f"      {c('2', f'{calls}, paid ${p.cost:,.2f}  ->  ')}{c('32', p.better)}",
+            f"      {c('2', f'{calls}, paid {usd(p.cost)}  ->  ')}{c('32', p.better)}",
             "",
         ]
     return lines

@@ -28,7 +28,7 @@ import textwrap
 from dataclasses import dataclass, field
 
 from . import card, checks, surface
-from .calls import Prompt, _clip, _k, _n, prompt_lines, rebuy_usd
+from .calls import Prompt, _clip, _k, _n, prompt_lines, rebuy_usd, usd
 from .cost import breakdown
 from .prices import write_tokens
 from .usage import Response
@@ -150,7 +150,7 @@ def session_lines(d: Diagnosis, redact: bool = False, color: bool = False) -> li
         project = names[r.project] if redact else r.project[:18]
         when = dt.datetime.fromtimestamp(r.start).strftime("%a %H:%M")
         out.append(
-            f"    {100 * r.cost / total:>3.0f}%  ${r.cost:>7,.2f}  {r.short}  {when}  {project}  "
+            f"    {100 * r.cost / total:>3.0f}%  {usd(r.cost):>8}  {r.short}  {when}  {project}  "
             f"{_clip(r.first, redact, 30)}"
         )
         out.append(
@@ -417,7 +417,8 @@ def render(
         f"  {s.window[0].upper()}{s.window[1:]}s are estimated from your first prompt in each, "
         f"not read from {s.provider}."
     )
-    out += ["", paint("1", "  Share yours"), "  " + share_line(d)]
+    if not d.focus:  # the share line speaks for the whole period, not one session
+        out += ["", paint("1", "  Share yours"), "  " + share_line(d)]
     out += ["", *(paint("2", n if n.startswith("  ") else f"  {n}") for n in notes)]
     out += [*(paint("2", w) for w in warn), ""]
     return "\n".join(out)

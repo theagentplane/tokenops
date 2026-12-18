@@ -133,6 +133,7 @@ def test_report_shows_sessions_and_focus_narrows_to_one():
     assert one and one.sessions == 1 and one.focus and one.focus.short == "bbbb-2222"[-8:]
     assert "session " + one.focus.short in doctor.render(one)
     assert "most expensive sessions" not in doctor.render(one)
+    assert "Share yours" not in doctor.render(one)  # its numbers are for the whole period
     assert doctor.focus(d, "zzzz") is None
 
 
@@ -142,3 +143,9 @@ def test_rereads_are_reported_when_the_surface_counts_them():
     assert "re-read a file" not in quiet
     d = _diag(prompts, tool_chars=1_000_000, rereads=(12, 200_000))
     assert "12 file reads re-read a file" in doctor.render(d)
+
+
+def test_amounts_under_a_cent_keep_their_digits():
+    assert (
+        calls.usd(0.0042) == "$0.0042" and calls.usd(12.5) == "$12.50" and calls.usd(0) == "$0.00"
+    )
