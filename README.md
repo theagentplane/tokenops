@@ -2,7 +2,8 @@
 
 # TokenOps
 
-**Cuts wasted agent spend by up to `65%`, governing what the run has already spent before every call.**<br>
+**Stops a runaway agent mid-run: one budget for the whole run, checked before every model call.**<br>
+<sub>In the <a href="src/tokenops/demo.py">built-in demo</a>, a scripted agent that would spend $5.80 is stopped at $2.03. Try it: <code>python -m tokenops.demo</code></sub><br>
 <sub>Toward token governance as a first-class discipline, not an afterthought.</sub>
 
 [![PyPI](https://img.shields.io/pypi/v/agent-tokenops.svg)](https://pypi.org/project/agent-tokenops/)
@@ -162,6 +163,27 @@ As a Claude Code plugin:
 Then `/tokenops:saver on` makes your limit last longer, like Low Power Mode: it warns before an
 expensive message after a break, uses RTK only where it helps, and keeps caveman or RTK only if
 they measurably save you usage. [More](integrations/claude-code/README.md).
+
+### Share what it found
+
+The doctor ends with a one-line summary you can paste as it is. Add `--card` to also save it as a
+picture (SVG), in any agent with the plugin:
+
+```
+/tokenops:doctor --card              # saved in the plugin's data folder; the path is printed
+/tokenops:doctor 30 --card mine.svg  # the last 30 days, in a file you name
+```
+
+- **What the card shows:** what saver mode saved you, once that reaches a cent, and up to three causes
+  of your usage with their shares, such as "the first message after a break, 37%".
+- **What it never holds:** prompts, project names, file paths, model names or session ids. It is built
+  from totals and fixed wording. The rest of the doctor's report does show your prompts, so share the
+  summary or the card, not a screenshot of the whole report.
+- **What "saved" counts:** only what saver mode cut out of tool results (the output trim, and hidden
+  code comments if you turned that on), once each at the input price. Savings from RTK, the resume
+  guard and the other savers are not in it, so the real figure may be higher.
+
+Commands are typed `$tokenops:doctor` in Codex, and `/tokenops-doctor` in opencode, Copilot CLI and Pi.
 
 ### Set it up in your agent
 
