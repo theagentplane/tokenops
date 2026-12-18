@@ -7,7 +7,8 @@ Run the TokenOps CLI once, with the number of days the user gave, or 7.
 SKILL_DIR is the absolute folder that holds this SKILL.md;
 write it out in full, with forward slashes:
 
-- Windows (PowerShell): `& "SKILL_DIR/../../bin/tokenops.cmd" doctor 7 --color never`
+- Windows (PowerShell): `SKILL_DIR/../../bin/tokenops.cmd doctor 7 --color never`
+  (only if the path has a space: `& "SKILL_DIR/../../bin/tokenops.cmd" doctor 7 --color never`)
 - macOS and Linux: `python3 "SKILL_DIR/../../scripts/tokenops_cli.py" doctor 7 --color never`
 
 If the user asks for the card or types `--card`, add `--card` at the end of the command.

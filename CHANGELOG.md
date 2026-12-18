@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Compatible: additive only. Every change is in the coding-agent plugins; the SDK (`src/tokenops`) is
+unchanged.
+
+### Added
+
+- Saver mode for Pi (ADR 0020): resume guard, smart RTK, output trim, loop guard and spend cap, with
+  `/tokenops-saver`. Pi moves to 0.2.0.
+- Every plugin README says how to update.
+
+### Fixed
+
+- Copilot CLI's skills run `tokenops.cmd` as a plain path on Windows. Copilot cannot match `& "path"` to
+  an allow rule, so it refused the command when nobody was there to approve it. The plugin moves to 0.2.1.
+
 ## [2.8.0] - 2026-12-18
 
 Compatible: additive only. Every change is in the coding-agent plugins (ADR 0019); the SDK (`src/tokenops`) is

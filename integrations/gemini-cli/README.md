@@ -26,7 +26,9 @@ gemini extensions install tokenops/integrations/gemini-cli
 ```
 
 Gemini CLI installs extensions from the root of a repository or from a folder, so this one installs
-from a clone. Run these in a terminal, not inside a Gemini CLI session. Then, in Gemini CLI:
+from a clone. Run these in a terminal, not inside a Gemini CLI session, and answer yes to its questions
+about trusting the folder and the extension's hooks. To update, `git -C tokenops pull`, then
+`gemini extensions update tokenops`. Then, in Gemini CLI:
 
 | Command | What it does |
 |---|---|

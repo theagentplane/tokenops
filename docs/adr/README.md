@@ -60,6 +60,7 @@ Do not write one for routine changes: a bug fix, a rename, a small refactor.
 | [0017](0017-agent-governor-runs-the-sdk-policies.md) | The coding-agent plugins run the SDK's policies through one governor, best effort per agent | Proposed |
 | [0018](0018-opencode-and-copilot-cli.md) | TokenOps for opencode (a JS plugin) and Copilot CLI (skills and hooks), on the governor | Proposed |
 | [0019](0019-qwen-pi-output-trim-and-card.md) | TokenOps for Qwen Code and Pi; the output trim wherever hooks can replace output; a card to share | Proposed |
+| [0020](0020-pi-saver.md) | Saver mode for Pi: its extension forwards events to the shared governor | Proposed |
 
 Decisions taken in the suite for the 1.0 rework (trace as run, governance pulled from the
 database, halt as a trace attribute, no deduplication of ledger events, ledger counters) are

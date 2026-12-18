@@ -156,8 +156,15 @@ class Copilot(Agent):
             COPILOT_MODEL="fake",
         )
         allow = [f"--allow-tool=shell({c}:*)" for c in ("git status", "rtk", "python")]
-        plugin = ("--plugin-dir", str(PLUGINS / "copilot-cli"))
+        allow.append(f"--allow-tool=shell({self.launcher().as_posix()}:*)")
+        folder = str(PLUGINS / "copilot-cli")
+        plugin = ("--plugin-dir", folder, "--add-dir", folder)
         return self.run("copilot", "-p", text, *plugin, *allow)
+
+    def launcher(self) -> pathlib.Path:
+        """As the skill spells it. A bare path, unlike ``& "path"``, can be allowed by a rule."""
+        skill = PLUGINS / "copilot-cli" / "skills" / "tokenops-doctor"
+        return skill / ".." / ".." / "bin" / "tokenops.cmd"
 
 
 class Codex(Agent):
@@ -185,13 +192,30 @@ class Codex(Agent):
         # A new home also fetches Codex's plugin catalogue, so the first run is slow.
         return self.run("codex", "exec", "--dangerously-bypass-hook-trust", text, timeout=240)
 
+    def launcher(self) -> pathlib.Path:
+        return next((self.home / "plugins" / "cache").glob("tokenops/tokenops/*/bin/tokenops.cmd"))
+
 
 class CodexClassic(Codex):
     model_name = "gpt-5.4"  # calls the shell as a tool of its own
 
 
+class Pi(Agent):
+    exe = "pi"
+
+    def prompt(self, text: str) -> str:
+        self.env["PI_CODING_AGENT_DIR"] = str(self.home)
+        if not (self.home / "models.json").exists():
+            model = {"id": "fake", "contextWindow": 200000, "maxTokens": 8000}
+            local = {"baseUrl": self.url + "/v1", "api": "openai-completions", "apiKey": "fake"}
+            models = {"providers": {"local": {**local, "models": [model]}}}
+            (self.home / "models.json").write_text(json.dumps(models), encoding="utf-8")
+            print(self.run("pi", "install", str(PLUGINS / "pi")))
+        return self.run("pi", "--provider", "local", "--model", "fake", "-p", text)
+
+
 AGENTS = {"claude": Claude, "gemini": Gemini, "qwen": Qwen, "opencode": OpenCode}
-AGENTS.update(copilot=Copilot, codex=Codex, codex_classic=CodexClassic)
+AGENTS.update(copilot=Copilot, codex=Codex, codex_classic=CodexClassic, pi=Pi)
 
 
 @pytest.fixture(params=sorted(AGENTS))
@@ -260,6 +284,7 @@ def test_spend_cap_holds_the_prompt_before_any_model_call(agent):
 
 #: Agents whose plugin answers the doctor command itself, and how the command is typed there.
 DOCTOR = {"gemini": "/tokenops:doctor", "qwen": "/tokenops:doctor", "opencode": "/tokenops-doctor"}
+DOCTOR["pi"] = "/tokenops-doctor"
 
 
 def test_claude_codes_commands_run_and_the_model_reads_the_report(agent):
@@ -279,3 +304,23 @@ def test_doctor_command_is_answered_without_a_model_call(agent, request):
     out = agent.prompt(f"{DOCTOR[name]} 30")
     assert "hitting my limit" in out or "usage found" in out, out[-1500:]
     assert len(agent.model.seen) == before
+
+
+@pytest.mark.skipif(os.name != "nt", reason="runs the skills' Windows command")
+def test_the_doctor_skill_reaches_the_model_and_its_command_works(agent):
+    """In Codex and Copilot the doctor is a skill: the model reads it and runs its one command."""
+    if agent.exe not in ("codex", "copilot"):
+        pytest.skip("the doctor is a command here")
+    agent.model.plan = []
+    agent.prompt("hello")  # installs the plugin
+    launcher = agent.launcher().as_posix()
+    agent.model.plan = [f"{launcher} doctor 7 --color never"]
+    name = "$tokenops:doctor"
+    if agent.exe == "copilot":  # the model loads the skill itself
+        name = "/tokenops-doctor"
+        agent.model.plan.insert(0, "skill:tokenops-doctor")
+    out = agent.prompt(f"{name} {MARK}")
+    assert any(r["skill"] for r in agent.model.seen), out[-1500:]
+    results = _results(agent)
+    assert len(results) == len(agent.model.plan), out[-1500:]
+    assert "usage found" in results[-1] or "hitting my limit" in results[-1], results[-1][:500]

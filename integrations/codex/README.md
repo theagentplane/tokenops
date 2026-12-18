@@ -27,7 +27,7 @@ codex plugin add tokenops@tokenops
 
 Run these in a terminal, not inside a Codex session: Codex's sandbox cannot reach your Codex home
 folder. On Windows, if PowerShell refuses to run `codex.ps1`, type `codex.cmd` instead of `codex`.
-Then restart Codex and, in Codex:
+To update, `codex plugin marketplace upgrade tokenops`. Restart Codex after either; then, in Codex:
 
 | Skill | What it does |
 |---|---|
