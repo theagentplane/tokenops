@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-18
+
 Compatible: additive only. Every change is in the coding-agent plugins; the SDK (`src/tokenops`) is
-unchanged.
+the same as in 2.8.0.
 
 ### Added
 
