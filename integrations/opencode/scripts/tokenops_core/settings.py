@@ -40,6 +40,31 @@ def _write(path: Path, data: dict) -> None:
     os.replace(tmp, path)
 
 
+#: Sections of an agent's settings that say what may run, not what is set up.
+_RULES = {"permission", "permissions", "tools", "allowedtools"}
+
+
+def setup_text(path: str | Path) -> str:
+    """An agent's JSON settings file as lowercase text, without its permission rules.
+
+    Plugins look here for savers already set up. A rule such as ``"rtk *": "allow"`` only lets
+    TokenOps' own rewrites run, so it must not count as RTK being installed.
+    """
+    try:
+        raw = Path(path).read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    plain = re.sub(r"^\s*//.*$", "", raw, flags=re.MULTILINE)  # .jsonc
+    plain = re.sub(r",(\s*[}\]])", r"\1", plain)
+    try:
+        data = json.loads(plain)
+    except ValueError:
+        return raw.lower()
+    if isinstance(data, dict):
+        data = {k: v for k, v in data.items() if k.lower() not in _RULES}
+    return json.dumps(data).lower()
+
+
 def read_json(name: str) -> dict:
     return _read(data_dir() / name)
 

@@ -1,6 +1,6 @@
 {
   "name": "tokenops-opencode",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Why am I hitting my limit? Where your opencode tokens go, and a saver mode that makes them last longer. Local only.",
   "type": "module",
   "main": "index.js",

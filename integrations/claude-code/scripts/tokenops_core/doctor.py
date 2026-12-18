@@ -21,7 +21,7 @@ from __future__ import annotations
 import textwrap
 from dataclasses import dataclass, field
 
-from . import surface
+from . import card, surface
 from .calls import Prompt, prompt_lines, rebuy_usd
 from .cost import breakdown
 from .prices import write_tokens
@@ -47,6 +47,7 @@ class Diagnosis:
     active_savers: list[str]
     top: list[Prompt] = field(default_factory=list)
     prompts: list[Prompt] = field(default_factory=list)
+    saved: dict = field(default_factory=dict)  # governor.saved(): what saver mode kept out
 
 
 def build(
@@ -86,8 +87,11 @@ def build(
 
 
 def share_line(d: Diagnosis) -> str:
-    """One line a user can paste as is: their headline finding, no prompts, projects or dollars."""
+    """One line a user can paste as is, with no prompts, projects or paths: what saver mode saved
+    when that is at least a cent, else the headline finding without dollars."""
     s = surface.current()
+    if card.has_saving(d):
+        return f"{card.headline(d)} {card.top_cause(d)} {card.URL}"
     total = d.cost["cost_usd"] or 1e-9
     ask = f"What's yours? {s.share}"
     if d.rebuy_usd / total >= LEAD_SHARE:
@@ -128,6 +132,8 @@ def render(
         f"Update {s.name}: v{version}+ compacts idle sessions before the cache expires."
         if old_version
         else f"{s.compact} before you step away would have saved ~{pct(d.saved_usd)}."
+        if d.saved_usd / total >= 0.01  # compacting a small conversation costs more than it saves
+        else f"{s.clear} with a short note after a break re-sends far less."
     )
     out = [
         "",
@@ -145,7 +151,7 @@ def render(
             "  "
             + paint("1;31", pct(d.rebuy_usd))
             + paint("1", f" of your {s.model} usage went to the first message after a break."),
-            f"  {d.rebuys} times the cache had expired, so {s.model} reloaded the whole"
+            f"  {d.rebuys} time{'s' if d.rebuys != 1 else ''} the cache had expired, so {s.model} reloaded the whole"
             " conversation.",
             "  " + paint("1;32", break_fix),
             "",

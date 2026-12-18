@@ -3,13 +3,15 @@
 Codex sends ``session_id``, ``transcript_path`` (the rollout file), ``cwd`` and, per event,
 ``prompt`` or ``tool_name`` / ``tool_input`` / ``tool_response``. A held prompt is
 ``{"decision": "block", "reason": ...}``; a rewritten shell command is ``permissionDecision:
-"allow"`` with ``updatedInput`` (Codex accepts ``updatedInput`` only with an allow). Codex's
-hooks cannot change a tool's output or add context, so the governor's tool policies stay quiet
-here (``CAN``): Codex gets the resume guard, the spend cap and smart RTK.
+"allow"`` with ``updatedInput`` (Codex accepts ``updatedInput`` only with an allow). On
+``PostToolUse``, ``decision: "block"`` replaces the result the model reads with the ``reason``,
+``additionalContext`` is added to it and ``continue: false`` stops the turn, so Codex can do
+everything the governor asks for (``CAN``).
 """
 
 from __future__ import annotations
 
+import json
 import os
 
 from tokenops_core import abtest, governor, rtk, settings
@@ -48,7 +50,7 @@ def session_start(payload: dict) -> dict | None:
     return None
 
 
-CAN = frozenset({Can.BLOCK, Can.COMMAND})
+CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.OUTPUT, Can.STOP})
 
 
 def _event(kind: str, payload: dict, **fields) -> Event:
@@ -93,19 +95,31 @@ def pre_tool_use(payload: dict) -> dict | None:
     }
 
 
-def post_tool_use(payload: dict) -> None:
-    command = _command(payload)
-    if command:
-        governor.handle(
-            _event(
-                governor.AFTER_TOOL,
-                payload,
-                tool=payload.get("tool_name") or "",
-                command=command,
-                tool_output=str(payload.get("tool_response") or ""),
-            ),
-            CAN,
-        )
+def post_tool_use(payload: dict) -> dict | None:
+    response = payload.get("tool_response")
+    text = response if isinstance(response, str) else json.dumps(response) if response else ""
+    d = governor.handle(
+        _event(
+            governor.AFTER_TOOL,
+            payload,
+            tool=payload.get("tool_name") or "",
+            tool_input=payload.get("tool_input") or {},
+            command=_command(payload),
+            tool_output=text,
+        ),
+        CAN,
+    )
+    answer: dict = {}
+    if d.output is not None:
+        answer.update(decision="block", reason=d.output)
+    if d.context:
+        answer["hookSpecificOutput"] = {
+            "hookEventName": "PostToolUse",
+            "additionalContext": d.context,
+        }
+    if d.block:
+        answer.update({"continue": False, "stopReason": d.block})
+    return answer or None
 
 
 HANDLERS = {

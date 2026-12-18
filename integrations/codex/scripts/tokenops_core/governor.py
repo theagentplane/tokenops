@@ -50,6 +50,8 @@ DEFAULT_POLICIES: dict[str, dict] = {"tool_output_cap": {"cap_tokens": 8000}, "p
 TOOL_POLICIES = {"tool_output_cap", "tool_output_prune", "progress_guard", "tool_fix"}
 KEEP_STEPS = 30
 KEEP_TOKENS = 2000  # what a trimmed output keeps: head and tail
+CHARS_PER_TOKEN = 4
+MIN_TRIM = 2500  # the smallest cap ``saver trim`` takes: a trimmed output must come out smaller
 
 
 @dataclass
@@ -77,6 +79,7 @@ class Decision:
     command: str = ""  # run this shell command instead
     output: str | None = None  # the model reads this instead of the tool's output
     acted: list[str] = field(default_factory=list)  # which savers acted, for the log
+    removed: int = 0  # tokens a saver took out of a tool result
 
     def add_context(self, text: str) -> None:
         self.context = f"{self.context}\n{text}".strip()
@@ -294,6 +297,8 @@ def _tool_policies(event: Event, can: set[str] | frozenset[str], d: Decision) ->
         else:
             continue
         d.acted.append(action.policy_id or action.kind.value)
+    if d.output is not None:
+        d.removed = max(0, len(event.tool_output or "") - len(d.output)) // CHARS_PER_TOKEN
     state["tool_steps"] = [] if halted else [*steps, step][-KEEP_STEPS:]
     settings.save_session(sid, state)
 
@@ -318,7 +323,7 @@ def _hash(text: str) -> str:
 
 def trim(text: str, why: str = "") -> str:
     """Keep the head and tail of an oversized output, and say how to read the rest."""
-    keep = KEEP_TOKENS * 4
+    keep = KEEP_TOKENS * CHARS_PER_TOKEN
     head, tail = text[: keep * 2 // 3], text[-(keep // 3) :]
     lines = text.count("\n") + 1
     return (
@@ -334,14 +339,22 @@ def _log(event: Event, d: Decision) -> None:
     try:
         with open(settings.data_dir() / "actions.jsonl", "a", encoding="utf-8") as f:
             row = {"ts": time.time(), "session": event.session_id, "event": event.kind}
+            if d.removed:
+                model = (event.last() or {}).get("model") or surface.current().default_model
+                row.update(removed=d.removed, usd=round(_input_usd(model, d.removed), 6))
             f.write(json.dumps({**row, "acted": d.acted}) + "\n")
     except OSError:
         pass
 
 
-def recent_actions(days: int = 7) -> dict[str, int]:
-    """How often each saver acted in the last ``days`` days."""
-    counts: dict[str, int] = {}
+def _input_usd(model: str, tokens: int) -> float:
+    from .prices import price_for
+
+    return tokens * price_for(model)[0]["input"] / 1e6
+
+
+def _recent(days: int) -> list[dict]:
+    rows = []
     cutoff = time.time() - days * 86400
     try:
         with open(settings.data_dir() / "actions.jsonl", encoding="utf-8") as f:
@@ -350,12 +363,35 @@ def recent_actions(days: int = 7) -> dict[str, int]:
                     row = json.loads(line)
                 except ValueError:
                     continue
-                if row.get("ts", 0) >= cutoff:
-                    for name in row.get("acted", []):
-                        counts[name] = counts.get(name, 0) + 1
+                if isinstance(row, dict) and row.get("ts", 0) >= cutoff:
+                    rows.append(row)
     except OSError:
         pass
+    return rows
+
+
+def recent_actions(days: int = 7) -> dict[str, int]:
+    """How often each saver acted in the last ``days`` days."""
+    counts: dict[str, int] = {}
+    for row in _recent(days):
+        for name in row.get("acted", []):
+            counts[name] = counts.get(name, 0) + 1
     return counts
+
+
+def saved(days: int = 7) -> dict:
+    """What saver mode measurably kept out of the context: {"usd", "tokens", "outputs"}.
+
+    Only tokens taken out of tool results count, once each at the input price. Later calls would
+    have re-read them too, and RTK and the resume guard save as well, but those are not measured
+    per action, so this is a floor.
+    """
+    rows = [r for r in _recent(days) if r.get("removed")]
+    return {
+        "usd": sum(r.get("usd", 0.0) for r in rows),
+        "tokens": sum(r["removed"] for r in rows),
+        "outputs": len(rows),
+    }
 
 
 def status_lines() -> list[str]:
@@ -368,6 +404,12 @@ def status_lines() -> list[str]:
         if c
         else "  Spend cap:    off"
     )
+    kept_out = saved()
+    if kept_out["tokens"]:
+        lines.append(
+            f"  Saved (7 d):  about ${kept_out['usd']:.2f}, {kept_out['tokens']:,} tokens trimmed "
+            f"from {kept_out['outputs']} tool results"
+        )
     acted = recent_actions()
     if acted:
         lines.append("  Acted (7 d):  " + ", ".join(f"{k} {v}x" for k, v in sorted(acted.items())))

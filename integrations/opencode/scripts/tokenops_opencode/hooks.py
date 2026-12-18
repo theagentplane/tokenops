@@ -28,11 +28,7 @@ def config_text() -> str:
     folder = os.path.join(base, "opencode")
     blob = ""
     for name in ("opencode.jsonc", "opencode.json", "config.json"):
-        try:
-            with open(os.path.join(folder, name), encoding="utf-8") as f:
-                blob += f.read().lower()
-        except OSError:
-            pass
+        blob += settings.setup_text(os.path.join(folder, name)) + " "
     plugins = os.path.join(folder, "plugins")
     blob += " ".join(os.listdir(plugins)).lower() if os.path.isdir(plugins) else ""
     return blob

@@ -65,8 +65,10 @@ uvx tokenops doctor
   the same number: the cache writes of those calls.
 - **5-hour windows** are estimated from your first prompt in each, not read from Anthropic's
   meter. The cheaper costs are estimates: only the calls a break made expensive are re-priced.
-- **Share yours.** The report ends with one line you can paste as is: your headline share and the
-  command, with no prompts, project names or dollars.
+- **Share yours.** The report ends with a short summary you can paste as is: what saver mode saved
+  you (or your headline share, until it has saved a cent) and your top cause. No prompts, project
+  names or paths. `/tokenops:doctor --card` also writes it as a small SVG picture. The saving counts
+  only tokens trimmed from tool results, once each at the input price, so it is a floor.
 - **Sharing a screenshot?** From a terminal, `uvx tokenops doctor --redact` hides your prompts and
   project names ("project A", "project B").
 
@@ -110,10 +112,13 @@ fails open.
   For caveman, set its own default to off (`"defaultMode": "off"` in caveman's config file, or
   `CAVEMAN_DEFAULT_MODE=off`) so TokenOps decides per session.
 
-- **Tool policies** (the same ones the TokenOps SDK runs): after a tool result over about 8,000
-  tokens Claude is told to read only the part it needs next time (Claude Code cannot replace a
-  built-in tool's output), and when Claude repeats a call that keeps returning the same thing it
-  is told so, then its turn is stopped. `/tokenops:saver policy <name> off` turns one off.
+- **Output trim.** A shell or MCP result over about 8,000 tokens is cut to its start and end, with
+  a note on how to read the rest. Claude Code already cuts shell output at about 30,000
+  characters, just under that size, so for shell output set a smaller one:
+  `/tokenops:saver trim 4000` (2,500 or more; `trim off` turns it off). File reads are left whole,
+  since Claude Code numbers their lines: after a huge one Claude is told to read less next time.
+- **Loop guard.** When Claude repeats a call that keeps returning the same thing it is told so,
+  then its turn is stopped. `/tokenops:saver policy <name> off` turns a policy off.
 - **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
   today's spend reaches $5, at API list prices. Sending it again goes through; `/tokenops:saver cap off`
   removes it.
@@ -163,7 +168,8 @@ bill. Nothing leaves your machine.
   price refresh, and only when you ask for it (`/tokenops:prices refresh` or `auto on`): one GET
   of LiteLLM's public price file from GitHub, with nothing of yours in it.
 - **Changes:** with Saver mode on, it can hold one message after a break (you send it again to
-  go on) and rewrite a shell command to its RTK form. With Saver mode off, it only reads.
+  go on), rewrite a shell command to its RTK form, and shorten a very large tool result before
+  Claude reads it. With Saver mode off, it only reads.
 
 ## Development
 

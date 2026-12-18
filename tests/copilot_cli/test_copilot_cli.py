@@ -223,3 +223,10 @@ def test_manifest_hooks_and_skills():
         assert f"name: {name}" in skill and "SKILL_DIR/../../bin/tokenops.cmd" in skill
     cmd = (EXT / "bin" / "tokenops.cmd").read_bytes()
     assert b"\r\n" in cmd and b"if defined HOOK exit /b 0" in cmd
+
+
+def test_copilots_marketplace_file_names_this_plugin():
+    """Without it, Copilot reads .claude-plugin/ and installs the Claude Code plugin."""
+    market = json.loads((ROOT / ".github" / "plugin" / "marketplace.json").read_text("utf-8"))
+    assert [p["source"] for p in market["plugins"]] == ["./integrations/copilot-cli"]
+    assert (market["name"], market["plugins"][0]["name"]) == ("tokenops", "tokenops")

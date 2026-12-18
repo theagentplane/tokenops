@@ -1,0 +1,26 @@
+"""TokenOps for Pi: the doctor on Pi's session files (stdlib only)."""
+
+from tokenops_core import surface
+
+PI = surface.Surface(
+    name="Pi",
+    model="Pi",
+    slug="pi",
+    default_model="claude-sonnet-5-5",  # Pi runs any provider; unknown models are flagged
+    cache_writes=False,  # providers differ, so new input and cache writes are counted together
+    ttl=300,
+    window="day",
+    window_s=86400,
+    doctor="/tokenops-doctor",
+    prices="/tokenops-prices",
+    compact="/compact",
+    clear="/new",
+    share="github.com/theagentplane/tokenops",
+    plan_note=(
+        "Dollars are API list prices; models not in TokenOps' price book (local models among them)"
+        " are priced as Claude Sonnet 5.5, so read them as where usage goes, not a bill."
+    ),
+    provider="your provider",
+)
+
+surface.use(PI)

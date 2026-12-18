@@ -55,9 +55,8 @@ def last_response(transcript_path: str) -> dict | None:
     return None
 
 
-#: What Claude Code's hooks can do for the governor (``tokenops_core.governor``). PostToolUse
-#: can add context and stop the turn, but replace the output of MCP tools only, so the output
-#: cap adds a note instead of trimming.
+#: What Claude Code's hooks can do for the governor (``tokenops_core.governor``). ``rtk`` adds
+#: ``Can.OUTPUT`` for the tool results it knows how to rebuild.
 CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.STOP})
 
 

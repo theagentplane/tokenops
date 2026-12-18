@@ -31,11 +31,7 @@ def active_savers() -> list[str]:
             blob += " ".join(dirs + files).lower() + " "
             if root.count(os.sep) - path.count(os.sep) >= 2:
                 dirs[:] = []
-    try:
-        with open(os.path.join(events.home(), "settings.json"), encoding="utf-8") as f:
-            blob += f.read().lower()
-    except OSError:
-        pass
+    blob += settings.setup_text(os.path.join(events.home(), "settings.json"))
     return [s for s in ("rtk", "caveman") if re.search(rf"\b{s}\b", blob)]
 
 

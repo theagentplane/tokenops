@@ -223,6 +223,57 @@ def test_claude_code_adds_a_note_after_a_huge_tool_result(monkeypatch):
     assert "very large" in out["hookSpecificOutput"]["additionalContext"]
 
 
+@pytest.mark.parametrize(
+    "tool, response, read",
+    [
+        (
+            "Bash",
+            {"stdout": HUGE, "stderr": "", "interrupted": False, "isImage": False},
+            lambda new: new["stdout"] if new["interrupted"] is False else "",
+        ),
+        ("mcp__db__query", [{"type": "text", "text": HUGE}], lambda new: new[0]["text"]),
+    ],
+)
+def test_claude_code_replaces_shell_and_mcp_output_in_the_tools_own_shape(
+    monkeypatch, tool, response, read
+):
+    rtk = _adapter(monkeypatch, "claude-code")
+    out = rtk.post_tool_use(
+        {"session_id": "c3", "tool_name": tool, "tool_input": {}, "tool_response": response}
+    )
+    new = read(out["hookSpecificOutput"]["updatedToolOutput"])
+    assert "TokenOps trimmed" in new and len(new) < len(HUGE) // 10
+
+
+def test_codex_replaces_a_huge_command_output(monkeypatch):
+    hooks = _adapter(monkeypatch, "codex")
+    out = hooks.post_tool_use(
+        {
+            "session_id": "x1",
+            "transcript_path": "",
+            "tool_name": "Bash",
+            "tool_input": {"command": "python big.py"},
+            "tool_response": HUGE,
+        }
+    )
+    assert out["decision"] == "block" and "TokenOps trimmed" in out["reason"]
+    assert len(out["reason"]) < len(HUGE) // 10
+
+
+def test_codex_stops_a_loop(monkeypatch):
+    hooks = _adapter(monkeypatch, "codex")
+    payload = {"session_id": "x2", "tool_name": "Bash", "tool_input": {"command": "pytest -x"}}
+    outs = [hooks.post_tool_use({**payload, "tool_response": "1 failed"}) or {} for _ in range(8)]
+    assert any("additionalContext" in o.get("hookSpecificOutput", {}) for o in outs)
+    assert any(o.get("continue") is False for o in outs)
+
+
+def test_antigravity_sees_no_tool_output_so_it_answers_nothing(monkeypatch):
+    hooks = _adapter(monkeypatch, "antigravity")
+    call = {"name": "run_command", "args": {"CommandLine": "python big.py"}}
+    assert hooks.post_tool_use({"conversationId": "a1", "toolCall": call, "error": ""}) is None
+
+
 def test_claude_code_stops_a_loop(monkeypatch):
     rtk = _adapter(monkeypatch, "claude-code")
     payload = {
@@ -237,7 +288,7 @@ def test_claude_code_stops_a_loop(monkeypatch):
 
 
 @pytest.mark.parametrize("plugin", ["codex", "antigravity"])
-def test_agents_without_output_hooks_get_the_spend_cap(monkeypatch, plugin):
+def test_codex_and_antigravity_get_the_spend_cap(monkeypatch, plugin):
     hooks = _adapter(monkeypatch, plugin)
     from tokenops_core import governor, settings
     from tokenops_core.calls import Call

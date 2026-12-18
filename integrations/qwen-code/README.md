@@ -1,0 +1,76 @@
+# TokenOps for Qwen Code
+
+**Why am I hitting my limit?** One command names the prompts that cost you the most, says why,
+and what to change. Read from your own Qwen Code chat logs, on your machine, and answered without
+a model call. Same engine as [TokenOps for Claude Code](../claude-code/README.md).
+
+## Install
+
+```
+git clone https://github.com/theagentplane/tokenops
+qwen extensions install tokenops/integrations/qwen-code
+```
+
+Qwen Code installs extensions from the root of a repository or from a folder, so this one installs
+from a clone. Run these in a terminal (PowerShell is fine), then restart Qwen Code. Then, in Qwen
+Code:
+
+| Command | What it does |
+|---|---|
+| `/tokenops:doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
+| `/tokenops:doctor --card` | Also write a small picture of the summary, to share |
+| `/tokenops:saver on\|off\|status` | Saver mode (below) |
+| `/tokenops:prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
+
+The extension's `UserPromptSubmit` hook answers the commands, so the report shows as a blocked
+prompt and never reaches the model. If a command does reach the model, the hooks are off: `/hooks`
+lists them. Needs Node (which Qwen Code has) and Python 3.9+; nothing to `pip install`. From a
+terminal, `node bin/run.js doctor` in this folder runs the same report.
+
+## Saver mode
+
+`/tokenops:saver on` turns on the hooks' saver features. Off by default; every hook fails open.
+
+- **Resume guard.** After a break longer than the prompt cache lasts, the next message sends the
+  whole conversation uncached. The guard holds that message once, says what it will cost, and
+  suggests a cheaper move. Sending it again goes through.
+- **Smart RTK.** With [RTK](https://github.com/rtk-ai/rtk) installed, shell commands are rewritten
+  to their compact RTK form, except file reads, diffs and the test run after a failing one. Your own
+  permission rules still decide whether the command runs.
+- **Output trim.** A tool result over about 8,000 tokens is cut to its start and end, with a note
+  on how to read the rest. Qwen Code already cuts shell output at about 25,000 characters, just
+  under that size, so for shell output set a smaller one: `/tokenops:saver trim 3000` (2,500 or
+  more; `trim off` turns it off).
+- **Loop guard.** An agent that repeats a call that keeps returning the same thing is told so, then
+  stopped. `/tokenops:saver policy <name> on|off` turns a policy on or off.
+- **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this
+  session's or today's spend reaches $5, at API list prices. Sending it again goes through. Off
+  unless you set it; `/tokenops:saver cap off` removes it.
+- **Measured, not guessed.** Smart RTK is on in a random half of your sessions; after 10 on and 10
+  off the saver keeps it only if it saves.
+
+## How it reads your usage
+
+Qwen Code writes each session to `~/.qwen/projects/<project>/chats/<session id>.jsonl`
+(`$QWEN_HOME`, or `$QWEN_RUNTIME_DIR`, if set). Each `assistant` record is one model call with
+`usageMetadata`; cached tokens are inside `promptTokenCount` and are priced at the cache-read rate.
+Subagent calls count toward cost but not as your prompts.
+
+Models that are not in TokenOps' price book (Qwen's own among them) are priced as Claude Sonnet
+5.5, so read the dollars as where your usage goes, not as a bill.
+
+## What it runs, reads and stores
+
+- **Runs:** Node (`bin/run.js`) to start Python with the scripts in this folder, standard library
+  only, and `rtk rewrite` when saver mode is on and RTK is installed.
+- **Reads:** your Qwen Code chat logs, and `~/.qwen/settings.json` and the installed extensions'
+  names to see whether RTK or caveman is already set up.
+- **Stores:** saver settings, what the savers did and per-session A/B choices in
+  `~/.tokenops/qwen-code` (`$TOKENOPS_DATA` if set).
+- **Sends:** nothing, except a price refresh you ask for (one GET of LiteLLM's public price file).
+
+## Development
+
+The `tokenops_core` and `tokenops_engine` folders here are generated: edit `integrations/core` or
+`src/tokenops/framework`, then run `python scripts/sync-agent-plugins.py`. Tests:
+`python -m pytest tests/qwen_code`.

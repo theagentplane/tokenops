@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Compatible: additive only. Every change is in the coding-agent plugins (ADR 0019).
+
+### Added
+
+- TokenOps for Qwen Code: an extension with the doctor, prices and full saver mode.
+- TokenOps for Pi: an extension with `/tokenops-doctor` and `/tokenops-prices`. No saver mode yet.
+- Output trim in Claude Code (shell and MCP results) and Codex, whose hooks can now replace a tool's
+  output; Codex also gets the loop guard. `saver trim <tokens>` sets the size in every agent that
+  has the trim: Antigravity's hooks see no tool output, so it has none.
+- The doctor ends with a summary to share: what saver mode saved and your top cause.
+  `doctor --card` also writes it as an SVG. Neither holds prompts, project names or paths.
+  `saver status` shows the saving, which counts only tokens trimmed from tool results.
+- Copilot CLI installs from a marketplace: `copilot plugin marketplace add theagentplane/tokenops`,
+  then `copilot plugin install tokenops@tokenops`.
+- One setup table for all eight agents in the README.
+- The Codex, Gemini CLI and Antigravity plugins move to 0.3.0, opencode and Copilot CLI to 0.2.0;
+  Qwen Code and Pi start at 0.1.0.
+
+### Fixed
+
+- Claude Code plugin: `/tokenops:doctor`, `/tokenops:saver` and `/tokenops:prices` stopped with "Shell command
+  permission check failed" in Claude Code 2.1.351, which no longer runs a command line holding
+  `${ARGUMENTS:-7}`. They pass the arguments on plainly now.
+- opencode README: the install uses an absolute path. opencode stored a relative one as given, so the
+  plugin never loaded.
+- Smart RTK no longer turns itself off in opencode, Gemini CLI and Copilot CLI because a permission
+  rule mentions `rtk`.
+- The doctor no longer says `/compact` would have saved a negative share after a break in a small
+  conversation.
+
 ## [2.7.0] - 2026-12-18
 
 Compatible: additive only. Every change is in the coding-agent plugins; the SDK (`src/tokenops`) is the

@@ -22,16 +22,18 @@ without a model call, so it costs nothing. Same engine as
 
 ```
 git clone https://github.com/theagentplane/tokenops
-opencode plugin ./tokenops/integrations/opencode -g
+opencode plugin "$PWD/tokenops/integrations/opencode" -g
 ```
 
-Run these in a terminal (PowerShell is fine). `opencode plugin ... -g` adds the folder to your
+Run these in a terminal (PowerShell is fine). Keep `$PWD`: opencode stores the path as you give it,
+and a relative one does not load from its config folder. `opencode plugin ... -g` adds the folder to your
 global `~/.config/opencode/opencode.jsonc`; restart opencode. To update, `git -C tokenops pull`
 and restart. Then, in opencode:
 
 | Command | What it does |
 |---|---|
 | `/tokenops-doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
+| `/tokenops-doctor --card` | Also write a small picture of the summary, to share |
 | `/tokenops-saver on\|off\|status` | Saver mode (below) |
 | `/tokenops-prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
 
@@ -55,7 +57,8 @@ and with saver mode off the plugin starts no Python at all.
   Windows opencode's shell is PowerShell, so only plain calls of programs such as `git` or
   `npm` are rewritten, never cmdlets.
 - **Tool policies** (the same ones the TokenOps SDK runs): a tool result over about 8,000 tokens
-  is trimmed to its start and end with a note on how to read the rest, and an agent that repeats
+  is trimmed to its start and end with a note on how to read the rest (`/tokenops-saver trim 4000`
+  sets the size, 2,500 or more), and an agent that repeats
   a call that keeps returning the same thing is told so, then stopped.
 - **Spend cap.** `/tokenops-saver cap 5 day` (or `session`) holds your next message once this
   session's or today's spend reaches $5, at API list prices.

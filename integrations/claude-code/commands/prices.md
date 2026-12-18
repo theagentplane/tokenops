@@ -4,6 +4,6 @@ argument-hint: "[status | refresh | auto on | auto off]"
 allowed-tools: Bash(tokenops:*)
 ---
 
-!`tokenops prices ${ARGUMENTS:-status}`
+!`tokenops prices $ARGUMENTS`
 
 Show the TokenOps output above to the user exactly as printed. Do not add anything else.
