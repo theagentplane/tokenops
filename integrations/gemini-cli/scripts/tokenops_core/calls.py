@@ -130,7 +130,8 @@ def _price(call: Call) -> None:
         call.before += SUMMARY_OUT * p["output"] / 1e6
 
 
-def _explain(p: Prompt) -> None:
+def _explain(p: Prompt, kept: int = 0) -> None:
+    """Tag ``p`` with its cause; ``kept`` is the context its session still had after compacting."""
     s = surface.current()
     buckets = {"CACHE EXPIRED": 0.0, "reads": 0.0, "LONG REPLY": 0.0, "BIG NEW INPUT": 0.0}
     for c in p.calls:
@@ -173,6 +174,9 @@ def _explain(p: Prompt) -> None:
         after = p.cost - buckets["reads"] + n * FRESH_TOKENS * price["cache_read"] / 1e6
         p.detail = [f"every call re-read a conversation of up to {_k(peak)} tokens"]
         p.better = f"the same calls after {s.compact} ~${after:,.2f}"
+        if kept:  # compacting already happened here and left a large context
+            p.detail.append(f"this session already compacted, and kept ~{_k(kept)} tokens")
+            p.better = f"{s.clear} + a short note for the next task ~${after:,.2f}"
     elif cause == "reads":
         cause = "LONG LOOP"
         p.detail = [f"{n} calls for one prompt, each re-reading the conversation"]
@@ -207,9 +211,20 @@ def rank(prompts: list[Prompt], cutoff: float, top: int = 3) -> tuple[list[Promp
         for p in w:
             p.window_share = p.cost / total
             p.times_median = p.cost / median
+    from .checks import KEPT, compactions  # late: checks builds on this module
+
+    kept: dict[str, int] = {}
+    for c in compactions(prompts):
+        if c.after >= KEPT:
+            kept[c.session] = max(kept.get(c.session, 0), c.after)
     for p in prompts:
-        _explain(p)
+        _explain(p, kept.get(p.session, 0))
     return sorted(prompts, key=lambda p: p.cost, reverse=True)[:top], prompts
+
+
+def usd(x: float) -> str:
+    """Dollars, with enough digits that amounts under a cent are not shown as $0.00."""
+    return f"${x:,.2f}" if x >= 0.01 or x == 0 else f"${x:.4f}"
 
 
 def _k(tokens: int) -> str:
@@ -268,7 +283,7 @@ def prompt_lines(
         ]
         lines += [f"      {' ' * len(p.cause)}  {d}" for d in p.detail[1:]]
         lines += [
-            f"      {c('2', f'{calls}, paid ${p.cost:,.2f}  ->  ')}{c('32', p.better)}",
+            f"      {c('2', f'{calls}, paid {usd(p.cost)}  ->  ')}{c('32', p.better)}",
             "",
         ]
     return lines

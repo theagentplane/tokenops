@@ -125,3 +125,15 @@ def test_share_line_has_the_finding_and_nothing_private(tmp_path):
     assert line.endswith("What's yours? uvx tokenops doctor")
     assert "login" not in line and "shop-api" not in line and "$" not in line
     assert line in render(d, redact=True)
+
+
+def test_a_turn_another_program_started_is_its_own_prompt(tmp_path):
+    """Wakes, relays and scheduled runs carry no typed text but start a turn of their own."""
+    wake = '<wake reason="spawn"><message>fix the build</message></wake>'
+    reminder = "<system-reminder>only the app's note</system-reminder>"
+    lines = [_user(wake), _assistant("m1", 3), _user(reminder), _assistant("m2", 2.9)]
+    lines += [_user(wake), _assistant("m3", 1)]
+    _session(tmp_path / "p" / "s.jsonl", lines)
+    _, prompts = find(str(tmp_path), days=7)
+    assert [p.text for p in prompts] == ["(automated: wake)", "(automated: wake)"]
+    assert [len(p.calls) for p in prompts] == [2, 1]  # the reminder is not a turn

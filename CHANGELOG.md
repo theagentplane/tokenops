@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The doctor, in every agent, now looks across calls as well as at single prompts (ADR 0023): your most
+  expensive sessions and `doctor --session last|ID` for one of them; the fixed overhead of system
+  prompt, tools and memory files re-sent on every call; many small steps on a big context; compaction
+  that still leaves a large context; and whether a 1-hour cache costs more than it saves for you.
+  In Claude Code it also counts calls per tool and files read again unchanged, and names turns that
+  another program started, such as `(automated: wake)`, instead of folding them into one prompt.
+
+### Changed
+
+- The doctor suggests a 1-hour cache only when your pauses of 5 to 60 minutes cost more than the
+  longer cache would add, and suggests 5 minutes when the 1-hour premium is the larger one.
+
 ## [2.10.0] - 2026-12-18
 
 Compatible, with one changed default (see Changed). Every change is in the coding-agent plugins (ADR 0021,

@@ -1,6 +1,6 @@
 ---
 description: Why am I hitting my limit? The prompts that cost the most, where your usage goes, and what to change
-argument-hint: "[days] [--card]"
+argument-hint: "[days] [--session last|ID] [--card]"
 allowed-tools: Bash(tokenops:*)
 ---
 
