@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Compatible: additive only. Every change is in the coding-agent plugins (ADR 0019).
+## [2.8.0] - 2026-12-18
+
+Compatible: additive only. Every change is in the coding-agent plugins (ADR 0019); the SDK (`src/tokenops`) is
+the same as in 2.7.0. The Claude Code plugin moves to 0.5.0; update it if its commands stop with "Shell command
+permission check failed".
 
 ### Added
 
