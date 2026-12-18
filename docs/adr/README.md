@@ -64,6 +64,7 @@ Do not write one for routine changes: a bug fix, a rename, a small refactor.
 | [0021](0021-per-saver-settings-and-evaluation.md) | Each saver is on, off or A/B tested, as the user sets; a command shows what each saved or cost | Proposed |
 | [0022](0022-send-diagnostics.md) | Diagnostics the user reviews and sends, never telemetry | Proposed |
 | [0023](0023-doctor-checks-across-calls.md) | The doctor checks patterns across calls (sessions, fixed overhead, round trips, compaction, cache lifetime) in the shared core | Proposed |
+| [0024](0024-cursor.md) | TokenOps for Cursor: hooks record each turn's tokens in a local ledger the doctor reads | Proposed |
 
 Decisions taken in the suite for the 1.0 rework (trace as run, governance pulled from the
 database, halt as a trace attribute, no deduplication of ledger events, ledger counters) are

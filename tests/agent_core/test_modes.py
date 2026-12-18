@@ -8,7 +8,10 @@ import sys
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-MODS = ("tokenops_core", "tokenops_engine", "tokenops_agy", "tokenops_copilot", "tokenops_cli")
+MODS = (
+    *("tokenops_core", "tokenops_engine", "tokenops_agy", "tokenops_copilot", "tokenops_cli"),
+    "tokenops_cursor",
+)
 
 
 def _purge() -> None:
@@ -87,6 +90,7 @@ def test_what_earlier_versions_wrote_still_counts(load):
     [
         ("antigravity", "tokenops_agy", {"trim", "loop_guard", "prune", "caveman"}),
         ("copilot-cli", "tokenops_copilot", {"resume_guard", "cap", "caveman"}),
+        ("cursor", "tokenops_cursor", {"caveman"}),
         ("claude-code", "", set()),
     ],
 )

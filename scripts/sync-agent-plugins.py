@@ -31,6 +31,7 @@ PLUGINS = (
     "copilot-cli",
     "qwen-code",
     "pi",
+    "cursor",
 )
 FRAMEWORK = ROOT / "src" / "tokenops" / "framework"
 #: Framework modules the engine copy leaves out: they need Chronicle or the SDK's package.

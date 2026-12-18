@@ -9,7 +9,7 @@ tags each prompt's cause from the largest share of its cost:
                      or, where the cache has no write price (OpenAI, Gemini), uncached input at the
                      full input price instead of the cache-read price.
 * ``HUGE CONTEXT``   the conversation is so long that re-reading it on every call dominates.
-* ``LONG LOOP``      the model made many calls for one prompt, each re-reading the conversation.
+* ``LONG LOOP``      the model made 5 or more calls for one prompt, each re-reading the conversation.
 * ``BIG NEW INPUT``  a large file or tool output entered the context.
 * ``LONG REPLY``     most of the cost was the model's own output.
 
@@ -31,6 +31,7 @@ FRESH_TOKENS = 30_000  # context after /clear: system prompt, tools, a short not
 SUMMARY_OUT = 3_000  # tokens /compact writes as its summary
 BIG_WRITE = 20_000
 HUGE_CONTEXT = 150_000
+LOOP_CALLS = 5  # fewer calls than this for one prompt are not a loop
 _SECRET = re.compile(r"\b(?=[A-Za-z0-9_\-]*\d)[A-Za-z0-9_\-]{24,}\b")
 _COLOR = {
     "CACHE EXPIRED": "31",
@@ -51,6 +52,9 @@ class Call:
     usage: dict
     gap: float | None  # seconds since the previous call in the same session
     sub: bool = False  # made by a subagent
+    #: Model calls this record stands for: 1, except where an agent reports a whole turn's
+    #: usage at once (Cursor), and ``ctx`` is then the average per call.
+    n: int = 1
     ctx: int = 0  # tokens of conversation this call sent
     expired: bool = False  # the cache had expired, so the conversation was paid for again
     ttl: int = 3600
@@ -82,9 +86,12 @@ class Prompt:
         return sum(c.cost - c.before for c in self.calls if c.expired)
 
 
-def new_call(ts: float, model: str, usage: dict, gap: float | None, sub: bool = False) -> Call:
-    """A priced call, with breaks marked."""
-    call = Call(ts, usage_cost(model, usage, usage.get("speed"))[0], model, usage, gap, sub)
+def new_call(
+    ts: float, model: str, usage: dict, gap: float | None, sub: bool = False, n: int = 1
+) -> Call:
+    """A priced call, with breaks marked. ``n``: model calls it stands for (``Call.n``)."""
+    cost = usage_cost(model, usage, usage.get("speed"))[0]
+    call = Call(ts, cost, model, usage, gap, sub, max(1, n))
     _price(call)
     return call
 
@@ -112,7 +119,8 @@ def _price(call: Call) -> None:
     u = call.usage
     w5, w1 = write_tokens(u)
     write = w5 + w1
-    call.ctx = write + (u.get("cache_read_input_tokens") or 0) + (u.get("input_tokens") or 0)
+    sent = write + (u.get("cache_read_input_tokens") or 0) + (u.get("input_tokens") or 0)
+    call.ctx = sent // call.n
     s = surface.current()
     if s.cache_writes:
         call.ttl = 3600 if w1 >= w5 else 300
@@ -145,8 +153,10 @@ def _explain(p: Prompt, kept: int = 0) -> None:
         buckets["LONG REPLY"] += out
         buckets["BIG NEW INPUT"] += max(0.0, c.cost - reads - out)
     cause = max(buckets, key=lambda b: buckets[b])
-    n = len(p.calls)
+    n = sum(c.n for c in p.calls)
     peak = max(c.ctx for c in p.calls)
+    if cause == "reads" and peak < HUGE_CONTEXT and n < LOOP_CALLS:
+        cause = max(("LONG REPLY", "BIG NEW INPUT"), key=lambda b: buckets[b])
     if cause == "CACHE EXPIRED":
         e = max((c for c in p.calls if c.expired), key=lambda c: c.cost)
         if s.cache_writes:
@@ -270,7 +280,7 @@ def prompt_lines(
         filled = max(1, round(20 * p.window_share))
         bar = full * filled + empty * (20 - filled)
         subs = sum(x.sub for x in p.calls)
-        calls = _n(len(p.calls), "model call")
+        calls = _n(sum(x.n for x in p.calls), "model call")
         if subs:
             calls += f" ({subs} by subagents)"
         tag = _COLOR[p.cause]

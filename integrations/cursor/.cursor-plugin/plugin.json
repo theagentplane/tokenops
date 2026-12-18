@@ -1,0 +1,25 @@
+{
+  "name": "tokenops",
+  "displayName": "TokenOps",
+  "version": "0.1.0",
+  "description": "Why am I hitting my Cursor limit? See where your usage goes, prompt by prompt, and what to change, plus a saver mode that makes it last longer. Local only.",
+  "author": {
+    "name": "TokenOps",
+    "url": "https://github.com/theagentplane/tokenops"
+  },
+  "homepage": "https://github.com/theagentplane/tokenops/tree/main/integrations/cursor",
+  "repository": "https://github.com/theagentplane/tokenops",
+  "license": "MIT",
+  "logo": "assets/icon.png",
+  "keywords": [
+    "usage",
+    "limits",
+    "cost",
+    "tokens",
+    "cache",
+    "rtk"
+  ],
+  "category": "developer-tools",
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json"
+}

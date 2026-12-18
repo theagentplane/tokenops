@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that still leaves a large context; and whether a 1-hour cache costs more than it saves for you.
   In Claude Code it also counts calls per tool and files read again unchanged, and names turns that
   another program started, such as `(automated: wake)`, instead of folding them into one prompt.
+- TokenOps for Cursor (also sold as Grok Build), `integrations/cursor`: `/tokenops-doctor`, saver mode
+  (resume guard, smart RTK, spend cap, loop guard, and the output trim for MCP tools) and the other
+  skills, on the shared core. Cursor's logs hold no token counts, so its hooks record each turn's tokens
+  in a local ledger and the doctor reads that: usage from the day you install it, parent agent only
+  (ADR 0024). Plugin version 0.1.0.
 
 ### Changed
 
@@ -27,6 +32,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - On Python 3.10, the plugins no longer skip log entries whose timestamp has a fraction that is not exactly
   3 or 6 digits long.
+
+### Fixed
+
+- The doctor names a project from a Windows path on any OS (it showed the whole path on macOS and Linux).
+- Hooks read a payload that starts with a UTF-8 byte-order mark (Windows PowerShell 5.1 adds one when it
+  pipes text); before, every hook silently did nothing on such input.
+- The doctor calls a prompt a LONG LOOP only when it led to 5 or more model calls; before, one or two
+  calls that mostly re-read the conversation got that label.
 
 ## [2.10.0] - 2026-12-18
 

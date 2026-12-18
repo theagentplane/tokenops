@@ -149,3 +149,13 @@ def test_amounts_under_a_cent_keep_their_digits():
     assert (
         calls.usd(0.0042) == "$0.0042" and calls.usd(12.5) == "$12.50" and calls.usd(0) == "$0.00"
     )
+
+
+@pytest.mark.parametrize(("n", "loop"), [(1, False), (2, False), (6, True)])
+def test_a_few_calls_that_mostly_re_read_are_not_a_long_loop(n, loop):
+    p = calls.Prompt(1_000.0, "hello", "proj", "/logs/s.jsonl")
+    p.calls = [
+        calls.new_call(1_001.0 + i, MODEL, _usage(90_000, 0, out=50), None) for i in range(n)
+    ]
+    calls.rank([p], 0)
+    assert (p.cause == "LONG LOOP") is loop

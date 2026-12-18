@@ -1,6 +1,7 @@
 *.webm filter=lfs diff=lfs merge=lfs -text
 *.pptx filter=lfs diff=lfs merge=lfs -text
 integrations/claude-code/bin/* text eol=lf
+integrations/cursor/bin/tokenops text eol=lf
 integrations/claude-code/** -filter -ident -working-tree-encoding
 integrations/core/** text eol=lf
 integrations/*/scripts/tokenops_core/** text eol=lf

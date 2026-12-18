@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs TokenOps on macOS and Linux; Windows PowerShell runs tokenops.cmd beside it instead.
+# "tokenops doctor 7" runs the CLI; "tokenops hook <event>" runs a hook, which always exits 0.
+here=$(cd "$(dirname "$0")/.." && pwd)
+if [ "$1" = hook ]; then
+  shift
+  python3 "$here/scripts/tokenops_hook.py" "$@" 2>/dev/null || true
+  exit 0
+fi
+exec python3 "$here/scripts/tokenops_cli.py" "$@"

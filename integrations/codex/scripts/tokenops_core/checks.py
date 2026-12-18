@@ -89,7 +89,7 @@ def by_session(prompts: list[Prompt]) -> list[SessionRow]:
                 project=ps[0].project,
                 start=min([c.ts for c in calls] + [p.ts for p in ps if p.ts]),
                 cost=sum(c.cost for c in calls),
-                calls=len(calls),
+                calls=sum(c.n for c in calls),
                 prompts=len(ps),
                 peak=max(c.ctx for c in calls),
                 first=first,

@@ -224,7 +224,7 @@ def build(start: float, end: float, diagnose: Diagnose, session_usage: Usage, to
         "saver": "on" if settings.load_config().get("saver") else "off",
         "sessions": payload.count(len({p.session for p in prompts})),
         "prompts": payload.count(len(prompts)),
-        "model_calls": payload.count(len(calls)),
+        "model_calls": payload.count(sum(c.n for c in calls)),
         "spend": payload.dollars(spend),
         "spend_by_kind": {k: payload.share(cost[f"cost_{k}"] / total) for k in payload.KINDS},
         "context_size": payload.tokens(statistics.median(c.ctx for c in calls) if calls else 0),
@@ -293,11 +293,11 @@ def _per_prompt(sessions: list[evaluate.Session]) -> dict[str, float]:
     """One half's averages per prompt: cost by kind, model calls, and what expired caches cost."""
     sums: dict[str, float] = {}
     for s in sessions:
-        calls = [new_call(c.ts, c.model, c.usage, c.gap, c.sub) for c in s.calls]
+        calls = [new_call(c.ts, c.model, c.usage, c.gap, c.sub, c.n) for c in s.calls]
         cost = _breakdown(calls)
         one = {k: cost[f"cost_{k}"] for k in payload.KINDS}
         one["cost"] = cost["cost_usd"]
-        one["calls"] = len(calls)
+        one["calls"] = sum(c.n for c in calls)
         one["rebuy"] = sum(rebuy_usd(c) for c in calls if c.expired)
         for k, v in one.items():
             sums[k] = sums.get(k, 0.0) + v / s.prompts / len(sessions)

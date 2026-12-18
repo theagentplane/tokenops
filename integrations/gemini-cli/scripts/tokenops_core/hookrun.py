@@ -17,7 +17,7 @@ def run(event: str, handlers: dict[str, Callable[[dict], dict | None]]) -> None:
         handler = handlers.get(event)
         if handler is None:
             return
-        raw = sys.stdin.buffer.read().decode("utf-8", errors="replace")
+        raw = sys.stdin.buffer.read().decode("utf-8-sig", errors="replace")
         out = handler(json.loads(raw) if raw.strip() else {})
         if out:
             sys.stdout.write(json.dumps(out))
