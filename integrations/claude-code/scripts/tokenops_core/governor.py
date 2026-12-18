@@ -27,11 +27,12 @@ import datetime as dt
 import hashlib
 import json
 import os
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from . import guard, modes, rtk, settings, surface
+from . import guard, modes, payload, rtk, settings, surface
 
 PROMPT, BEFORE_TOOL, AFTER_TOOL = "prompt", "before_tool", "after_tool"
 
@@ -50,6 +51,7 @@ DEFAULT_PARAMS: dict[str, dict] = {"tool_output_cap": {"cap_tokens": 8000}}
 #: Policies that read the tool step window; replayed from the session's saved steps.
 TOOL_POLICIES = {"tool_output_cap", "tool_output_prune", "progress_guard"}
 KEEP_STEPS = 30
+FOLLOW_STEPS = 5  # a call this soon after a trim or a rewrite may be its side effect
 KEEP_TOKENS = 2000  # what a trimmed output keeps: head and tail
 CHARS_PER_TOKEN = 4
 MIN_TRIM = 2500  # the smallest cap ``saver trim`` takes: a trimmed output must come out smaller
@@ -115,14 +117,22 @@ def handle(event: Event, can: set[str] | frozenset[str]) -> Decision:
             reason = guard.hold(event.last(), event.session_id, event.now) if held else None
             if reason:
                 d.block, d.acted = reason, ["resume_guard"]
+                _watch(event, "held", {})
+                _log(event, d)
                 return d
+            if _watched(event, "held") is not None:
+                _cause(event, "held_prompt_resent", "resume_guard")
             reason = _over_cap(event)
             if reason:
                 d.block, d.acted = reason, ["cost_budget"]
         elif event.kind == BEFORE_TOOL and event.command and Can.COMMAND in can:
             new = rtk.for_session(event.session_id, event.command, event.powershell)
+            before = _watched(event, "rewritten")
+            if before and before["sig"] == _hash(event.command):
+                _cause(event, "retry_after_rewrite", "rtk")
             if new:
                 d.command, d.acted = new, ["rtk"]
+                _watch(event, "rewritten", {"sig": _hash(event.command)})
         elif event.kind == AFTER_TOOL:
             if event.command:
                 rtk.after(event.session_id, event.command, event.tool_output)
@@ -133,6 +143,40 @@ def handle(event: Event, can: set[str] | frozenset[str]) -> Decision:
     if d.acted:
         _log(event, d)
     return d
+
+
+# ---- side effects, logged for ``diagnostics`` -------------------------------- #
+
+
+def _watch(event: Event, what: str, data: dict) -> None:
+    """Remember, as hashes only, what to look for in this session's next steps."""
+    sid = event.session_id or "unknown"
+    state = settings.load_session(sid)
+    state[f"watch_{what}"] = {**data, "left": FOLLOW_STEPS}
+    settings.save_session(sid, state)
+
+
+def _watched(event: Event, what: str) -> dict | None:
+    """What ``_watch`` left, if it is recent enough. A held prompt's is used once."""
+    sid = event.session_id or "unknown"
+    state = settings.load_session(sid)
+    found = state.pop(f"watch_{what}", None)
+    if not isinstance(found, dict):
+        return None
+    if what != "held" and found["left"] > 1:
+        state[f"watch_{what}"] = {**found, "left": found["left"] - 1}
+    settings.save_session(sid, state)
+    return found
+
+
+def _targets(tool_input: dict) -> list[str]:
+    """Hashes of the files a tool call names, so a second look at one can be recognised."""
+    text = json.dumps(tool_input, default=str)
+    return sorted({_hash(w.lower()) for w in re.findall(r"[\w.-]*[\w-]\.\w{1,8}\b", text)})
+
+
+def _cause(event: Event, cause: str, policy: str, usd: float = 0.0) -> None:
+    _append({"session": event.session_id, "cause": cause, "policy": policy, "usd": round(usd, 6)})
 
 
 # ---- the SDK engine -------------------------------------------------------- #
@@ -307,6 +351,13 @@ def _tool_policies(event: Event, can: set[str] | frozenset[str], d: Decision) ->
         d.removed = _tokens(event.tool_output or "", d.output)
     state["tool_steps"] = [] if halted else [*steps, step][-KEEP_STEPS:]
     settings.save_session(sid, state)
+    targets = _targets(event.tool_input)
+    trimmed = _watched(event, "trimmed")
+    if trimmed and set(trimmed["targets"]) & set(targets):
+        read = len(text if d.output is None else d.output) // CHARS_PER_TOKEN
+        _cause(event, "reread_after_trim", "trim", _input_usd(_model(event), read))
+    if "tool_output_cap" in d.cut and targets:
+        _watch(event, "trimmed", {"targets": targets})
 
 
 def _tool_obs(session_id: str, step: dict):
@@ -347,15 +398,23 @@ def trim(text: str, why: str = "") -> str:
 
 def _log(event: Event, d: Decision) -> None:
     """One line per action in the data folder, for ``saver status``."""
+    row: dict = {"session": event.session_id, "event": event.kind}
+    if d.removed:
+        usd = round(_input_usd(_model(event), d.removed), 6)
+        row.update(removed=d.removed, usd=usd, cut=d.cut, tool=payload.tool_category(event.tool))
+    _append({**row, "acted": d.acted})
+
+
+def _append(row: dict) -> None:
     try:
         with open(settings.data_dir() / "actions.jsonl", "a", encoding="utf-8") as f:
-            row = {"ts": time.time(), "session": event.session_id, "event": event.kind}
-            if d.removed:
-                model = (event.last() or {}).get("model") or surface.current().default_model
-                row.update(removed=d.removed, usd=round(_input_usd(model, d.removed), 6), cut=d.cut)
-            f.write(json.dumps({**row, "acted": d.acted}) + "\n")
+            f.write(json.dumps({"ts": time.time(), **row}) + "\n")
     except OSError:
         pass
+
+
+def _model(event: Event) -> str:
+    return (event.last() or {}).get("model") or surface.current().default_model
 
 
 def _input_usd(model: str, tokens: int) -> float:
@@ -364,7 +423,8 @@ def _input_usd(model: str, tokens: int) -> float:
     return tokens * price_for(model)[0]["input"] / 1e6
 
 
-def _recent(days: int) -> list[dict]:
+def recent(days: int) -> list[dict]:
+    """The action log's rows from the last ``days`` days."""
     rows = []
     cutoff = time.time() - days * 86400
     try:
@@ -384,7 +444,7 @@ def _recent(days: int) -> list[dict]:
 def recent_actions(days: int = 7) -> dict[str, int]:
     """How often each saver acted in the last ``days`` days."""
     counts: dict[str, int] = {}
-    for row in _recent(days):
+    for row in recent(days):
         for name in row.get("acted", []):
             counts[name] = counts.get(name, 0) + 1
     return counts
@@ -393,7 +453,7 @@ def recent_actions(days: int = 7) -> dict[str, int]:
 def cut_by_policy(days: int = 7) -> dict[str, tuple[int, float]]:
     """Tokens each policy cut from tool results, and their price at one read."""
     total: dict[str, tuple[int, float]] = {}
-    for row in _recent(days):
+    for row in recent(days):
         if not row.get("removed"):
             continue
         for name, tokens in (row.get("cut") or {"tool_output_cap": row["removed"]}).items():
@@ -410,7 +470,7 @@ def saved(days: int = 7) -> dict:
     have re-read them too, and RTK and the resume guard save as well, but those are not measured
     per action, so this is a floor.
     """
-    rows = [r for r in _recent(days) if r.get("removed")]
+    rows = [r for r in recent(days) if r.get("removed")]
     return {
         "usd": sum(r.get("usd", 0.0) for r in rows),
         "tokens": sum(r["removed"] for r in rows),

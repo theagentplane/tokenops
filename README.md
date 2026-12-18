@@ -189,7 +189,8 @@ Commands are typed `$tokenops:doctor` in Codex, and `/tokenops-doctor` in openco
 ### Set it up in your agent
 
 Run the install in a terminal and restart the agent. Every plugin needs Python 3.9+ on PATH, reads
-only local logs and sends nothing. Where the install starts with *clone*, first run
+only local logs, and sends nothing but [diagnostics you review and send yourself](TELEMETRY.md). Where
+the install starts with *clone*, first run
 `git clone https://github.com/theagentplane/tokenops`.
 
 | Agent | Install | Doctor | Saver mode | On Windows |

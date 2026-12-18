@@ -33,6 +33,7 @@ open agy. To update, run the same command again. (Or, from a clone: `agy plugin 
 | `/tokenops:doctor --card` | Also write a small picture of the summary, to share |
 | `/tokenops:saver on\|off\|status` | Saver mode (below) |
 | `/tokenops:saver-eval` | What each saver saved or cost you |
+| `/tokenops:send-diagnostics` | Review, then send, why a saver cost you more (below) |
 | `/tokenops:prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
 
 agy plugins ship skills, not slash commands, so the commands are skills (`doctor`, `saver`, `prices`);
@@ -79,6 +80,19 @@ and how sure that is: under 10 sessions on each side it says the sample is small
 that cost you extra. You turn them off with the command it prints; nothing changes by itself.
 Usage only: it cannot see whether the work went as well.
 
+## Send diagnostics
+
+If a saver costs you more than it saves, you can help us find out why, without sharing your logs.
+
+1. `/tokenops:send-diagnostics start 7d` starts a window of 1 to 30 days. Work as usual; `stop` ends it early.
+2. `/tokenops:send-diagnostics review`, once it has ended (the next TokenOps command you run says so), shows a
+   short table with everything that would be sent: ranges such as "$5-20", each saver's setting and
+   result, and where extra cost came from. Never prompts, output, paths, commands or project names.
+3. `/tokenops:send-diagnostics send` sends exactly that to a Google Form the TokenOps maintainers run. Or
+   `discard` it. Nothing is ever sent by itself, and with `DO_NOT_TRACK` set it refuses to send.
+
+[TELEMETRY.md](../../TELEMETRY.md) lists every field.
+
 ## How it reads your usage
 
 agy writes each conversation to
@@ -101,7 +115,8 @@ conversations; others show as `agy`.
   see whether RTK or caveman is already set up.
 - **Stores:** saver settings and per-session A/B draws in the plugin's data folder
   (`$PLUGIN_DATA`, else `~/.tokenops/antigravity`).
-- **Sends:** nothing, except a price refresh you ask for (one GET of LiteLLM's public price file).
+- **Sends:** nothing by itself. Only a price refresh you ask for (one GET of LiteLLM's public price
+  file), and diagnostics you reviewed and sent with `/tokenops:send-diagnostics send`.
 
 ## Development
 

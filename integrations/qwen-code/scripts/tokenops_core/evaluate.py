@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import random
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import governor, modes, settings, surface
 
@@ -30,6 +30,7 @@ class Session:
     cost: float
     tokens: int
     prompts: int
+    calls: list = field(default_factory=list)  # ``calls.Call``, for ``diagnostics``
 
 
 @dataclass
@@ -68,7 +69,7 @@ def used(calls: Iterable, prompts: int) -> Session | None:
     )
     tokens = sum(int(c.usage.get(k) or 0) for c in calls for k in keys)
     cost = sum(governor.call_cost(c) for c in calls)
-    return Session(cost, tokens, prompts) if cost else None
+    return Session(cost, tokens, prompts, calls) if cost else None
 
 
 def from_events(events: list) -> Session | None:
@@ -91,8 +92,8 @@ def ratio_range(on: list[float], off: list[float], draws: int = 2000) -> tuple[f
     return ratios[int(0.025 * draws)], ratios[int(0.975 * draws) - 1]
 
 
-def compare(session_usage: Callable[[str], Session | None]) -> dict[str, Row]:
-    """Each saver's A/B, from every session that drew a half for it."""
+def halves(session_usage: Callable[[str], Session | None]) -> dict[str, dict[bool, list[Session]]]:
+    """Per saver, the sessions that drew it on (True) and off (False)."""
     groups: dict[str, dict[bool, list[Session]]] = {}
     for state in settings.all_sessions():
         arms = {k: v for k, v in (state.get("arms") or {}).items() if k in modes.SAVERS}
@@ -106,22 +107,30 @@ def compare(session_usage: Callable[[str], Session | None]) -> dict[str, Row]:
             continue
         for name, on in arms.items():
             groups.setdefault(name, {True: [], False: []})[bool(on)].append(usage)
-    rows = {}
-    for name, g in groups.items():
-        row = rows[name] = Row(on=len(g[True]), off=len(g[False]))
-        if min(row.on, row.off) < 2:
-            continue
-        on = [s.cost / s.prompts for s in g[True]]
-        off = [s.cost / s.prompts for s in g[False]]
-        mean_on, mean_off = sum(on) / len(on), sum(off) / len(off)
-        row.change = mean_on / mean_off - 1
-        low, high = ratio_range(on, off)
-        row.low, row.high = low - 1, high - 1
-        prompts = sum(s.prompts for s in g[True])
-        row.usd = (mean_off - mean_on) * prompts
-        each = [sum(s.tokens / s.prompts for s in g[side]) / len(g[side]) for side in (True, False)]
-        row.tokens = round((each[1] - each[0]) * prompts)
-    return rows
+    return groups
+
+
+def compare(session_usage: Callable[[str], Session | None]) -> dict[str, Row]:
+    """Each saver's A/B, from every session that drew a half for it."""
+    return {name: row(g[True], g[False]) for name, g in halves(session_usage).items()}
+
+
+def row(with_it: list[Session], without: list[Session]) -> Row:
+    """One saver's A/B, from its two halves."""
+    r = Row(on=len(with_it), off=len(without))
+    if min(r.on, r.off) < 2:
+        return r
+    on = [s.cost / s.prompts for s in with_it]
+    off = [s.cost / s.prompts for s in without]
+    mean_on, mean_off = sum(on) / len(on), sum(off) / len(off)
+    r.change = mean_on / mean_off - 1
+    low, high = ratio_range(on, off)
+    r.low, r.high = low - 1, high - 1
+    prompts = sum(s.prompts for s in with_it)
+    r.usd = (mean_off - mean_on) * prompts
+    each = [sum(s.tokens / s.prompts for s in g) / len(g) for g in (with_it, without)]
+    r.tokens = round((each[1] - each[0]) * prompts)
+    return r
 
 
 def _saved(usd: float, tokens: int) -> str:

@@ -8,6 +8,7 @@ tokenops saver cap <dollars> [day|session] | cap off      Hold the next prompt a
 tokenops saver trim <tokens> | trim off     Trim tool results over this size (default 8000)
 tokenops saver-eval                        What each saver saved or cost, and which to turn off
 tokenops prices [status|refresh|auto on|auto off]
+tokenops send-diagnostics start <days>d | stop | review | send | discard
 
 A plugin passes what differs: how to diagnose its logs, whether RTK and caveman can run, and how to
 read what one session used.
@@ -20,7 +21,7 @@ import os
 import sys
 from collections.abc import Callable
 
-from . import card, evaluate, modes, pricebook, settings
+from . import card, diagnostics, evaluate, modes, pricebook, settings
 from .doctor import Diagnosis, render
 
 
@@ -125,7 +126,15 @@ def main(
     sub.add_parser("saver-eval", help="what each saver saved or cost")
     prices = sub.add_parser("prices", help="status, refresh, auto on, auto off")
     prices.add_argument("action", nargs="*", default=["status"])
+    send = sub.add_parser("send-diagnostics", help="start <days>d, stop, review, send, discard")
+    send.add_argument("action", nargs="*", default=["status"])
     a = ap.parse_args(argv)
+    if a.cmd == "send-diagnostics":
+        print(diagnostics.command(a.action, diagnose, session_usage, tools))
+        return
+    ready = diagnostics.ready_note()
+    if ready:
+        print(ready + "\n")
     if a.cmd == "saver":
         print(saver_mode(a.action, tools))
         return

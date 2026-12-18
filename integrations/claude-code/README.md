@@ -142,6 +142,19 @@ and how sure that is: under 10 sessions on each side it says the sample is small
 that cost you extra. It then asks before it turns any off; nothing changes by itself.
 Usage only: it cannot see whether the work went as well.
 
+## Send diagnostics
+
+If a saver costs you more than it saves, you can help us find out why, without sharing your logs.
+
+1. `/tokenops:send-diagnostics start 7d` starts a window of 1 to 30 days. Work as usual; `stop` ends it early.
+2. `/tokenops:send-diagnostics review`, once it has ended (a new session says so, once), shows a
+   short table with everything that would be sent: ranges such as "$5-20", each saver's setting and
+   result, and where extra cost came from. Never prompts, output, paths, commands or project names.
+3. `/tokenops:send-diagnostics send` sends exactly that to a Google Form the TokenOps maintainers run. Or
+   `discard` it. Nothing is ever sent by itself, and with `DO_NOT_TRACK` set it refuses to send.
+
+[TELEMETRY.md](../../TELEMETRY.md) lists every field.
+
 ## Prices
 
 Prices ship with the plugin, dated. `/tokenops:prices` shows how old they are. The doctor
@@ -169,7 +182,7 @@ TokenOps' price book (`src/tokenops/framework/pricing.py`).
   share of tool output came from shell commands RTK compacts), not a measured A/B.
 
 On a Claude plan the dollar figures are API-equivalent: they show your share of usage, not a
-bill. Nothing leaves your machine.
+bill.
 
 ## What it runs, reads and stores
 
@@ -182,9 +195,10 @@ bill. Nothing leaves your machine.
 - **Stores:** a small settings file and one small JSON file per session in
   `~/.tokenops/claude-code` (`$TOKENOPS_DATA` if set): your saver settings, what the savers did and,
   for a saver set to `ab`, whether the session had it on.
-- **Sends:** nothing. It keeps no copy of your prompts or code. Its only network request is the
-  price refresh, and only when you ask for it (`/tokenops:prices refresh` or `auto on`): one GET
-  of LiteLLM's public price file from GitHub, with nothing of yours in it.
+- **Sends:** nothing by itself. What you review and send with `/tokenops:send-diagnostics send` goes to
+  our form; it holds no prompts or code. The only other request is the price refresh, and only when
+  you ask for it (`/tokenops:prices refresh` or `auto on`): one GET of LiteLLM's public price file
+  from GitHub, with nothing of yours in it.
 - **Changes:** with Saver mode on, it can hold one message after a break (you send it again to
   go on), rewrite a shell command to its RTK form, and shorten a very large tool result before
   Claude reads it. With Saver mode off, it only reads.

@@ -15,7 +15,7 @@ from __future__ import annotations
 import os
 import re
 
-from tokenops_core import governor, modes, rtk, settings
+from tokenops_core import diagnostics, governor, modes, rtk, settings
 from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
@@ -51,7 +51,8 @@ def session_start(payload: dict) -> dict | None:
     sid = payload.get("session_id") or ""
     ready = {"rtk": rtk_status().startswith("on")}
     modes.start_session(sid, sid, ready)
-    return None
+    note = diagnostics.ready_note()
+    return {"message": note} if note else None
 
 
 #: opencode's plugin hooks carry every decision: the plugin stops a prompt before the model call,
