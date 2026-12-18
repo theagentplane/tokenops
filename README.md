@@ -2,7 +2,8 @@
 
 # TokenOps
 
-**Cuts wasted agent spend by up to `65%`, governing what the run has already spent before every call.**<br>
+**In our demo, a runaway agent is stopped after `65%` less spend: one budget for the whole run, checked before every model call.**<br>
+<sub>The <a href="src/tokenops/demo.py">demo</a> is a scripted agent that would spend $5.80 and is stopped at $2.03. Try it: <code>python -m tokenops.demo</code></sub><br>
 <sub>Toward token governance as a first-class discipline, not an afterthought.</sub>
 
 [![PyPI](https://img.shields.io/pypi/v/agent-tokenops.svg)](https://pypi.org/project/agent-tokenops/)
@@ -20,7 +21,7 @@
 
 <table><tr><td>
 
-<img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/devto-cover.png" alt="TokenOps: one budget for one whole agent run, enforced before every model call" width="720" />
+<img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/devto-cover.png" alt="TokenOps: one budget for one whole agent run, governed before every model call. In the built-in demo, $2.03 spent instead of $5.80, because the run was stopped at its budget" width="720" />
 
 </td></tr></table>
 
@@ -163,6 +164,27 @@ Then `/tokenops:saver on` makes your limit last longer, like Low Power Mode: it 
 expensive message after a break, uses RTK only where it helps, and trims very large tool results. You
 choose each saver (on, off, or `ab` to measure it), and `/tokenops:saver-eval` shows what each one
 saved or cost you. [More](integrations/claude-code/README.md).
+
+### Share what it found
+
+The doctor ends with a one-line summary you can paste as it is. Add `--card` to also save it as a
+picture (SVG), in any agent with the plugin:
+
+```
+/tokenops:doctor --card              # saved in the plugin's data folder; the path is printed
+/tokenops:doctor 30 --card mine.svg  # the last 30 days, in a file you name
+```
+
+- **What the card shows:** what saver mode saved you, once that reaches a cent, and up to three causes
+  of your usage with their shares, such as "the first message after a break, 37%".
+- **What it never holds:** prompts, project names, file paths, model names or session ids. It is built
+  from totals and fixed wording. The rest of the doctor's report does show your prompts, so share the
+  summary or the card, not a screenshot of the whole report.
+- **What "saved" counts:** only what saver mode cut out of tool results (the output trim, and hidden
+  code comments if you turned that on), once each at the input price. Savings from RTK, the resume
+  guard and the other savers are not in it, so the real figure may be higher.
+
+Commands are typed `$tokenops:doctor` in Codex, and `/tokenops-doctor` in opencode, Copilot CLI and Pi.
 
 ### Set it up in your agent
 

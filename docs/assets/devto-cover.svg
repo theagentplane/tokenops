@@ -18,18 +18,18 @@
   <g transform="translate(630,110)">
     <rect x="0" y="0" width="310" height="250" rx="16" fill="#ffffff" stroke="#eceae3" stroke-width="1.5"/>
 
-    <text x="26" y="36" font-size="12" font-weight="700" letter-spacing="1.5" fill="#9a978c">SAME WORKFLOW, TWO OUTCOMES</text>
+    <text x="26" y="36" font-size="12" font-weight="700" letter-spacing="1.5" fill="#9a978c">BUILT-IN DEMO, SAME AGENT</text>
 
     <text x="26" y="66" font-size="14" fill="#6b6858">without TokenOps</text>
     <rect x="26" y="76" width="180" height="22" rx="6" fill="#c98f2b"/>
-    <text x="216" y="93" font-size="26" font-weight="800" fill="#1c1b17">$100</text>
+    <text x="216" y="93" font-size="26" font-weight="800" fill="#1c1b17">$5.80</text>
 
     <text x="26" y="128" font-size="14" fill="#6b6858">with TokenOps</text>
     <rect x="26" y="138" width="180" height="22" rx="6" fill="#f2ede0"/>
     <rect x="26" y="138" width="63" height="22" rx="6" fill="#1c1b17"/>
-    <text x="216" y="155" font-size="26" font-weight="800" fill="#1c1b17">$35</text>
+    <text x="216" y="155" font-size="26" font-weight="800" fill="#1c1b17">$2.03</text>
 
-    <text x="26" y="200" font-size="22" font-weight="800" fill="#a9791c">$65 not spent</text>
-    <text x="26" y="226" font-size="13" fill="#9a978c">65% less, same task</text>
+    <text x="26" y="200" font-size="22" font-weight="800" fill="#a9791c">$3.77 not spent</text>
+    <text x="26" y="226" font-size="13" fill="#9a978c">65% less: the run was stopped at its budget</text>
   </g>
 </svg>
