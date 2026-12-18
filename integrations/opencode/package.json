@@ -1,0 +1,31 @@
+{
+  "name": "tokenops-opencode",
+  "version": "0.1.0",
+  "description": "Why am I hitting my limit? Where your opencode tokens go, and a saver mode that makes them last longer. Local only.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "scripts/**/*.py",
+    "scripts/**/*.json",
+    "README.md"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "tokens",
+    "usage",
+    "cost",
+    "cache"
+  ],
+  "homepage": "https://github.com/theagentplane/tokenops/tree/main/integrations/opencode",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/theagentplane/tokenops",
+    "directory": "integrations/opencode"
+  },
+  "license": "MIT"
+}

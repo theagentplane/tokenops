@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- TokenOps for opencode and GitHub Copilot CLI (ADR 0018): the doctor, saver mode and prices commands, on the
+  shared core and governor. opencode: `opencode plugin <path> -g`, commands answered with no model call, and the
+  resume guard, smart RTK, tool policies and spend cap. Copilot CLI:
+  `copilot plugin install theagentplane/tokenops:integrations/copilot-cli`, smart RTK and the tool policies (its
+  hooks cannot hold a prompt). Compatible.
 - Saver mode in the Claude Code, Codex, Gemini CLI and Antigravity plugins runs the SDK's own policies
   through one governor in the shared core (ADR 0017). Each plugin carries a generated copy of
   `tokenops.framework` (`tokenops_engine`), and each agent gets as much as its hooks allow:

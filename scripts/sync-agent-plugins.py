@@ -22,7 +22,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 CORE = ROOT / "integrations" / "core" / "tokenops_core"
 TARGET = CORE / "prices.json"
-PLUGINS = ("claude-code", "codex", "gemini-cli", "antigravity")
+PLUGINS = ("claude-code", "codex", "gemini-cli", "antigravity", "opencode", "copilot-cli")
 FRAMEWORK = ROOT / "src" / "tokenops" / "framework"
 #: Framework modules the engine copy leaves out: they need Chronicle or the SDK's package.
 ENGINE_SKIP = {"__init__.py", "boundary.py"}

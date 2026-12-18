@@ -1,0 +1,16 @@
+---
+name: tokenops-saver
+description: TokenOps saver mode for Copilot CLI. Run when the user types /tokenops-saver with on, off or status.
+---
+
+Run the TokenOps CLI once, with the user's words after /tokenops-saver (default: status).
+SKILL_DIR is the absolute folder that holds this SKILL.md;
+write it out in full, with forward slashes:
+
+- Windows (PowerShell): `& "SKILL_DIR/../../bin/tokenops.cmd" saver status`
+- macOS and Linux: `python3 "SKILL_DIR/../../scripts/tokenops_cli.py" saver status`
+
+Do not look for other paths or try other commands. If Copilot asks to allow the path, that is
+the plugin's own folder.
+Show the output to the user exactly as printed, in a code block, and
+add nothing else.

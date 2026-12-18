@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "python3 \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" sessionStart || true",
+        "powershell": "& \"${PLUGIN_ROOT}\\bin\\tokenops.cmd\" hook sessionStart",
+        "timeoutSec": 10
+      }
+    ],
+    "preToolUse": [
+      {
+        "type": "command",
+        "matcher": "bash|powershell",
+        "bash": "python3 \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" preToolUse || true",
+        "powershell": "& \"${PLUGIN_ROOT}\\bin\\tokenops.cmd\" hook preToolUse",
+        "timeoutSec": 10
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "python3 \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" postToolUse || true",
+        "powershell": "& \"${PLUGIN_ROOT}\\bin\\tokenops.cmd\" hook postToolUse",
+        "timeoutSec": 10
+      }
+    ]
+  }
+}
