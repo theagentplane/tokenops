@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-18
+
+Compatible: additive only. Every change is in the coding-agent plugins; the SDK (`src/tokenops`) is the
+same as in 2.6.0. The Claude Code plugin moves to 0.4.0, the Codex, Gemini CLI and Antigravity plugins to
+0.2.0, and the opencode and Copilot CLI plugins start at 0.1.0.
+
 ### Added
 
 - TokenOps for opencode and GitHub Copilot CLI (ADR 0018): the doctor, saver mode and prices commands, on the
