@@ -1,5 +1,5 @@
-// TokenOps for Pi: /tokenops-doctor, /tokenops-saver and /tokenops-prices, and saver mode. The logic
-// is in Python (scripts/); this file forwards Pi's events to it and applies the answers. Reports are
+// TokenOps for Pi: /tokenops-doctor, /tokenops-saver, /tokenops-prices and others, and saver mode. The
+// logic is in Python (scripts/); this file forwards Pi's events to it and applies the answers. Reports are
 // session entries, which Pi never sends to the model. Every event fails open: no Python, an error or
 // a timeout leaves Pi exactly as it would be without TokenOps.
 import { spawn } from "node:child_process";
@@ -62,8 +62,19 @@ function saverOn() {
   }
 }
 
-async function ask(event, ctx, payload = {}) {
-  if (!saverOn()) return null;
+// A diagnostics window the user started has ended, and they were not told yet (send-diagnostics).
+function diagnosticsReady() {
+  const dir = process.env.TOKENOPS_DATA || path.join(os.homedir(), ".tokenops", "pi");
+  try {
+    const w = JSON.parse(fs.readFileSync(path.join(dir, "diagnostics.json"), "utf8"));
+    return !w.told && Date.now() / 1000 >= w.end;
+  } catch {
+    return false;
+  }
+}
+
+async function ask(event, ctx, payload = {}, always = false) {
+  if (!saverOn() && !always) return null;
   try {
     const body = {
       session_id: ctx.sessionManager.getSessionId(),
@@ -103,10 +114,12 @@ export default function tokenops(pi) {
   );
   command("saver", "Saver mode: make your limit last longer (on | off | status | set <saver> on|off|ab | cap <$> [day|session] | trim <tokens>).");
   command("saver-eval", "What each saver saved or cost you, and which to turn off.");
+  command("send-diagnostics", "Help TokenOps find out why a policy cost more - see exactly what would be sent, then decide (start 7d | review | send | discard).");
   command("prices", "How old TokenOps' prices are, and refresh them (status | refresh | auto on | auto off).");
 
   pi.on("session_start", async (_event, ctx) => {
-    await ask("SessionStart", ctx);
+    const answer = await ask("SessionStart", ctx, {}, diagnosticsReady());
+    if (answer?.message) show(answer.message, ctx);
   });
 
   pi.on("input", async (event, ctx) => {

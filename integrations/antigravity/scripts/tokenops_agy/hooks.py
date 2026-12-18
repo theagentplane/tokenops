@@ -22,7 +22,7 @@ from tokenops_core.sessions import last_response
 
 from . import transcripts
 
-COMMANDS = ("doctor", "saver", "saver-eval", "prices")
+COMMANDS = ("doctor", "saver", "saver-eval", "prices", "send-diagnostics")
 
 
 def active_savers() -> list[str]:

@@ -288,12 +288,15 @@ def test_the_saver_command_changes_what_the_hooks_do(agent):
             pytest.skip("runs the skills' Windows command")
         agent.model.plan = []
         agent.prompt("hello")  # installs the plugin
+        words.append("send-diagnostics start 2d")
         agent.model.plan = [f"{agent.launcher().as_posix()} {w}" for w in words]
         out = agent.prompt(f"{MARK} set the saver")
     else:
         out = "".join(agent.prompt(agent.command + w) for w in words)
     config = json.loads((agent.data / "config.json").read_text(encoding="utf-8"))
     assert config["saver"] is True and config["savers"]["rtk"] == "off", out[-1500:]
+    if agent.exe in ("codex", "copilot"):
+        assert (agent.data / "diagnostics.json").exists(), out[-1500:]
     agent.model.plan, before = PLAN, len(agent.model.seen)
     out = agent.prompt(f"{MARK} run the two commands")
     marked = [r["results"] for r in agent.model.seen[before:] if r["marked"]]
@@ -348,6 +351,9 @@ def test_doctor_command_is_answered_without_a_model_call(agent, request):
     assert "hitting my limit" in out or "usage found" in out, out[-1500:]
     out = agent.prompt(f"{agent.command}saver-eval")
     assert "What each saver saved or cost" in out, out[-1500:]
+    assert "window started: 2 days" in agent.prompt(f"{agent.command}send-diagnostics start 2d")
+    out = agent.prompt(f"{agent.command}send-diagnostics review")
+    assert "Everything that would be sent" in out and "Nothing was sent" in out, out[-1500:]
     assert len(agent.model.seen) == before
 
 

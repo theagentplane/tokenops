@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import os
 
-from tokenops_core import evaluate, modes
+from tokenops_core import diagnostics, evaluate, modes
 
 from . import caveman, guard, rtk, settings
 
@@ -21,6 +21,14 @@ def tools() -> dict[str, str]:
 
 
 def session_start(payload: dict) -> dict | None:
+    note = diagnostics.ready_note()
+    out = _savers(payload) or {}
+    if note:
+        out["systemMessage"] = note
+    return out or None
+
+
+def _savers(payload: dict) -> dict | None:
     if not settings.load_config().get("saver"):
         return None
     sid = payload.get("session_id") or "unknown"

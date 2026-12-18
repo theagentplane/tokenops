@@ -7,8 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Compatible, with one changed default (see Changed). Every change is in the coding-agent plugins (ADR 0021);
-the SDK (`src/tokenops`) is unchanged.
+Compatible, with one changed default (see Changed). Every change is in the coding-agent plugins (ADR 0021,
+ADR 0022); the SDK (`src/tokenops`) is unchanged.
 
 ### Added
 
@@ -16,6 +16,10 @@ the SDK (`src/tokenops`) is unchanged.
   `savers` in the plugin's `config.json`. `saver status` lists them and says which ones an agent cannot run.
 - `saver-eval` in every agent: the tokens and dollars each saver saved or added, how sure that is, and
   the command that turns off the ones that cost extra. It never changes a setting by itself.
+- `send-diagnostics` in every agent, to help us find out why a saver cost you more. It sums up a window of
+  1 to 30 days as ranges, shows everything that would be sent, and sends it only when you type `send`.
+  Prompts, output, commands, paths and project names are never in it, and `DO_NOT_TRACK` refuses it.
+  `TELEMETRY.md` lists every field.
 
 ### Changed
 
@@ -24,13 +28,14 @@ the SDK (`src/tokenops`) is unchanged.
   earlier version turned off stays off.
 - `saver policy <name> on|off` still works for the trim, loop guard and prune, but no longer accepts
   `tool_fix`, which had no list of your agent's tools to check against.
-- Versions: Claude Code 0.6.0; Codex, Gemini CLI and Antigravity 0.4.0; opencode, Copilot CLI and Pi 0.3.0;
-  Qwen Code 0.2.0.
+- Versions: Claude Code 0.7.0; Codex, Gemini CLI and Antigravity 0.5.0; opencode, Copilot CLI and Pi 0.4.0;
+  Qwen Code 0.3.0.
 
 ### Fixed
 
 - Claude Code and Codex: `saver on` had no effect in a normal install. The command saved the setting in
   `~/.tokenops`, but the hooks read the agent's own plugin data folder. Both use `~/.tokenops` now.
+- The action log now records when the resume guard holds a message, so `saver status` and `saver-eval` count it.
 
 ## [2.9.0] - 2026-12-18
 

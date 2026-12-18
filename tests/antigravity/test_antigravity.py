@@ -180,6 +180,6 @@ def test_manifest_skills_and_hooks():
     hooks = json.loads((PLUGIN / "hooks.json").read_text(encoding="utf-8"))["tokenops"]
     assert {"SessionStart", "PreInvocation", "PreToolUse", "PostToolUse"} <= set(hooks)
     assert hooks["PreToolUse"][0]["matcher"] == "run_command"
-    for name in ("doctor", "saver", "prices"):
+    for name in ("doctor", "saver", "saver-eval", "prices", "send-diagnostics"):
         skill = (PLUGIN / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
         assert f"name: {name}" in skill and "disable-model-invocation: true" in skill

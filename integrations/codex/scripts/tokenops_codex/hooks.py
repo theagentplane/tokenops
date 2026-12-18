@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import os
 
-from tokenops_core import governor, modes, rtk
+from tokenops_core import diagnostics, governor, modes, rtk
 from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
@@ -47,7 +47,8 @@ def session_start(payload: dict) -> dict | None:
     sid = payload.get("session_id") or ""
     ready = {"rtk": rtk_status().startswith("on")}
     modes.start_session(sid, payload.get("transcript_path") or "", ready)
-    return None
+    note = diagnostics.ready_note()
+    return {"systemMessage": note} if note else None
 
 
 CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.OUTPUT, Can.STOP})

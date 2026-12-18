@@ -15,6 +15,7 @@ const COMMANDS = {
   "tokenops-doctor": "Why am I hitting my limit? Where your opencode tokens go and what to change. Optional: days (default 7).",
   "tokenops-saver": "Saver mode: hold the first message after the cache expires, compact shell output (on | off | status | set <saver> on|off|ab | cap | trim).",
   "tokenops-saver-eval": "What each saver saved or cost you, and which to turn off.",
+  "tokenops-send-diagnostics": "Help TokenOps find out why a policy cost more - see exactly what would be sent, then decide (start 7d | review | send | discard).",
   "tokenops-prices": "How old TokenOps' prices are, and refresh them (status | refresh | auto on | auto off).",
 };
 
@@ -75,6 +76,17 @@ function saverOn() {
   const dir = process.env.TOKENOPS_DATA || path.join(os.homedir(), ".tokenops", "opencode");
   try { return JSON.parse(fs.readFileSync(path.join(dir, "config.json"), "utf8")).saver === true; }
   catch { return false; }
+}
+
+// A diagnostics window the user started has ended, and they were not told yet (send-diagnostics).
+function diagnosticsReady() {
+  const dir = process.env.TOKENOPS_DATA || path.join(os.homedir(), ".tokenops", "opencode");
+  try {
+    const w = JSON.parse(fs.readFileSync(path.join(dir, "diagnostics.json"), "utf8"));
+    return !w.told && Date.now() / 1000 >= w.end;
+  } catch {
+    return false;
+  }
 }
 
 function splitArgs(s) {
@@ -180,8 +192,9 @@ export const TokenOps = async ({ client }) => {
         if (event.type === "session.idle") { if (stop.get(sid)) stop.delete(sid); }
         else if (event.type === "message.updated" && event.properties?.info?.role === "assistant") await abort(sid);
       }
-      if (event.type === "session.created" && saverOn()) {
-        await hook("SessionStart", { session_id: event.properties?.info?.id || event.properties?.sessionID });
+      if (event.type === "session.created" && (saverOn() || diagnosticsReady())) {
+        const answer = await hook("SessionStart", { session_id: event.properties?.info?.id || event.properties?.sessionID });
+        if (answer?.message) await client.tui?.showToast({ body: { message: answer.message, variant: "info" } }).catch(() => {});
       }
     },
   };
