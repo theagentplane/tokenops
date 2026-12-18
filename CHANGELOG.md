@@ -7,8 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-18
+
 Compatible, with one changed default (see Changed). Every change is in the coding-agent plugins (ADR 0021,
-ADR 0022); the SDK (`src/tokenops`) is unchanged.
+ADR 0022); the SDK (`src/tokenops`) is the same as in 2.9.0.
+Update your plugin to get these changes; its README says how.
 
 ### Added
 
@@ -30,6 +33,7 @@ ADR 0022); the SDK (`src/tokenops`) is unchanged.
   `tool_fix`, which had no list of your agent's tools to check against.
 - Versions: Claude Code 0.7.0; Codex, Gemini CLI and Antigravity 0.5.0; opencode, Copilot CLI and Pi 0.4.0;
   Qwen Code 0.3.0.
+- The README documents `doctor --card` and says that its 65% less spend is from the demo.
 
 ### Fixed
 
