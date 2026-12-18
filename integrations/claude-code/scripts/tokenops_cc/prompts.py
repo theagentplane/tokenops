@@ -20,6 +20,16 @@ from tokenops_core.calls import Call, Prompt, new_call, prompt_lines, rank
 
 _NOISE = ("<", "Caveat:", "This session is being continued", "[Request interrupted")
 _TAG = re.compile(r"<([a-z][\w-]*)\b[^>]*>.*?</\1>", re.S)
+#: Blocks the app adds to a message, not a turn of their own.
+_ADDED = {
+    "system-reminder",
+    "local-command-stdout",
+    "local-command-stderr",
+    "local-command-caveat",
+    "command-message",
+    "command-args",
+    "user-prompt-submit-hook",
+}
 
 
 def _epoch(ts: str | None) -> float | None:
@@ -49,6 +59,11 @@ def _typed_text(o: dict) -> str | None:
         return cmd.group(1)
     if not text and "<pasted_content" in raw:
         return "(pasted text)"
+    if not text:  # a turn another program started (a wake, a relay, a scheduled run)
+        tags = [m.group(1) for m in _TAG.finditer(raw)]
+        first = next((t for t in tags if t not in _ADDED), None)
+        if first:
+            return f"(automated: {first})"
     return None if not text or text.startswith(_NOISE) else text
 
 

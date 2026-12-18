@@ -7,6 +7,7 @@ import json
 import pathlib
 import re
 import sys
+import time
 
 import pytest
 
@@ -150,3 +151,47 @@ def test_commands_have_no_braced_variable():
     """Claude Code refuses to run a command's shell line that has one ("can't be checked")."""
     for path in (ROOT / "integrations" / "claude-code" / "commands").glob("*.md"):
         assert "${" not in path.read_text(encoding="utf-8"), path.name
+
+
+def _tool(mid, ts, name, args, tid, result, w1h=0):
+    line = _assistant(mid, ts, w1h=w1h)
+    line["message"]["content"] = [{"type": "tool_use", "id": tid, "name": name, "input": args}]
+    reply = {"type": "tool_result", "tool_use_id": tid, "content": result}
+    return [line, {"type": "user", "timestamp": ts, "message": {"content": [reply]}}]
+
+
+def test_doctor_counts_tools_and_files_read_again_unchanged(tmp_path):
+    read = {"file_path": "/src/app.py"}
+    lines = _tool("m1", "2026-11-26T10:00:00Z", "Read", read, "t1", "x" * 5000, w1h=30_000)
+    lines += _tool("m2", "2026-11-26T10:00:10Z", "Read", read, "t2", "x" * 5000)  # again
+    lines += _tool("m3", "2026-11-26T10:00:20Z", "Edit", read, "t3", "ok")
+    lines += _tool("m4", "2026-11-26T10:00:30Z", "Read", read, "t4", "x" * 5000)  # changed: fine
+    lines += _tool("m5", "2026-11-26T10:00:40Z", "Bash", {"command": "ls"}, "t5", "a\nb")
+    _write(tmp_path / "p" / "s.jsonl", lines)
+    d = diagnose(str(tmp_path), days=36500)
+    assert d.tool_calls == {"Read": 3, "Edit": 1, "Bash": 1}
+    assert (d.reread_files, d.reread_chars) == (1, 5000)
+
+
+def test_cli_shows_one_session(tmp_path, monkeypatch, capsys):
+    import tokenops_cli
+
+    now = time.time()
+    for name, hours in (("aaaaaaaa-0001", 5), ("bbbbbbbb-0002", 1)):
+        ts = [
+            time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - hours * 3600 + i)) for i in (0, 9)
+        ]
+        _write(
+            tmp_path / "projects" / "p" / f"{name}.jsonl",
+            [_assistant(f"{name}1", ts[0], w1h=30_000), _assistant(f"{name}2", ts[1])],
+        )
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("TOKENOPS_DATA", str(tmp_path / "data"))
+    tokenops_cli.main(["--color", "never"])
+    out = capsys.readouterr().out
+    assert "Your most expensive sessions" in out and "--session" in out
+    tokenops_cli.main(["--session", "last", "--color", "never"])
+    out = capsys.readouterr().out
+    assert "(session bbb-0002 from" in out  # the last 8 characters of the log's name
+    tokenops_cli.main(["--session", "zzz", "--color", "never"])
+    assert "No single session matches 'zzz'" in capsys.readouterr().out

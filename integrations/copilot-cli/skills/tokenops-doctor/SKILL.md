@@ -12,6 +12,8 @@ write it out in full, with forward slashes:
 - macOS and Linux: `python3 "SKILL_DIR/../../scripts/tokenops_cli.py" doctor 7 --color never`
 
 If the user asks for the card or types `--card`, add `--card` at the end of the command.
+If the user asks about one session or types `--session`, add `--session last` (their latest
+session) or `--session <ID>` with an ID from the report's sessions table.
 
 Do not look for other paths or try other commands. If Copilot asks to allow the path, that is
 the plugin's own folder.
