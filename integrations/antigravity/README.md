@@ -50,6 +50,10 @@ runs the same report.
 - **Smart RTK.** With [RTK](https://github.com/rtk-ai/rtk) installed, `run_command` calls are
   rewritten to their compact RTK form, except file reads, diffs and the test run after a failing
   one. agy still asks for permission as usual.
+- **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
+  today's spend reaches $5, at API list prices. Sending it again goes through; `/tokenops:saver cap off`
+  removes it.
+- agy's hooks do not see a tool's output, so the tool policies do not run in Antigravity.
 - **Measured, not guessed.** Smart RTK is on in a random half of your sessions; after 10 on and 10
   off the saver keeps it only if it saves.
 

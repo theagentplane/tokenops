@@ -4,6 +4,18 @@ const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 
 const [kind, ...args] = process.argv.slice(2);
+// Saver hooks run on every tool call; with saver mode off they do nothing, so skip starting Python.
+// BeforeAgent always runs: it answers the /tokenops:* commands.
+if (kind === "hook" && args[0] !== "BeforeAgent") {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const data = process.env.TOKENOPS_DATA || path.join(os.homedir(), ".tokenops", "gemini-cli");
+  let on = false;
+  try {
+    on = JSON.parse(fs.readFileSync(path.join(data, "config.json"), "utf8")).saver === true;
+  } catch {}
+  if (!on) process.exit(0);
+}
 const script = path.join(__dirname, "..", "scripts", kind === "hook" ? "tokenops_hook.py" : "tokenops_cli.py");
 const candidates = process.platform === "win32" ? [["python"], ["py", "-3"], ["python3"]] : [["python3"], ["python"]];
 for (const [cmd, ...pre] of candidates) {

@@ -1,10 +1,12 @@
-"""Antigravity hook handlers: the /tokenops-* commands, resume guard, smart RTK and the A/B.
+"""Antigravity hook handlers: the /tokenops:* commands and the adapter to the governor.
 
 agy sends camelCase JSON: ``conversationId``, ``transcriptPath``, ``lastUserInput`` and, per
 event, ``invocationNum`` (``PreInvocation``, 0 for a turn's first model call) or ``toolCall``
 {name, args} and ``error`` (``PreToolUse``, ``PostToolUse``). Output is parsed strictly: a
 ``PreInvocation`` result is only ``injectSteps`` and ``terminationBehavior``; ``PreToolUse``
-``overwrite`` is merged over the tool's arguments.
+``overwrite`` is merged over the tool's arguments. ``PostToolUse`` gets no tool output, so the
+governor's tool policies cannot judge it (``CAN``): agy gets the resume guard, the spend cap and
+smart RTK.
 """
 
 from __future__ import annotations
@@ -14,7 +16,8 @@ import io
 import os
 import shlex
 
-from tokenops_core import abtest, guard, rtk, settings
+from tokenops_core import abtest, governor, rtk, settings
+from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
 from . import transcripts
@@ -82,19 +85,33 @@ def session_start(payload: dict) -> dict | None:
     return None
 
 
+CAN = frozenset({Can.BLOCK, Can.COMMAND})
+
+
+def _event(kind: str, payload: dict, **fields) -> Event:
+    path = payload.get("transcriptPath") or ""
+    events = (lambda: transcripts.read(path)[0]) if path and os.path.exists(path) else (lambda: [])
+    return Event(
+        kind,
+        payload.get("conversationId") or "",
+        last=lambda: last_response(events()),
+        calls=lambda: governor.session_calls(events()),
+        **fields,
+    )
+
+
 def pre_invocation(payload: dict, now: float | None = None) -> dict | None:
     if payload.get("invocationNum"):
         return None  # a follow-up call inside the turn
     answered = run_command(payload.get("lastUserInput") or "")
-    if answered or not settings.load_config().get("saver"):
+    if answered:
         return answered
-    path = payload.get("transcriptPath") or ""
-    last = last_response(transcripts.read(path)[0]) if path and os.path.exists(path) else None
-    reason = guard.hold(last, payload.get("conversationId") or "", now)
-    if not reason:
+    prompt = payload.get("lastUserInput") or ""
+    d = governor.handle(_event(governor.PROMPT, payload, prompt=prompt, now=now), CAN)
+    if not d.block:
         return None
     return {
-        "injectSteps": [{"errorMessage": {"userMessage": reason}}],
+        "injectSteps": [{"errorMessage": {"userMessage": d.block}}],
         "terminationBehavior": "terminate",
     }
 
@@ -108,11 +125,11 @@ def _command(payload: dict) -> str:
 
 
 def pre_tool_use(payload: dict) -> dict | None:
-    command = _command(payload)
-    if not command or not rtk_status().startswith("on"):
+    command = _command(payload) if rtk_status().startswith("on") else ""
+    if not command:
         return None
-    new = rtk.for_session(payload.get("conversationId") or "", command)
-    return {"overwrite": {"CommandLine": new}} if new else None  # no decision: agy still asks
+    d = governor.handle(_event(governor.BEFORE_TOOL, payload, command=command), CAN)
+    return {"overwrite": {"CommandLine": d.command}} if d.command else None  # agy still asks
 
 
 def post_tool_use(payload: dict) -> None:

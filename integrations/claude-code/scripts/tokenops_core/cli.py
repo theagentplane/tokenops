@@ -2,6 +2,8 @@
 
 tokenops [doctor] [--days N] [--redact]    Why am I hitting my limit? (doctor is the default)
 tokenops saver [on|off|status]             Saver mode
+tokenops saver cap <dollars> [day|session] | cap off      Hold the next prompt at a spend cap
+tokenops saver policy <name> on|off        Turn one of the SDK's policies on or off
 tokenops prices [status|refresh|auto on|auto off]
 
 A plugin passes what differs: how to diagnose its logs, its saver status lines, and the A/B
@@ -19,20 +21,65 @@ from . import pricebook, settings
 from .doctor import Diagnosis, render
 
 
-def saver_mode(
-    action: str, status_lines: Callable[[], list[str]], extra: Callable[[], str] = lambda: ""
-) -> str:
-    from . import surface
+def _set(words: list[str], config: dict) -> str:
+    """``cap <dollars> [day|session]``, ``cap off``, ``policy <name> on|off``; '' when set."""
+    from . import governor
 
+    if words[0] == "cap" and len(words) >= 2:
+        if words[1] == "off":
+            config.pop("cap", None)
+            return ""
+        try:
+            usd = float(words[1].lstrip("$"))
+        except ValueError:
+            return f"Not a dollar amount: {words[1]}"
+        per = words[2] if len(words) > 2 else "session"
+        if usd <= 0 or per not in ("day", "session"):
+            return "Use: cap <dollars> [day|session], or cap off"
+        config["cap"] = {"usd": usd, "per": per}
+        return ""
+    if words[0] == "policy" and len(words) == 3 and words[2] in ("on", "off"):
+        try:
+            from tokenops_engine.config import POLICY_TEMPLATES
+        except Exception:  # noqa: BLE001 - the engine needs Python 3.10
+            return "Policies need Python 3.10 or later."
+        name = words[1]
+        if name in POLICY_TEMPLATES and POLICY_TEMPLATES[name].requires_budget:
+            return f"{name} needs a budget; set one with: saver cap <dollars> [day|session]"
+        if name not in governor.TOOL_POLICIES or name not in POLICY_TEMPLATES:
+            names = ", ".join(sorted(set(POLICY_TEMPLATES) & governor.TOOL_POLICIES))
+            return f"Unknown policy {name}. Policies that work in an agent: {names}"
+        chosen = config.setdefault("policies", {})
+        chosen[name] = {} if words[2] == "on" else None
+        return ""
+    return "Use: saver on | off | status | cap <dollars> [day|session] | policy <name> on|off"
+
+
+def saver_mode(
+    action: str | list[str],
+    status_lines: Callable[[], list[str]],
+    extra: Callable[[], str] = lambda: "",
+) -> str:
+    from . import governor, surface
+
+    words = action.split() if isinstance(action, str) else list(action) or ["status"]
     s = surface.current()
     config = settings.load_config()
-    if action in ("on", "off"):
-        config["saver"] = action == "on"
+    if words[0] in ("on", "off"):
+        config["saver"] = words[0] == "on"
         settings.save_config(config)
+    elif words[0] in ("cap", "policy"):
+        error = _set(words, config)
+        if error:
+            return error
+        settings.save_config(config)
+    elif words[0] != "status":
+        return _set(words, config)
     if not config.get("saver"):
         return f"Saver mode is off. Turn it on with {s.saver}"
     off = s.saver.rsplit(" ", 1)[0] + " off"
-    return "\n".join(["Saver mode is on.", *status_lines(), f"Turn it off with {off}"]) + extra()
+    lines = ["Saver mode is on.", *status_lines(), *governor.status_lines()]
+    return "\n".join([*lines, f"Turn it off with {off}"]) + extra()
 
 
 def main(
@@ -56,7 +103,7 @@ def main(
     )
     doctor.add_argument("--color", choices=["auto", "always", "never"], default="auto")
     saver = sub.add_parser("saver", help="on, off or status")
-    saver.add_argument("action", nargs="?", default="status", choices=["on", "off", "status"])
+    saver.add_argument("action", nargs="*", default=["status"], help="on, off, status, cap, policy")
     prices = sub.add_parser("prices", help="status, refresh, auto on, auto off")
     prices.add_argument("action", nargs="*", default=["status"])
     a = ap.parse_args(argv)

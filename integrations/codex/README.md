@@ -52,6 +52,10 @@ skill's command outside the sandbox when Codex asks, or install Python from pyth
   `/new` with a short note. Sending it again goes through.
 - **Smart RTK.** With [RTK](https://github.com/rtk-ai/rtk) installed, shell commands are rewritten
   to their compact RTK form, except file reads, diffs and the test run after a failing one.
+- **Spend cap.** `$tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
+  today's spend reaches $5, at API list prices. Sending it again goes through; `$tokenops:saver cap off`
+  removes it.
+- Codex's hooks cannot change a tool's output, so the tool policies do not run in Codex.
 - **Measured, not guessed.** Smart RTK is on in a random half of your sessions; after 10 on and 10
   off the saver keeps it only if it saves.
 

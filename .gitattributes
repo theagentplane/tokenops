@@ -6,3 +6,5 @@ integrations/core/** text eol=lf
 integrations/*/scripts/tokenops_core/** text eol=lf
 integrations/*/scripts/tokenops_core/** linguist-generated=true
 *.cmd text eol=crlf
+integrations/*/scripts/tokenops_engine/** text eol=lf
+integrations/*/scripts/tokenops_engine/** linguist-generated=true

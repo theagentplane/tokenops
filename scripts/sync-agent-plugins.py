@@ -4,7 +4,9 @@
 The plugins run without the ``agent-tokenops`` package installed, so they cannot import
 ``tokenops.framework.pricing``. Their prices are generated from it instead, so the repository
 keeps one price source (ADR 0009). An agent installs only its plugin's own folder, so each plugin
-carries a generated copy of ``integrations/core/tokenops_core`` (ADR 0013).
+carries a generated copy of ``integrations/core/tokenops_core`` (ADR 0013), and of the SDK's
+policy engine, ``src/tokenops/framework``, as ``tokenops_engine`` (ADR 0017): the same policies
+the SDK runs, standard library only, with Chronicle's ``AbortCall`` replaced by a local class.
 
 Run ``python scripts/sync-agent-plugins.py`` after changing ``DEFAULT_RATES`` or the core;
 ``tests/claude_code`` fails while a copy is stale. ``--check`` only reports stale files.
@@ -21,6 +23,18 @@ sys.path.insert(0, str(ROOT / "src"))
 CORE = ROOT / "integrations" / "core" / "tokenops_core"
 TARGET = CORE / "prices.json"
 PLUGINS = ("claude-code", "codex", "gemini-cli", "antigravity")
+FRAMEWORK = ROOT / "src" / "tokenops" / "framework"
+#: Framework modules the engine copy leaves out: they need Chronicle or the SDK's package.
+ENGINE_SKIP = {"__init__.py", "boundary.py"}
+ENGINE_INIT = (
+    '"""TokenOps\' policy engine, generated from ``src/tokenops/framework`` by\n'
+    "scripts/sync-agent-plugins.py. Do not edit: change the framework and run the script.\n"
+    '"""\n'
+)
+ABORT_SHIM = (
+    "class AbortCall(Exception):  # noqa: N818 - Chronicle's name\n"
+    '    """Stand-in for ``chronicle.AbortCall``: the plugins run without Chronicle."""\n'
+)
 
 
 def rendered() -> str:
@@ -65,6 +79,32 @@ def core_files() -> dict[str, bytes]:
     return files
 
 
+def engine_files() -> dict[str, bytes]:
+    """The SDK framework as the plugins' ``tokenops_engine`` package, by relative path."""
+    files = {"__init__.py": ENGINE_INIT.encode("utf-8")}
+    for p in sorted(FRAMEWORK.rglob("*.py")):
+        rel = p.relative_to(FRAMEWORK).as_posix()
+        if rel in ENGINE_SKIP or "__pycache__" in rel:
+            continue
+        text = _lf(p.read_bytes()).decode("utf-8")
+        text = text.replace("from chronicle import AbortCall\n", ABORT_SHIM)
+        text = text.replace("tokenops.framework", "tokenops_engine")
+        files[rel] = text.encode("utf-8")
+    return files
+
+
+def engines() -> list[pathlib.Path]:
+    return [folder.parent / "tokenops_engine" for folder in copies()]
+
+
+def _tree(folder: pathlib.Path) -> dict[str, bytes]:
+    return {
+        p.relative_to(folder).as_posix(): _lf(p.read_bytes())
+        for p in folder.rglob("*")
+        if p.is_file() and "__pycache__" not in p.parts
+    }
+
+
 def copies() -> list[pathlib.Path]:
     return [
         ROOT / "integrations" / name / "scripts" / "tokenops_core"
@@ -83,6 +123,10 @@ def stale() -> list[str]:
         have = {p.name: _lf(p.read_bytes()) for p in folder.glob("*") if p.is_file()}
         if have != want:
             out.append(str(folder.relative_to(ROOT)))
+    engine = engine_files()
+    for folder in engines():
+        if not folder.is_dir() or _tree(folder) != engine:
+            out.append(str(folder.relative_to(ROOT)))
     return out
 
 
@@ -96,6 +140,15 @@ def sync() -> None:
                 p.unlink()
         for name, data in want.items():
             (folder / name).write_bytes(data)
+        print(f"wrote {folder.relative_to(ROOT)}")
+    engine = engine_files()
+    for folder in engines():
+        for rel in _tree(folder) if folder.is_dir() else {}:
+            if rel not in engine:
+                (folder / rel).unlink()
+        for rel, data in engine.items():
+            (folder / rel).parent.mkdir(parents=True, exist_ok=True)
+            (folder / rel).write_bytes(data)
         print(f"wrote {folder.relative_to(ROOT)}")
 
 

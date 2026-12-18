@@ -1,9 +1,10 @@
 ---
 name: saver
-description: TokenOps saver mode for Codex, like Low Power Mode for your limit. Run when the user types $tokenops:saver with on, off or status, or asks to turn TokenOps saver mode on or off.
+description: TokenOps saver mode for Codex, like Low Power Mode for your limit. Run when the user types $tokenops:saver with on, off, status, cap or policy, or asks to turn TokenOps saver mode on or off or to set a spend cap.
 ---
 
-Run the TokenOps CLI with `on`, `off` or `status` as the user asked (default `status`).
+Run the TokenOps CLI with what the user typed after the command: `on`, `off`, `status` (the default),
+`cap <dollars> [day|session]`, `cap off` or `policy <name> on|off`. Replace `status` below with it.
 Run it from this skill's folder (the folder that holds this SKILL.md):
 
 - Windows: `..\..\bin\tokenops.cmd saver status`

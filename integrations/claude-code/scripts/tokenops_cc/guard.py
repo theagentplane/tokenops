@@ -12,9 +12,8 @@ import datetime as dt
 import json
 import os
 
-from tokenops_core import guard
-
-from . import settings
+from tokenops_core import governor
+from tokenops_core.governor import Can, Event
 
 TAIL_BYTES = 4_000_000
 
@@ -56,10 +55,38 @@ def last_response(transcript_path: str) -> dict | None:
     return None
 
 
+#: What Claude Code's hooks can do for the governor (``tokenops_core.governor``). PostToolUse
+#: can add context and stop the turn, but replace the output of MCP tools only, so the output
+#: cap adds a note instead of trimming.
+CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.STOP})
+
+
+def calls(transcript_path: str) -> list:
+    """This session's model calls, subagents included, for the spend cap."""
+    if not transcript_path or not os.path.exists(transcript_path):
+        return []
+    from .prompts import _session
+    from .transcript import transcript_files
+
+    files = transcript_files(transcript_path)
+    prompts = _session(files[0], files[1:], set()) if files else []
+    return [c for p in prompts for c in p.calls]
+
+
+def event(kind: str, payload: dict, **fields) -> Event:
+    path = payload.get("transcript_path") or ""
+    return Event(
+        kind,
+        payload.get("session_id") or "unknown",
+        last=lambda: last_response(path),
+        calls=lambda: calls(path),
+        **fields,
+    )
+
+
 def check(payload: dict, now: float | None = None) -> dict | None:
     """UserPromptSubmit handler. Returns a block decision, or None to let the prompt through."""
-    if not settings.load_config().get("saver"):
-        return None
-    last = last_response(payload.get("transcript_path") or "")
-    reason = guard.hold(last, payload.get("session_id") or "unknown", now)
-    return {"decision": "block", "reason": reason} if reason else None
+    d = governor.handle(
+        event(governor.PROMPT, payload, prompt=payload.get("prompt") or "", now=now), CAN
+    )
+    return {"decision": "block", "reason": d.block} if d.block else None

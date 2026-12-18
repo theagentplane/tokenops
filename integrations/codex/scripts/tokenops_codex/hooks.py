@@ -1,16 +1,19 @@
-"""Codex hook handlers: resume guard, smart RTK and the saver A/B.
+"""Codex hook handlers: the adapter from Codex's hooks to the governor.
 
 Codex sends ``session_id``, ``transcript_path`` (the rollout file), ``cwd`` and, per event,
 ``prompt`` or ``tool_name`` / ``tool_input`` / ``tool_response``. A held prompt is
 ``{"decision": "block", "reason": ...}``; a rewritten shell command is ``permissionDecision:
-"allow"`` with ``updatedInput`` (Codex accepts ``updatedInput`` only with an allow).
+"allow"`` with ``updatedInput`` (Codex accepts ``updatedInput`` only with an allow). Codex's
+hooks cannot change a tool's output or add context, so the governor's tool policies stay quiet
+here (``CAN``): Codex gets the resume guard, the spend cap and smart RTK.
 """
 
 from __future__ import annotations
 
 import os
 
-from tokenops_core import abtest, guard, rtk, settings
+from tokenops_core import abtest, governor, rtk, settings
+from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
 from . import rollout
@@ -45,13 +48,26 @@ def session_start(payload: dict) -> dict | None:
     return None
 
 
-def user_prompt_submit(payload: dict, now: float | None = None) -> dict | None:
-    if not settings.load_config().get("saver"):
-        return None
+CAN = frozenset({Can.BLOCK, Can.COMMAND})
+
+
+def _event(kind: str, payload: dict, **fields) -> Event:
     path = payload.get("transcript_path") or ""
-    last = last_response(rollout.read(path)[0]) if path else None
-    reason = guard.hold(last, payload.get("session_id") or "", now)
-    return {"decision": "block", "reason": reason} if reason else None
+    events = (lambda: rollout.read(path)[0]) if path else (lambda: [])
+    return Event(
+        kind,
+        payload.get("session_id") or "",
+        last=lambda: last_response(events()),
+        calls=lambda: governor.session_calls(events()),
+        **fields,
+    )
+
+
+def user_prompt_submit(payload: dict, now: float | None = None) -> dict | None:
+    d = governor.handle(
+        _event(governor.PROMPT, payload, prompt=payload.get("prompt") or "", now=now), CAN
+    )
+    return {"decision": "block", "reason": d.block} if d.block else None
 
 
 def _command(payload: dict) -> str:
@@ -62,17 +78,17 @@ def _command(payload: dict) -> str:
 
 
 def pre_tool_use(payload: dict) -> dict | None:
-    command = _command(payload)
-    if not command or not rtk_status().startswith("on"):
+    command = _command(payload) if rtk_status().startswith("on") else ""
+    if not command:
         return None
-    new = rtk.for_session(payload.get("session_id") or "", command)
-    if new is None:
+    d = governor.handle(_event(governor.BEFORE_TOOL, payload, command=command), CAN)
+    if not d.command:
         return None
     return {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "allow",
-            "updatedInput": {**(payload.get("tool_input") or {}), "command": new},
+            "updatedInput": {**(payload.get("tool_input") or {}), "command": d.command},
         }
     }
 
@@ -80,7 +96,16 @@ def pre_tool_use(payload: dict) -> dict | None:
 def post_tool_use(payload: dict) -> None:
     command = _command(payload)
     if command:
-        rtk.after(payload.get("session_id") or "", command, str(payload.get("tool_response") or ""))
+        governor.handle(
+            _event(
+                governor.AFTER_TOOL,
+                payload,
+                tool=payload.get("tool_name") or "",
+                command=command,
+                tool_output=str(payload.get("tool_response") or ""),
+            ),
+            CAN,
+        )
 
 
 HANDLERS = {
