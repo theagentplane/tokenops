@@ -165,6 +165,11 @@ expensive message after a break, uses RTK only where it helps, and trims very la
 choose each saver (on, off, or `ab` to measure it), and `/tokenops:saver-eval` shows what each one
 saved or cost you. [More](integrations/claude-code/README.md).
 
+Besides your costliest prompts, the doctor lists your costliest sessions, and flags the fixed overhead
+of system prompt and tools re-sent on every call, long runs of small steps on a big context,
+compaction that still leaves a large context, and a cache lifetime that costs more than it saves.
+`/tokenops:doctor --session last` (or an ID from the sessions table) reports one session on its own.
+
 ### Share what it found
 
 The doctor ends with a one-line summary you can paste as it is. Add `--card` to also save it as a

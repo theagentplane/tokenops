@@ -2,6 +2,7 @@
 
 tokenops [doctor] [--days N] [--redact]    Why am I hitting my limit? (doctor is the default)
 tokenops doctor --card [FILE.svg]          Also write a picture of the summary, to share
+tokenops doctor --session last|ID          One session on its own (IDs are in the sessions table)
 tokenops saver [on|off|status]             Saver mode
 tokenops saver set <saver> on|off|ab       One saver's setting; ab = on in half of sessions, to measure
 tokenops saver cap <dollars> [day|session] | cap off      Hold the next prompt at a spend cap
@@ -22,7 +23,7 @@ import sys
 from collections.abc import Callable
 
 from . import card, diagnostics, evaluate, modes, pricebook, settings
-from .doctor import Diagnosis, render
+from .doctor import Diagnosis, focus, render
 
 
 def _set(words: list[str], config: dict) -> str:
@@ -119,6 +120,11 @@ def main(
         metavar="FILE.svg",
         help="also write a small picture of the summary (no prompts, projects or paths in it)",
     )
+    doctor.add_argument(
+        "--session",
+        metavar="last|ID",
+        help="one session on its own: last, or an ID from 'Your most expensive sessions'",
+    )
     saver = sub.add_parser("saver", help="on, off or status")
     saver.add_argument(
         "action", nargs="*", default=["status"], help="on, off, status, set, cap, trim"
@@ -152,6 +158,13 @@ def main(
     days = a.since or a.days
     d = diagnose(days, a.top)
     d.saved = governor.saved(days)
+    if a.session:
+        one = focus(d, a.session, a.top)
+        if one is None:
+            ids = ", ".join(r.short for r in d.sessions_by_cost[:5])
+            print(f"No single session matches {a.session!r} in the last {days} days. Try: {ids}")
+            return
+        d = one
     print(render(d, a.redact, color, ascii_only, in_plugin))
     if a.card is not None:
         print(card.write(d, a.card))
