@@ -163,9 +163,25 @@ Then `/tokenops:saver on` makes your limit last longer, like Low Power Mode: it 
 expensive message after a break, uses RTK only where it helps, and keeps caveman or RTK only if
 they measurably save you usage. [More](integrations/claude-code/README.md).
 
-The same doctor and saver run in [Codex](integrations/codex/README.md),
-[Gemini CLI](integrations/gemini-cli/README.md), [Antigravity](integrations/antigravity/README.md),
-[opencode](integrations/opencode/README.md) and [Copilot CLI](integrations/copilot-cli/README.md).
+### Set it up in your agent
+
+Run the install in a terminal and restart the agent. Every plugin needs Python 3.9+ on PATH, reads
+only local logs and sends nothing. Where the install starts with *clone*, first run
+`git clone https://github.com/theagentplane/tokenops`.
+
+| Agent | Install | Doctor | Saver mode | On Windows |
+|---|---|---|---|---|
+| [Claude Code](integrations/claude-code/README.md) | `claude plugin marketplace add theagentplane/tokenops`<br>`claude plugin install tokenops@tokenops` | `/tokenops:doctor` | Everything | Nothing special |
+| [Codex](integrations/codex/README.md) | `codex plugin marketplace add theagentplane/tokenops`<br>`codex plugin add tokenops@tokenops` | `$tokenops:doctor` | Everything, after you trust the hooks in `/hooks` | Type `codex.cmd` if PowerShell blocks `codex.ps1` |
+| [Gemini CLI](integrations/gemini-cli/README.md) | *clone*<br>`gemini extensions install tokenops/integrations/gemini-cli` | `/tokenops:doctor` | Everything | Nothing special |
+| [Qwen Code](integrations/qwen-code/README.md) | *clone*<br>`qwen extensions install tokenops/integrations/qwen-code` | `/tokenops:doctor` | Everything | Nothing special |
+| [opencode](integrations/opencode/README.md) | *clone*<br>`opencode plugin "$PWD/tokenops/integrations/opencode" -g` | `/tokenops-doctor` | Everything | Works in PowerShell; keep the full path |
+| [Antigravity](integrations/antigravity/README.md) | `agy plugin install https://github.com/theagentplane/tokenops/tree/main/integrations/antigravity` | `/tokenops:doctor` | Resume guard, RTK, spend cap; no output trim | Nothing special |
+| [Copilot CLI](integrations/copilot-cli/README.md) | `copilot plugin marketplace add theagentplane/tokenops`<br>`copilot plugin install tokenops@tokenops` | `/tokenops-doctor` | RTK, output trim; no resume guard or spend cap | Allow `bin\tokenops.cmd` when asked |
+| [Pi](integrations/pi/README.md) | *clone*<br>`pi install ./tokenops/integrations/pi` | `/tokenops-doctor` | Not yet | Nothing special |
+
+*Everything* is the resume guard, smart RTK, the output trim and loop guard, and a spend cap you
+can set. In PowerShell agents, RTK only rewrites plain program calls such as `git status`.
 
 ## 🐳 Quickdeploy
 

@@ -30,6 +30,7 @@ open agy. (Or, from a clone: `agy plugin install integrations/antigravity`.) The
 | Command | What it does |
 |---|---|
 | `/tokenops:doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
+| `/tokenops:doctor --card` | Also write a small picture of the summary, to share |
 | `/tokenops:saver on\|off\|status` | Saver mode (below) |
 | `/tokenops:prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
 
@@ -53,7 +54,8 @@ runs the same report.
 - **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
   today's spend reaches $5, at API list prices. Sending it again goes through; `/tokenops:saver cap off`
   removes it.
-- agy's hooks do not see a tool's output, so the tool policies do not run in Antigravity.
+- agy's hooks do not see a tool's output, so the output trim and the loop guard do not run
+  in Antigravity.
 - **Measured, not guessed.** Smart RTK is on in a random half of your sessions; after 10 on and 10
   off the saver keeps it only if it saves.
 

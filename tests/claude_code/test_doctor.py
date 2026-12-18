@@ -119,3 +119,34 @@ def test_cli_runs_the_doctor_by_default(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
     tokenops_cli.main(["--days", "3", "--color", "never"])
     assert "No Claude Code usage found in the last 3 days." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "typed, days, card",
+    [([], 7, None), (["30"], 30, None), (["--card"], 7, ""), (["30", "--card"], 30, "")],
+)
+def test_what_the_slash_command_passes_on_is_understood(monkeypatch, typed, days, card):
+    """doctor.md runs ``tokenops doctor $ARGUMENTS --color never``."""
+    text = (ROOT / "integrations" / "claude-code" / "commands" / "doctor.md").read_text(
+        encoding="utf-8"
+    )
+    assert "tokenops doctor $ARGUMENTS --color never" in text
+    from tokenops_core import card as cards
+    from tokenops_core import cli, doctor
+
+    seen, written = [], []
+    monkeypatch.setattr(cards, "write", lambda d, target="": written.append(target) or "")
+    monkeypatch.setattr(cli, "render", lambda *a, **k: "")
+
+    def diagnose(n, top):
+        seen.append(n)
+        return doctor.build(n, [], [], 0, 0, None, [])
+
+    cli.main(["doctor", *typed, "--color", "never"], diagnose, list)
+    assert seen == [days] and written == ([] if card is None else [card])
+
+
+def test_commands_have_no_braced_variable():
+    """Claude Code refuses to run a command's shell line that has one ("can't be checked")."""
+    for path in (ROOT / "integrations" / "claude-code" / "commands").glob("*.md"):
+        assert "${" not in path.read_text(encoding="utf-8"), path.name

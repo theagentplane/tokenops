@@ -1,0 +1,281 @@
+"""The saver hooks in the real coding agents, against a scripted model on localhost.
+
+Each agent installed on this machine is started in a throwaway home with its TokenOps plugin and
+the fake model as its provider: no account, no cost, and nothing in the user's own setup is read or
+changed. The checks look at what the model was sent. Run with ``pytest -m live tests/agent_live``.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import json
+import os
+import pathlib
+import shutil
+import sqlite3
+import subprocess
+import threading
+import uuid
+
+import pytest
+from tests.agent_live.fake_model import MARK, FakeModel
+
+pytestmark = pytest.mark.live
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+PLUGINS = ROOT / "integrations"
+PLAN = ["git status", "python big.py"]
+ROW = "one row of a long build log"
+
+
+class Agent:
+    """One agent: how to find it, set its home up and send it a prompt."""
+
+    def __init__(self, tmp: pathlib.Path, url: str) -> None:
+        self.tmp, self.url, self.home = tmp, url, tmp / "home"
+        self.work, self.data = tmp / "work", tmp / "data"
+        for folder in (self.home, self.work, self.data):
+            folder.mkdir()
+        (self.work / "big.py").write_text(f"print('{ROW}\\n' * 700)\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", "."], cwd=self.work, check=True)
+        self.env = {**os.environ, "TOKENOPS_DATA": str(self.data), "NO_COLOR": "1"}
+        self.env["PWD"] = str(self.work)  # opencode trusts it over the real working folder
+        # Run inside Claude Code, PATH holds the installed TokenOps plugin: it must not be used here.
+        path = [p for p in os.environ["PATH"].split(os.pathsep) if "tokenops" not in p.lower()]
+        self.env["PATH"] = os.pathsep.join(path)
+        for name in list(self.env):  # no real account may be used, and no outer session leaks in
+            if name.endswith(("_API_KEY", "_TOKEN")) or name.startswith(("CLAUDE", "ANTHROPIC")):
+                del self.env[name]
+
+    def run(self, *cmd: str, timeout: int = 80) -> str:
+        exe = shutil.which(cmd[0]) or cmd[0]
+        r = subprocess.run(
+            [exe, *cmd[1:]],
+            cwd=self.work,
+            env=self.env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+        return r.stdout + r.stderr
+
+
+class Claude(Agent):
+    exe = "claude"
+
+    def prompt(self, text: str) -> str:
+        self.env.update(
+            CLAUDE_CONFIG_DIR=str(self.home),
+            ANTHROPIC_BASE_URL=self.url,
+            ANTHROPIC_API_KEY="fake",
+            CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
+        )
+        plugin = str(PLUGINS / "claude-code")
+        allow = ("--allowedTools", "Bash(git status),Bash(rtk git status),Bash(python big.py)")
+        out = self.run("claude", "-p", text, "--plugin-dir", plugin, *allow)
+        return out + "".join(p for r in self.model.seen for p in r["reports"])
+
+
+class Gemini(Agent):
+    exe = "gemini"
+
+    def prompt(self, text: str) -> str:
+        self.env.update(
+            GEMINI_CLI_HOME=str(self.home),
+            GEMINI_API_KEY="fake",
+            GOOGLE_GEMINI_BASE_URL=self.url,
+            GEMINI_CLI_TRUST_WORKSPACE="true",
+        )
+        settings = self.home / ".gemini" / "settings.json"
+        if not settings.exists():
+            settings.parent.mkdir(exist_ok=True)
+            settings.write_text('{"security": {"auth": {"selectedType": "gemini-api-key"}}}')
+            plugin = str(PLUGINS / "gemini-cli")
+            print(self.run("gemini", "extensions", "install", plugin, "--consent"))
+        allow = ("--allowed-tools", "run_shell_command")
+        return self.run("gemini", "-p", text, "-m", "gemini-3.8-flash", *allow)
+
+
+class Qwen(Agent):
+    exe = "qwen"
+
+    def prompt(self, text: str) -> str:
+        self.env.update(
+            QWEN_HOME=str(self.home),
+            OPENAI_API_KEY="fake",
+            OPENAI_BASE_URL=self.url + "/v1",
+            OPENAI_MODEL="qwen3-coder-plus",
+        )
+        settings = self.home / "settings.json"
+        if not settings.exists():
+            settings.write_text('{"security": {"auth": {"selectedType": "openai"}}}')
+            plugin = str(PLUGINS / "qwen-code")
+            print(self.run("qwen", "extensions", "install", plugin, "--consent"))
+        allow = ("--approval-mode", "auto-edit", "--allowed-tools", "run_shell_command")
+        return self.run("qwen", "-p", text, *allow)
+
+
+class OpenCode(Agent):
+    exe = "opencode"
+
+    def prompt(self, text: str) -> str:
+        for name in ("CONFIG", "DATA", "STATE", "CACHE"):
+            self.env[f"XDG_{name}_HOME"] = str(self.home / name.lower())
+        provider = {
+            "npm": "@ai-sdk/openai-compatible",
+            "options": {"baseURL": self.url + "/v1", "apiKey": "fake"},
+            "models": {"fake": {"name": "fake", "limit": {"context": 200000, "output": 8000}}},
+        }
+        config = {
+            "plugin": [(PLUGINS / "opencode").as_posix()],
+            "provider": {"local": provider},
+            "permission": {"bash": {"*": "deny", "git *": "allow", "rtk *": "allow"}},
+        }
+        config["permission"]["bash"]["python big.py"] = "allow"
+        folder = self.home / "config" / "opencode"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "opencode.json").write_text(json.dumps(config), encoding="utf-8")
+        words = ["--command", *text[1:].split()] if text.startswith("/") else [text]
+        out = self.run("opencode", "run", "-m", "local/fake", *words)
+        # ``run`` prints only the model's replies; the plugin's report is in the conversation.
+        with contextlib.closing(sqlite3.connect(self.home / "data/opencode/opencode.db")) as db:
+            return out + "".join(row[0] for row in db.execute("select data from part"))
+
+
+class Copilot(Agent):
+    exe = "copilot"
+
+    def prompt(self, text: str) -> str:
+        self.env.update(
+            COPILOT_HOME=str(self.home),
+            COPILOT_PROVIDER_BASE_URL=self.url + "/v1",
+            COPILOT_PROVIDER_API_KEY="fake",
+            COPILOT_MODEL="fake",
+        )
+        allow = [f"--allow-tool=shell({c}:*)" for c in ("git status", "rtk", "python")]
+        plugin = ("--plugin-dir", str(PLUGINS / "copilot-cli"))
+        return self.run("copilot", "-p", text, *plugin, *allow)
+
+
+class Codex(Agent):
+    exe = "codex"
+    model_name = "gpt-6-sol"  # calls the shell from JavaScript
+
+    def prompt(self, text: str) -> str:
+        self.env.update(CODEX_HOME=str(self.home), FAKE_KEY="fake")
+        config = self.home / "config.toml"
+        if not config.exists():
+            config.write_text(
+                f'model = "{self.model_name}"\nmodel_provider = "fake"\n'
+                'approval_policy = "never"\nsandbox_mode = "workspace-write"\n'
+                "allow_login_shell = false\n"  # a PowerShell profile may change the folder
+                "[model_providers.fake]\n"
+                f'name = "fake"\nbase_url = "{self.url}/v1"\nenv_key = "FAKE_KEY"\n'
+                'wire_api = "responses"\n'
+                '[windows]\nsandbox = "unelevated"\n',
+                encoding="utf-8",
+            )
+            print(self.run("codex", "plugin", "marketplace", "add", str(ROOT)))
+            print(self.run("codex", "plugin", "add", "tokenops@tokenops"))
+        # This home is new, so nobody has trusted the hooks in it. They are this checkout's own, the
+        # only ones there; Codex's command sandbox stays on.
+        # A new home also fetches Codex's plugin catalogue, so the first run is slow.
+        return self.run("codex", "exec", "--dangerously-bypass-hook-trust", text, timeout=240)
+
+
+class CodexClassic(Codex):
+    model_name = "gpt-5.4"  # calls the shell as a tool of its own
+
+
+AGENTS = {"claude": Claude, "gemini": Gemini, "qwen": Qwen, "opencode": OpenCode}
+AGENTS.update(copilot=Copilot, codex=Codex, codex_classic=CodexClassic)
+
+
+@pytest.fixture(params=sorted(AGENTS))
+def agent(request):
+    kind = AGENTS[request.param]
+    if not shutil.which(kind.exe):
+        pytest.skip(f"{kind.exe} is not installed")
+    # Not tmp_path: pytest makes it private to the owner, so on Windows Codex's command sandbox
+    # cannot enter it, and Codex refuses a home in the system's temp folder.
+    folder = ROOT / ".live-test" / f"{request.param}-{uuid.uuid4().hex[:8]}"
+    folder.mkdir(parents=True)
+    model = FakeModel(PLAN)
+    threading.Thread(target=model.serve_forever, daemon=True).start()
+    a = kind(folder, model.url)
+    a.model = model
+    yield a
+    model.shutdown()
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def _configure(agent, **config) -> None:
+    (agent.data / "config.json").write_text(json.dumps(config), encoding="utf-8")
+
+
+def _results(agent) -> list[str]:
+    """The tool results in the last scripted request."""
+    marked = [r["results"] for r in agent.model.seen if r["marked"]]
+    return max(marked, key=len, default=[])
+
+
+def test_rtk_and_trim_change_what_the_model_reads(agent):
+    trim = {"tool_output_cap": {"cap_tokens": 2500}}
+    _configure(agent, saver=True, decisions={"rtk": "on", "caveman": "off"}, policies=trim)
+    out = agent.prompt(f"{MARK} run the two commands")
+    results = _results(agent)
+    assert len(results) == 2, out[-1500:]
+    assert "TokenOps trimmed this output" in results[1], results[1][:300]
+    assert results[1].count(ROW) < 500
+    log = (agent.data / "actions.jsonl").read_text(encoding="utf-8")
+    assert "tool_output_cap" in log
+    if shutil.which("rtk"):
+        assert '"rtk"' in log
+        assert "nothing to commit (create/copy" not in results[0]  # git's own wording: RTK drops it
+
+
+def test_saver_off_changes_nothing(agent):
+    out = agent.prompt(f"{MARK} run the two commands")
+    results = _results(agent)
+    assert len(results) == 2, out[-1500:]
+    assert ROW in results[1], results[1][:300]  # the command really ran
+    assert "TokenOps" not in results[1]
+    assert not (agent.data / "actions.jsonl").exists()
+
+
+def test_spend_cap_holds_the_prompt_before_any_model_call(agent):
+    if agent.exe == "copilot":
+        pytest.skip("Copilot CLI ignores what a prompt hook answers")
+    _configure(agent, saver=True, cap={"usd": 5, "per": "day"}, decisions={"rtk": "off"})
+    spent = {"id": "other", "spent": 9.0, "day": dt.date.today().isoformat()}
+    (agent.data / "sessions").mkdir()
+    (agent.data / "sessions" / "other.json").write_text(json.dumps(spent), encoding="utf-8")
+    out = agent.prompt(f"{MARK} run the two commands")
+    assert not [r for r in agent.model.seen if r["marked"]], out[-1500:]
+    assert "cost_budget" in (agent.data / "actions.jsonl").read_text(encoding="utf-8")
+
+
+#: Agents whose plugin answers the doctor command itself, and how the command is typed there.
+DOCTOR = {"gemini": "/tokenops:doctor", "qwen": "/tokenops:doctor", "opencode": "/tokenops-doctor"}
+
+
+def test_claude_codes_commands_run_and_the_model_reads_the_report(agent):
+    if agent.exe != "claude":
+        pytest.skip("only Claude Code puts a command's output in the prompt")
+    out = agent.prompt("/tokenops:doctor 30 --card")
+    assert "usage found in the last 30 days" in out and "no card to write" in out, out[-1500:]
+    assert "Saver mode is off" in agent.prompt("/tokenops:saver")
+
+
+def test_doctor_command_is_answered_without_a_model_call(agent, request):
+    name = request.node.callspec.params["agent"]
+    if name not in DOCTOR:
+        pytest.skip("the doctor is a skill here: the model runs it")
+    agent.prompt("hello")  # installs the plugin
+    before = len(agent.model.seen)
+    out = agent.prompt(f"{DOCTOR[name]} 30")
+    assert "hitting my limit" in out or "usage found" in out, out[-1500:]
+    assert len(agent.model.seen) == before

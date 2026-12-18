@@ -32,6 +32,7 @@ Then restart Codex and, in Codex:
 | Skill | What it does |
 |---|---|
 | `$tokenops:doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
+| `$tokenops:doctor --card` | Also write a small picture of the summary, to share |
 | `$tokenops:saver on\|off\|status` | Saver mode (below) |
 | `$tokenops:prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
 
@@ -55,7 +56,11 @@ skill's command outside the sandbox when Codex asks, or install Python from pyth
 - **Spend cap.** `$tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
   today's spend reaches $5, at API list prices. Sending it again goes through; `$tokenops:saver cap off`
   removes it.
-- Codex's hooks cannot change a tool's output, so the tool policies do not run in Codex.
+- **Output trim.** A command's output over about 8,000 tokens is cut to its start and end, with a
+  note on how to read the rest. `$tokenops:saver trim 4000` sets the size (2,500 tokens or more),
+  `$tokenops:saver trim off` turns it off.
+- **Loop guard.** When Codex repeats a call that keeps returning the same thing it is told so, then
+  its turn is stopped.
 - **Measured, not guessed.** Smart RTK is on in a random half of your sessions; after 10 on and 10
   off the saver keeps it only if it saves.
 

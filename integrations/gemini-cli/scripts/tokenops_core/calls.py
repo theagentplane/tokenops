@@ -165,9 +165,8 @@ def _explain(p: Prompt) -> None:
         compact = p.cost - sum(c.cost - c.before for c in p.calls if c.expired)
         clear = p.cost - sum(c.cost - c.fresh for c in p.calls if c.expired)
         times = f" ({p.cost / compact:,.0f}x less)" if p.cost >= 2 * compact > 0 else ""
-        p.better = (
-            f"{s.compact} before leaving ~${compact:,.2f}{times} | {s.clear} + note ~${clear:,.2f}"
-        )
+        first = f"{s.compact} before leaving ~${compact:,.2f}{times} | " if compact < p.cost else ""
+        p.better = f"{first}{s.clear} + note ~${clear:,.2f}"
     elif cause == "reads" and peak >= HUGE_CONTEXT:
         cause = "HUGE CONTEXT"
         price, _ = price_for(p.calls[0].model)

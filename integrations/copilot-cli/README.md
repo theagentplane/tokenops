@@ -20,15 +20,17 @@ engine as [TokenOps for Claude Code](../claude-code/README.md).
 ## Install
 
 ```
-copilot plugin install theagentplane/tokenops:integrations/copilot-cli
+copilot plugin marketplace add theagentplane/tokenops
+copilot plugin install tokenops@tokenops
 ```
 
-Run it in a terminal (PowerShell is fine), then restart Copilot CLI. To update,
+Run these in a terminal (PowerShell is fine), then restart Copilot CLI. To update,
 `copilot plugin update tokenops`. Then, in Copilot CLI:
 
 | Skill | What it does |
 |---|---|
 | `/tokenops-doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
+| `/tokenops-doctor --card` | Also write a small picture of the summary, to share |
 | `/tokenops-saver on\|off\|status` | Saver mode (below) |
 | `/tokenops-prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
 
@@ -49,7 +51,8 @@ this folder runs the same report.
   PowerShell only plain calls of programs such as `git` or `npm` are rewritten, never cmdlets.
   The rewrite only changes the command: your own permission rules still decide whether it runs.
 - **Tool policies** (the same ones the TokenOps SDK runs): a tool result over about 8,000 tokens
-  is trimmed to its start and end with a note on how to read the rest, and an agent that repeats
+  is trimmed to its start and end with a note on how to read the rest (`/tokenops-saver trim 4000`
+  sets the size, 2,500 or more), and an agent that repeats
   a call that keeps returning the same thing is told so.
 - **Measured, not guessed.** Smart RTK is on in a random half of your sessions; after 10 on and 10
   off the saver keeps it only if it saves.

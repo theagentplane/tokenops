@@ -36,3 +36,6 @@ saved-config.yaml
 *.db
 *.db-wal
 *.db-shm
+
+# Throwaway agent homes (tests/agent_live)
+.live-test/

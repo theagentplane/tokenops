@@ -9,6 +9,8 @@ Run it from this skill's folder (the folder that holds this SKILL.md):
 - Windows: `..\..\bin\tokenops.cmd doctor 7 --color never`
 - macOS and Linux: `python3 ../../scripts/tokenops_cli.py doctor 7 --color never`
 
+If the user asks for the card or types `--card`, add `--card` at the end of the command.
+
 On Windows the launcher finds a real `python.exe`, since Codex's sandbox cannot start the Microsoft
 Store `python` alias. Do not try other commands. If it fails with a sandbox or permission error,
 run the same command again at once with escalated permissions (outside the sandbox), with the

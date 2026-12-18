@@ -26,12 +26,7 @@ from . import chats
 
 def active_savers() -> list[str]:
     """Token savers set up in Gemini CLI itself (settings and extensions), read only."""
-    blob = ""
-    try:
-        with open(os.path.join(chats.home(), "settings.json"), encoding="utf-8") as f:
-            blob = f.read().lower()
-    except OSError:
-        pass
+    blob = settings.setup_text(os.path.join(chats.home(), "settings.json")) + " "
     ext = os.path.join(chats.home(), "extensions")
     blob += " ".join(os.listdir(ext)).lower() if os.path.isdir(ext) else ""
     return [s for s in ("rtk", "caveman") if s in blob]

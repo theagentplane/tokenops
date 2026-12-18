@@ -10,6 +10,8 @@ write it out in full, with forward slashes:
 - Windows (PowerShell): `& "SKILL_DIR/../../bin/tokenops.cmd" doctor 7 --color never`
 - macOS and Linux: `python3 "SKILL_DIR/../../scripts/tokenops_cli.py" doctor 7 --color never`
 
+If the user asks for the card or types `--card`, add `--card` at the end of the command.
+
 Do not look for other paths or try other commands. If Copilot asks to allow the path, that is
 the plugin's own folder.
 If it says Python is missing, tell the user to install Python 3.9 or

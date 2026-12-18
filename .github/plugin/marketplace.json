@@ -1,0 +1,17 @@
+{
+  "name": "tokenops",
+  "owner": {
+    "name": "The Agent Plane",
+    "url": "https://github.com/theagentplane"
+  },
+  "metadata": {
+    "description": "TokenOps for GitHub Copilot CLI: where your usage goes, and what to change."
+  },
+  "plugins": [
+    {
+      "name": "tokenops",
+      "description": "Why am I hitting my limit? Where your Copilot CLI usage goes and what to change.",
+      "source": "./integrations/copilot-cli"
+    }
+  ]
+}
