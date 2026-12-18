@@ -2,8 +2,8 @@
 
 # TokenOps
 
-**Stops a runaway agent mid-run: one budget for the whole run, checked before every model call.**<br>
-<sub>In the <a href="src/tokenops/demo.py">built-in demo</a>, a scripted agent that would spend $5.80 is stopped at $2.03. Try it: <code>python -m tokenops.demo</code></sub><br>
+**In our demo, a runaway agent is stopped after `65%` less spend: one budget for the whole run, checked before every model call.**<br>
+<sub>The <a href="src/tokenops/demo.py">demo</a> is a scripted agent that would spend $5.80 and is stopped at $2.03. Try it: <code>python -m tokenops.demo</code></sub><br>
 <sub>Toward token governance as a first-class discipline, not an afterthought.</sub>
 
 [![PyPI](https://img.shields.io/pypi/v/agent-tokenops.svg)](https://pypi.org/project/agent-tokenops/)
@@ -21,7 +21,7 @@
 
 <table><tr><td>
 
-<img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/devto-cover.png" alt="TokenOps: one budget for one whole agent run, enforced before every model call" width="720" />
+<img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/devto-cover.png" alt="TokenOps: one budget for one whole agent run, governed before every model call. In the built-in demo, $2.03 spent instead of $5.80, because the run was stopped at its budget" width="720" />
 
 </td></tr></table>
 
