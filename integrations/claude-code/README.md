@@ -44,6 +44,13 @@ In Claude Code:
 Then run `/tokenops:doctor` (last 7 days; `/tokenops:doctor 30` for 30). Needs Python 3.9+ on
 your PATH; nothing to `pip install`.
 
+To update, in a terminal, then restart Claude Code:
+
+```
+claude plugin marketplace update tokenops
+claude plugin update tokenops@tokenops
+```
+
 Or, without installing anything, from any terminal with [uv](https://docs.astral.sh/uv/):
 
 ```

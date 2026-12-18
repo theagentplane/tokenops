@@ -101,6 +101,7 @@ class FakeModel(ThreadingHTTPServer):
         row = {"path": path, "marked": bool(marks), "results": done, "tools": sorted(tools)}
         row["prompts"] = [t for kind, t in rows if kind == "user" and MARK in t]
         row["reports"] = [t for kind, t in rows if kind == "user" and "TokenOps output" in t]
+        row["skill"] = "Run the TokenOps CLI" in json.dumps(body)
         with self.lock:
             self.seen.append(row)
             if self.log:
@@ -109,6 +110,8 @@ class FakeModel(ThreadingHTTPServer):
         name = next((s for s in SHELLS if s in tools), None)
         if not marks or len(done) >= len(self.plan):
             return None
+        if self.plan[len(done)].startswith("skill:"):
+            return "skill", {"skill": self.plan[len(done)][6:]}
         if any(m.get("type") == "additional_tools" for m in body.get("input") or []):
             # Codex's newer models call the shell from JavaScript, inside one "exec" tool.
             command = json.dumps({"cmd": self.plan[len(done)]})

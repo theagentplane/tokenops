@@ -178,7 +178,7 @@ only local logs and sends nothing. Where the install starts with *clone*, first 
 | [opencode](integrations/opencode/README.md) | *clone*<br>`opencode plugin "$PWD/tokenops/integrations/opencode" -g` | `/tokenops-doctor` | Everything | Works in PowerShell; keep the full path |
 | [Antigravity](integrations/antigravity/README.md) | `agy plugin install https://github.com/theagentplane/tokenops/tree/main/integrations/antigravity` | `/tokenops:doctor` | Resume guard, RTK, spend cap; no output trim | Nothing special |
 | [Copilot CLI](integrations/copilot-cli/README.md) | `copilot plugin marketplace add theagentplane/tokenops`<br>`copilot plugin install tokenops@tokenops` | `/tokenops-doctor` | RTK, output trim; no resume guard or spend cap | Allow `bin\tokenops.cmd` when asked |
-| [Pi](integrations/pi/README.md) | *clone*<br>`pi install ./tokenops/integrations/pi` | `/tokenops-doctor` | Not yet | Nothing special |
+| [Pi](integrations/pi/README.md) | *clone*<br>`pi install ./tokenops/integrations/pi` | `/tokenops-doctor` | Everything | Nothing special |
 
 *Everything* is the resume guard, smart RTK, the output trim and loop guard, and a spend cap you
 can set. In PowerShell agents, RTK only rewrites plain program calls such as `git status`.

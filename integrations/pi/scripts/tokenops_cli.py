@@ -1,6 +1,7 @@
 """TokenOps for Pi, command line. The extension's commands run it.
 
 tokenops [doctor] [--days N] [--redact]    Why am I hitting my limit? (doctor is the default)
+tokenops saver [on|off|status]             Saver mode
 tokenops prices [status|refresh|auto on|auto off]
 """
 
@@ -11,35 +12,34 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from tokenops_core import cli, doctor  # noqa: E402
-from tokenops_pi import session_files  # noqa: E402
-
-
-def active_savers() -> list[str]:
-    """Token savers set up in Pi itself (its extensions and settings), read only."""
-    blob = ""
-    folder = os.path.join(session_files.home(), "extensions")
-    if os.path.isdir(folder):
-        blob = " ".join(os.listdir(folder)).lower()
-    try:
-        with open(os.path.join(session_files.home(), "settings.json"), encoding="utf-8") as f:
-            blob += f.read().lower()
-    except OSError:
-        pass
-    return [s for s in ("rtk", "caveman") if s in blob]
+from tokenops_core import abtest, cli, doctor  # noqa: E402
+from tokenops_pi import hooks, session_files  # noqa: E402
 
 
 def diagnose(days: int, top: int) -> doctor.Diagnosis:
     worst, prompts, tool, rtk = session_files.find(days, top)
-    return doctor.build(days, worst, prompts, tool, rtk, None, active_savers())
+    return doctor.build(days, worst, prompts, tool, rtk, None, hooks.active_savers())
+
+
+def usage_per_prompt(path: str) -> float | None:
+    if not path or not os.path.exists(path):
+        return None
+    from tokenops_core.sessions import prompts
+
+    found = prompts(session_files.read(path)[0], path, "", set())
+    return sum(p.cost for p in found) / len(found) if found else None
 
 
 def main(argv: list[str] | None = None) -> None:
-    argv = sys.argv[1:] if argv is None else list(argv)
-    if argv[:1] == ["saver"]:
-        print("TokenOps has no saver mode for Pi yet; /tokenops-doctor and /tokenops-prices work.")
-        return
-    cli.main(argv, diagnose=diagnose, status_lines=lambda: [], in_plugin=False)
+    cli.main(
+        argv,
+        diagnose=diagnose,
+        status_lines=lambda: [
+            "  Resume guard: on (holds the first message after the cache expires, once)",
+            f"  Smart RTK:    {hooks.rtk_status()}",
+        ],
+        ab_report=lambda: abtest.render(abtest.results(usage_per_prompt)),
+    )
 
 
 if __name__ == "__main__":

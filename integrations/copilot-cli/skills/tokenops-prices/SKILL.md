@@ -7,7 +7,8 @@ Run the TokenOps CLI once, with the user's words after /tokenops-prices (default
 SKILL_DIR is the absolute folder that holds this SKILL.md;
 write it out in full, with forward slashes:
 
-- Windows (PowerShell): `& "SKILL_DIR/../../bin/tokenops.cmd" prices status`
+- Windows (PowerShell): `SKILL_DIR/../../bin/tokenops.cmd prices status`
+  (only if the path has a space: `& "SKILL_DIR/../../bin/tokenops.cmd" prices status`)
 - macOS and Linux: `python3 "SKILL_DIR/../../scripts/tokenops_cli.py" prices status`
 
 Do not look for other paths or try other commands. If Copilot asks to allow the path, that is

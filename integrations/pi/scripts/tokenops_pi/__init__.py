@@ -1,4 +1,4 @@
-"""TokenOps for Pi: the doctor on Pi's session files (stdlib only)."""
+"""TokenOps for Pi: the doctor and saver mode on Pi's session files (stdlib only)."""
 
 from tokenops_core import surface
 
@@ -11,10 +11,16 @@ PI = surface.Surface(
     ttl=300,
     window="day",
     window_s=86400,
+    saver="/tokenops-saver on",
     doctor="/tokenops-doctor",
     prices="/tokenops-prices",
     compact="/compact",
     clear="/new",
+    install=(
+        "  Warn me before the next one, in Pi:",
+        "    git clone https://github.com/theagentplane/tokenops",
+        "    pi install ./tokenops/integrations/pi, then /tokenops-saver on",
+    ),
     share="github.com/theagentplane/tokenops",
     plan_note=(
         "Dollars are API list prices; models not in TokenOps' price book (local models among them)"

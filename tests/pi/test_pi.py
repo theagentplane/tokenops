@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import json
 import pathlib
+import subprocess
 import sys
+from datetime import datetime, timezone
 
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 EXT = ROOT / "integrations" / "pi"
-MODS = ("tokenops_core", "tokenops_engine", "tokenops_pi", "tokenops_cli")
+MODS = ("tokenops_core", "tokenops_engine", "tokenops_pi", "tokenops_cli", "tokenops_hook")
 
 
 def _purge() -> None:
@@ -96,11 +98,62 @@ def test_the_doctor_finds_the_break(tmp_path, capsys):
     assert "saved ~-" not in text and "/compact before" not in text  # it would cost more here
 
 
-def test_there_is_no_saver_mode_yet(capsys):
+def _saver(tmp_path, **config) -> None:
+    (tmp_path / "data").mkdir(exist_ok=True)
+    text = json.dumps({"saver": True, "decisions": {"rtk": "on"}, **config})
+    (tmp_path / "data" / "config.json").write_text(text, encoding="utf-8")
+
+
+def test_saver_command_turns_it_on(capsys):
     import tokenops_cli
 
     tokenops_cli.main(["saver", "on"])
-    assert "no saver mode for Pi yet" in capsys.readouterr().out
+    tokenops_cli.main(["saver", "status"])
+    text = capsys.readouterr().out
+    assert "Resume guard: on" in text and "Smart RTK" in text
+
+
+def test_the_guard_holds_the_first_message_after_a_break_once(tmp_path):
+    from tokenops_pi import hooks
+
+    _saver(tmp_path)
+    rows = [*ROWS, _reply("2026-12-16T14:01:00Z", 10, 31_000, 120_000, 100)]
+    call = {"session_id": "s", "session_file": _session(tmp_path, rows), "prompt": "go on"}
+    later = datetime(2026, 12, 16, 20, tzinfo=timezone.utc).timestamp()
+    held = hooks.prompt(call, now=later)
+    assert held and "/compact" in held["block"]
+    assert hooks.prompt(call, now=later + 5) is None
+
+
+def test_a_long_result_is_trimmed_and_a_command_rewritten(tmp_path, monkeypatch):
+    from tokenops_core import rtk
+    from tokenops_pi import hooks
+
+    _saver(tmp_path)
+    monkeypatch.setattr(rtk, "rtk_command", lambda: "rtk")
+    monkeypatch.setattr(rtk, "rewrite", lambda command, *a, **k: f"rtk {command}")
+    call = {"session_id": "s", "session_file": "", "tool_name": "bash"}
+    call["tool_input"] = {"command": "git status"}
+    assert hooks.before_tool(call) == {"command": "rtk git status"}
+    assert hooks.before_tool({**call, "tool_name": "read"}) is None
+    answer = hooks.after_tool({**call, "tool_output": "one row of a build log\n" * 5000})
+    assert len(answer["output"]) < 12_000
+
+
+def test_rtk_set_up_in_pi_itself_is_left_alone(tmp_path, monkeypatch):
+    from tokenops_core import rtk
+    from tokenops_pi import hooks
+
+    monkeypatch.setattr(rtk, "rtk_command", lambda: "rtk")
+    assert hooks.rtk_status().startswith("on")
+    (tmp_path / "agent" / "extensions" / "pi-rtk").mkdir(parents=True)
+    assert hooks.active_savers() == ["rtk"] and "set up in Pi itself" in hooks.rtk_status()
+
+
+def test_hook_entry_point_fails_open():
+    hook = str(EXT / "scripts" / "tokenops_hook.py")
+    r = subprocess.run([sys.executable, hook, "Prompt"], input="x", capture_output=True, text=True)
+    assert (r.returncode, r.stdout) == (0, "")
 
 
 def test_package_points_pi_at_the_extension():
@@ -108,3 +161,5 @@ def test_package_points_pi_at_the_extension():
     assert package["pi"] == {"extensions": ["./index.js"]}
     source = (EXT / "index.js").read_text(encoding="utf-8")
     assert "tokenops-${name}" in source and "appendEntry" in source
+    for event in ("session_start", "input", "tool_call", "tool_result"):
+        assert f'pi.on("{event}"' in source

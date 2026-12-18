@@ -12,8 +12,8 @@ qwen extensions install tokenops/integrations/qwen-code
 ```
 
 Qwen Code installs extensions from the root of a repository or from a folder, so this one installs
-from a clone. Run these in a terminal (PowerShell is fine), then restart Qwen Code. Then, in Qwen
-Code:
+from a clone. Run these in a terminal (PowerShell is fine), then restart Qwen Code. To update,
+`git -C tokenops pull`, then `qwen extensions update tokenops`. Then, in Qwen Code:
 
 | Command | What it does |
 |---|---|

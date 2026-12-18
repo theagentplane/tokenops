@@ -25,7 +25,7 @@ agy plugin install https://github.com/theagentplane/tokenops/tree/main/integrati
 ```
 
 Run it in a terminal, not inside an agy session: agy loads plugin hooks when it starts, so restart any
-open agy. (Or, from a clone: `agy plugin install integrations/antigravity`.) Then, in Antigravity:
+open agy. To update, run the same command again. (Or, from a clone: `agy plugin install integrations/antigravity`.) Then, in Antigravity:
 
 | Command | What it does |
 |---|---|
@@ -36,7 +36,8 @@ open agy. (Or, from a clone: `agy plugin install integrations/antigravity`.) The
 
 agy plugins ship skills, not slash commands, so the commands are skills (`doctor`, `saver`, `prices`);
 agy names a plugin's skill `<plugin>:<skill>`, so they read as in Claude Code and Gemini CLI. The plugin's
-`PreInvocation` hook answers them before the model is called and ends the turn. Needs Python 3.9+;
+`PreInvocation` hook answers them before the model is called and ends the turn (so `agy -p` prints
+nothing for them: use them in a normal session). Needs Python 3.9+;
 nothing to `pip install`. From a terminal, `python scripts/tokenops_cli.py doctor` in this folder
 runs the same report.
 

@@ -19,13 +19,34 @@ restart Pi. To update, `git -C tokenops pull` and restart. Then, in Pi:
 |---|---|
 | `/tokenops-doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
 | `/tokenops-doctor --card` | Also write a small picture of the summary, to share |
+| `/tokenops-saver on\|off\|status` | Saver mode (below) |
 | `/tokenops-prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
 
 The report is shown as a session entry that Pi does not send to the model. Needs Python 3.9+ on
 PATH (`py -3` on Windows); nothing to `pip install`. From a terminal,
 `python scripts/tokenops_cli.py doctor` in this folder runs the same report.
 
-**There is no saver mode for Pi yet:** this extension only reads.
+## Saver mode
+
+`/tokenops-saver on` turns on the extension's saver features. Off by default; every event fails open,
+and with saver mode off the extension starts no Python for them.
+
+- **Resume guard.** After a break longer than the prompt cache lasts, the next message sends the
+  whole conversation uncached. The guard holds that message once, says what it will cost, and
+  suggests `/compact` or `/new`. Sending it again goes through.
+- **Smart RTK.** With [RTK](https://github.com/rtk-ai/rtk) installed, shell commands are rewritten
+  to their compact RTK form, except file reads, diffs and the test run after a failing one. With
+  Pi's optional `powershell` tool, only plain calls of programs such as `git` are rewritten.
+- **Tool policies** (the same ones the TokenOps SDK runs): a tool result over about 8,000 tokens is
+  trimmed to its start and end with a note on how to read the rest (`/tokenops-saver trim 4000` sets
+  the size, 2,500 or more), and an agent that repeats a call that keeps returning the same thing is
+  told so, then stopped.
+- **Spend cap.** `/tokenops-saver cap 5 day` (or `session`) holds your next message once this
+  session's or today's spend reaches $5, at API list prices. Sending it again goes through.
+- **Measured, not guessed.** Smart RTK is on in a random half of your sessions; after 10 on and 10
+  off the saver keeps it only if it saves.
+
+Calls that a Pi codemode script makes are left alone, and so are messages that steer a running turn.
 
 ## How it reads your usage
 
@@ -40,10 +61,11 @@ where your usage goes, not as a bill.
 
 ## What it runs, reads and stores
 
-- **Runs:** Python with the scripts in this folder, standard library only, from `index.js`.
+- **Runs:** Python with the scripts in this folder, standard library only, from `index.js`; and
+  `rtk rewrite` when saver mode is on and RTK is installed.
 - **Reads:** your Pi session files, and Pi's `settings.json` and extension names to see whether RTK
   or caveman is already set up.
-- **Stores:** refreshed prices and reminders in `~/.tokenops/pi` (`$TOKENOPS_DATA` if set).
+- **Stores:** saver settings, per-session A/B choices, refreshed prices and reminders in `~/.tokenops/pi` (`$TOKENOPS_DATA` if set).
 - **Sends:** nothing, except a price refresh you ask for (one GET of LiteLLM's public price file).
 
 ## Development
