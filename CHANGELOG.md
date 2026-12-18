@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Copilot CLI plugin also covers Copilot Chat in VS Code: VS Code's Copilot agent loads the plugin and
   writes the same session logs. The README says what differs there.
 
+### Fixed
+
+- On Python 3.10, the plugins no longer skip log entries whose timestamp has a fraction that is not exactly
+  3 or 6 digits long.
+
 ## [2.10.0] - 2026-12-18
 
 Compatible, with one changed default (see Changed). Every change is in the coding-agent plugins (ADR 0021,
