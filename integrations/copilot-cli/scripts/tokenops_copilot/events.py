@@ -6,6 +6,8 @@ One JSON event per line, each with ``type``, ``data``, ``id`` and ``timestamp`` 
 (cached tokens included), ``cacheReadTokens``, ``cacheWriteTokens`` and ``outputTokens``
 (reasoning included). ``tool.execution_start`` carries ``toolName`` and ``arguments`` (a shell
 tool's ``command``); ``tool.execution_complete`` carries ``result.content``, what the model read.
+Copilot Chat in VS Code runs the same engine and writes the same files; only ``client_name`` in the
+session's ``workspace.yaml`` (``vscode-agent-host``) tells them apart.
 Copilot writes model ids with dots (``claude-sonnet-4.5``); prices use dashes for Claude.
 """
 

@@ -206,7 +206,7 @@ the install starts with *clone*, first run
 | [Qwen Code](integrations/qwen-code/README.md) | *clone*<br>`qwen extensions install tokenops/integrations/qwen-code` | `/tokenops:doctor` | Everything | Nothing special |
 | [opencode](integrations/opencode/README.md) | *clone*<br>`opencode plugin "$PWD/tokenops/integrations/opencode" -g` | `/tokenops-doctor` | Everything | Works in PowerShell; keep the full path |
 | [Antigravity](integrations/antigravity/README.md) | `agy plugin install https://github.com/theagentplane/tokenops/tree/main/integrations/antigravity` | `/tokenops:doctor` | Resume guard, RTK, spend cap; no output trim | Nothing special |
-| [Copilot CLI](integrations/copilot-cli/README.md) | `copilot plugin marketplace add theagentplane/tokenops`<br>`copilot plugin install tokenops@tokenops` | `/tokenops-doctor` | RTK, output trim; no resume guard or spend cap | Allow `bin\tokenops.cmd` when asked |
+| [Copilot CLI and VS Code](integrations/copilot-cli/README.md) | `copilot plugin marketplace add theagentplane/tokenops`<br>`copilot plugin install tokenops@tokenops` | `/tokenops-doctor` | RTK, output trim; no resume guard or spend cap | Allow `bin\tokenops.cmd` when asked |
 | [Pi](integrations/pi/README.md) | *clone*<br>`pi install ./tokenops/integrations/pi` | `/tokenops-doctor` | Everything | Nothing special |
 
 *Everything* is the resume guard, smart RTK, the output trim and loop guard, and a spend cap you

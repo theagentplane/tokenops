@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import re
 from dataclasses import dataclass
 
 from . import surface
@@ -32,9 +33,13 @@ class Used:
 
 
 def epoch(ts: str | None) -> float | None:
-    """ISO 8601 (``Z`` allowed) to epoch seconds."""
+    """ISO 8601 (``Z`` and any number of fraction digits allowed) to epoch seconds."""
+    if not ts:
+        return None
+    # Python 3.10 only reads fractions of exactly 3 or 6 digits.
+    ts = re.sub(r"\.(\d+)", lambda m: "." + m[1][:6].ljust(6, "0"), ts.replace("Z", "+00:00"))
     try:
-        return dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp() if ts else None
+        return dt.datetime.fromisoformat(ts).timestamp()
     except ValueError:
         return None
 

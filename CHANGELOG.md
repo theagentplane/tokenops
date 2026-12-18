@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The doctor suggests a 1-hour cache only when your pauses of 5 to 60 minutes cost more than the
   longer cache would add, and suggests 5 minutes when the 1-hour premium is the larger one.
+- The Copilot CLI plugin also covers Copilot Chat in VS Code: VS Code's Copilot agent loads the plugin and
+  writes the same session logs. The README says what differs there.
+
+### Fixed
+
+- On Python 3.10, the plugins no longer skip log entries whose timestamp has a fraction that is not exactly
+  3 or 6 digits long.
 
 ## [2.10.0] - 2026-12-18
 

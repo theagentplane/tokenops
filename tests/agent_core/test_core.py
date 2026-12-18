@@ -96,3 +96,15 @@ def test_a_break_without_cache_writes_is_uncached_input():
     calls._explain(p)
     assert p.cause == "CACHE EXPIRED" and "uncached, at 10x the cached price" in p.detail[1]
     assert prices.price_for("some-future-model") == (prices.PRICES["gpt-6-luna"], False)
+
+
+def test_epoch_reads_any_number_of_fraction_digits():
+    """Python 3.10's ``fromisoformat`` alone rejects all but 3 or 6, which would drop the call."""
+    from tokenops_core.sessions import epoch
+
+    whole = epoch("2026-12-18T10:00:00Z")
+    for fraction in ("5", "50", "500", "5000", "500000", "500000000"):
+        assert epoch(f"2026-12-18T10:00:00.{fraction}Z") == whole + 0.5
+    assert epoch("2026-12-18T15:30:00.5+05:30") == whole + 0.5
+    assert epoch("not a time") is None
+    assert epoch(None) is None
