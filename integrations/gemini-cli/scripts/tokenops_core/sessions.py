@@ -9,7 +9,6 @@ session that copies its parent's history counts each call once.
 from __future__ import annotations
 
 import datetime as dt
-import os
 import re
 from dataclasses import dataclass
 
@@ -45,7 +44,8 @@ def epoch(ts: str | None) -> float | None:
 
 
 def project_name(cwd: str | None, fallback: str = "") -> str:
-    return (os.path.basename(cwd.rstrip("\\/")) or cwd) if cwd else fallback
+    """The folder's name, from a Windows or a POSIX path, whichever OS reads it."""
+    return (re.split(r"[\\/]", cwd.rstrip("\\/"))[-1] or cwd) if cwd else fallback
 
 
 def prompts(events: list, session: str, project: str, seen: set[str]) -> list[Prompt]:

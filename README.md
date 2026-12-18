@@ -189,7 +189,7 @@ picture (SVG), in any agent with the plugin:
   code comments if you turned that on), once each at the input price. Savings from RTK, the resume
   guard and the other savers are not in it, so the real figure may be higher.
 
-Commands are typed `$tokenops:doctor` in Codex, and `/tokenops-doctor` in opencode, Copilot CLI and Pi.
+Commands are typed `$tokenops:doctor` in Codex, and `/tokenops-doctor` in opencode, Copilot CLI, Pi and Cursor.
 
 ### Set it up in your agent
 
@@ -208,6 +208,7 @@ the install starts with *clone*, first run
 | [Antigravity](integrations/antigravity/README.md) | `agy plugin install https://github.com/theagentplane/tokenops/tree/main/integrations/antigravity` | `/tokenops:doctor` | Resume guard, RTK, spend cap; no output trim | Nothing special |
 | [Copilot CLI and VS Code](integrations/copilot-cli/README.md) | `copilot plugin marketplace add theagentplane/tokenops`<br>`copilot plugin install tokenops@tokenops` | `/tokenops-doctor` | RTK, output trim; no resume guard or spend cap | Allow `bin\tokenops.cmd` when asked |
 | [Pi](integrations/pi/README.md) | *clone*<br>`pi install ./tokenops/integrations/pi` | `/tokenops-doctor` | Everything | Nothing special |
+| [Cursor](integrations/cursor/README.md) | *clone*, then copy `tokenops/integrations/cursor` to `~/.cursor/plugins/local/tokenops` | `/tokenops-doctor` | Resume guard, RTK, spend cap, loop guard; output trim for MCP tools only | Nothing special |
 
 *Everything* is the resume guard, smart RTK, the output trim and loop guard, and a spend cap you
 can set. In PowerShell agents, RTK only rewrites plain program calls such as `git status`.

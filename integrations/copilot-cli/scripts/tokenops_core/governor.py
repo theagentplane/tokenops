@@ -206,7 +206,7 @@ def _run(fn: Callable[[], object]) -> None:
     try:
         fn()
     except (Halt, Throttled):
-        pass
+        pass  # expected: how a control stops a run; the event log already has it
 
 
 def _over_cap(event: Event) -> str | None:
@@ -410,7 +410,7 @@ def _append(row: dict) -> None:
         with open(settings.data_dir() / "actions.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps({"ts": time.time(), **row}) + "\n")
     except OSError:
-        pass
+        pass  # fail open: a log that cannot be written must not break the session
 
 
 def _model(event: Event) -> str:
@@ -437,7 +437,7 @@ def recent(days: int) -> list[dict]:
                 if isinstance(row, dict) and row.get("ts", 0) >= cutoff:
                     rows.append(row)
     except OSError:
-        pass
+        pass  # no log yet, or it cannot be read: report no actions
     return rows
 
 

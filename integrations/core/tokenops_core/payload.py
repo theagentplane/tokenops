@@ -32,7 +32,7 @@ _CHANGE_STEPS = (-0.50, -0.25, -0.10, -0.05, 0.05, 0.10, 0.25, 0.50)
 
 AGENTS = (
     *("claude-code", "codex", "gemini-cli", "antigravity"),
-    *("opencode", "copilot-cli", "qwen-code", "pi"),
+    *("opencode", "copilot-cli", "qwen-code", "pi", "cursor"),
 )
 KINDS = ("input", "output", "cache_read", "cache_write")
 TOP_CAUSES = {

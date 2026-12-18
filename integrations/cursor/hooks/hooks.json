@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "./bin/tokenops hook sessionStart",
+        "timeout": 10
+      }
+    ],
+    "beforeSubmitPrompt": [
+      {
+        "command": "./bin/tokenops hook beforeSubmitPrompt",
+        "timeout": 10
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "./bin/tokenops hook preToolUse",
+        "timeout": 10,
+        "matcher": "Shell"
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "./bin/tokenops hook postToolUse",
+        "timeout": 10
+      }
+    ],
+    "afterAgentResponse": [
+      {
+        "command": "./bin/tokenops hook afterAgentResponse",
+        "timeout": 10
+      }
+    ],
+    "stop": [
+      {
+        "command": "./bin/tokenops hook stop",
+        "timeout": 10
+      }
+    ]
+  }
+}
