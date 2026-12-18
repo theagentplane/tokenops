@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Compatible, with one changed default (see Changed). Every change is in the coding-agent plugins (ADR 0021);
+the SDK (`src/tokenops`) is unchanged.
+
+### Added
+
+- Each saver has its own setting, `on`, `off` or `ab`: `saver set <saver> on|off|ab` in the agent, or
+  `savers` in the plugin's `config.json`. `saver status` lists them and says which ones an agent cannot run.
+- `saver-eval` in every agent: the tokens and dollars each saver saved or added, how sure that is, and
+  the command that turns off the ones that cost extra. It never changes a setting by itself.
+
+### Changed
+
+- Saver mode no longer tests RTK and caveman by itself or turns one off by itself. RTK is on in every
+  session unless you set it to `ab` or `off`; caveman is off until you turn it on. A saver that an
+  earlier version turned off stays off.
+- `saver policy <name> on|off` still works for the trim, loop guard and prune, but no longer accepts
+  `tool_fix`, which had no list of your agent's tools to check against.
+- Versions: Claude Code 0.6.0; Codex, Gemini CLI and Antigravity 0.4.0; opencode, Copilot CLI and Pi 0.3.0;
+  Qwen Code 0.2.0.
+
+### Fixed
+
+- Claude Code and Codex: `saver on` had no effect in a normal install. The command saved the setting in
+  `~/.tokenops`, but the hooks read the agent's own plugin data folder. Both use `~/.tokenops` now.
+
 ## [2.9.0] - 2026-12-18
 
 Compatible: additive only. Every change is in the coding-agent plugins; the SDK (`src/tokenops`) is

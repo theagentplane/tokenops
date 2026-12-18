@@ -1,9 +1,9 @@
-"""caveman adapter: load caveman's own rules in the sessions where the A/B test turns it on.
+"""caveman adapter: load caveman's own rules in the sessions where TokenOps has it on.
 
 caveman (JuliusBrussee/caveman) stays its own install. TokenOps reads the installed skill file
 and adds it at session start, so it can turn caveman on in some sessions and off in others. For
 that, caveman's own default must be off (``CAVEMAN_DEFAULT_MODE=off``, or ``"defaultMode": "off"``
-in caveman's config file); otherwise caveman is on everywhere and there is nothing to compare.
+in caveman's config file); otherwise caveman is on everywhere, whatever its setting here.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ def status() -> str:
         return (
             f'off (set caveman\'s default to off first: "defaultMode": "off" in {_config_path()})'
         )
-    return "testable"
+    return "on (its own rules, loaded at session start)"
 
 
 def rules() -> str:

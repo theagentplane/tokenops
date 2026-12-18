@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "tokenops",
   "displayName": "TokenOps",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Why am I hitting my limit? Where your Antigravity tokens go, and a saver mode that makes them last longer.",
   "logo": "assets/logo.png"
 }

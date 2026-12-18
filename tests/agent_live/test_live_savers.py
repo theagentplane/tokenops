@@ -31,14 +31,21 @@ ROW = "one row of a long build log"
 class Agent:
     """One agent: how to find it, set its home up and send it a prompt."""
 
+    slug = ""  # its folder under ~/.tokenops
+    command = "/tokenops:"  # how its TokenOps commands start
+
     def __init__(self, tmp: pathlib.Path, url: str) -> None:
         self.tmp, self.url, self.home = tmp, url, tmp / "home"
-        self.work, self.data = tmp / "work", tmp / "data"
+        # A real install's layout: no TOKENOPS_DATA, so the plugin's commands and its hooks must find
+        # the same settings folder by themselves, under a throwaway user folder.
+        user = tmp / "user"
+        self.work, self.data = tmp / "work", user / ".tokenops" / self.slug
         for folder in (self.home, self.work, self.data):
-            folder.mkdir()
+            folder.mkdir(parents=True)
         (self.work / "big.py").write_text(f"print('{ROW}\\n' * 700)\n", encoding="utf-8")
         subprocess.run(["git", "init", "-q", "."], cwd=self.work, check=True)
-        self.env = {**os.environ, "TOKENOPS_DATA": str(self.data), "NO_COLOR": "1"}
+        self.env = {**os.environ, "HOME": str(user), "USERPROFILE": str(user), "NO_COLOR": "1"}
+        self.env.pop("TOKENOPS_DATA", None)
         self.env["PWD"] = str(self.work)  # opencode trusts it over the real working folder
         # Run inside Claude Code, PATH holds the installed TokenOps plugin: it must not be used here.
         path = [p for p in os.environ["PATH"].split(os.pathsep) if "tokenops" not in p.lower()]
@@ -65,6 +72,7 @@ class Agent:
 
 class Claude(Agent):
     exe = "claude"
+    slug = "claude-code"
 
     def prompt(self, text: str) -> str:
         self.env.update(
@@ -81,6 +89,7 @@ class Claude(Agent):
 
 class Gemini(Agent):
     exe = "gemini"
+    slug = "gemini-cli"
 
     def prompt(self, text: str) -> str:
         self.env.update(
@@ -101,6 +110,7 @@ class Gemini(Agent):
 
 class Qwen(Agent):
     exe = "qwen"
+    slug = "qwen-code"
 
     def prompt(self, text: str) -> str:
         self.env.update(
@@ -120,6 +130,8 @@ class Qwen(Agent):
 
 class OpenCode(Agent):
     exe = "opencode"
+    slug = "opencode"
+    command = "/tokenops-"
 
     def prompt(self, text: str) -> str:
         for name in ("CONFIG", "DATA", "STATE", "CACHE"):
@@ -147,6 +159,8 @@ class OpenCode(Agent):
 
 class Copilot(Agent):
     exe = "copilot"
+    slug = "copilot-cli"
+    command = "/tokenops-"
 
     def prompt(self, text: str) -> str:
         self.env.update(
@@ -169,6 +183,8 @@ class Copilot(Agent):
 
 class Codex(Agent):
     exe = "codex"
+    slug = "codex"
+    command = "$tokenops:"
     model_name = "gpt-6-sol"  # calls the shell from JavaScript
 
     def prompt(self, text: str) -> str:
@@ -182,7 +198,8 @@ class Codex(Agent):
                 "[model_providers.fake]\n"
                 f'name = "fake"\nbase_url = "{self.url}/v1"\nenv_key = "FAKE_KEY"\n'
                 'wire_api = "responses"\n'
-                '[windows]\nsandbox = "unelevated"\n',
+                '[windows]\nsandbox = "unelevated"\n'
+                f"[sandbox_workspace_write]\nwritable_roots = ['{self.data}']\n",
                 encoding="utf-8",
             )
             print(self.run("codex", "plugin", "marketplace", "add", str(ROOT)))
@@ -202,6 +219,8 @@ class CodexClassic(Codex):
 
 class Pi(Agent):
     exe = "pi"
+    slug = "pi"
+    command = "/tokenops-"
 
     def prompt(self, text: str) -> str:
         self.env["PI_CODING_AGENT_DIR"] = str(self.home)
@@ -248,7 +267,7 @@ def _results(agent) -> list[str]:
 
 def test_rtk_and_trim_change_what_the_model_reads(agent):
     trim = {"tool_output_cap": {"cap_tokens": 2500}}
-    _configure(agent, saver=True, decisions={"rtk": "on", "caveman": "off"}, policies=trim)
+    _configure(agent, saver=True, savers={"rtk": "on"}, policies=trim)
     out = agent.prompt(f"{MARK} run the two commands")
     results = _results(agent)
     assert len(results) == 2, out[-1500:]
@@ -259,6 +278,29 @@ def test_rtk_and_trim_change_what_the_model_reads(agent):
     if shutil.which("rtk"):
         assert '"rtk"' in log
         assert "nothing to commit (create/copy" not in results[0]  # git's own wording: RTK drops it
+
+
+def test_the_saver_command_changes_what_the_hooks_do(agent):
+    """Typed in the agent, as a user does: the hooks must see the setting the command wrote."""
+    words = ["saver trim 2500", "saver set rtk off", "saver on"]
+    if agent.exe in ("codex", "copilot"):  # skills: the model runs the command
+        if os.name != "nt":
+            pytest.skip("runs the skills' Windows command")
+        agent.model.plan = []
+        agent.prompt("hello")  # installs the plugin
+        agent.model.plan = [f"{agent.launcher().as_posix()} {w}" for w in words]
+        out = agent.prompt(f"{MARK} set the saver")
+    else:
+        out = "".join(agent.prompt(agent.command + w) for w in words)
+    config = json.loads((agent.data / "config.json").read_text(encoding="utf-8"))
+    assert config["saver"] is True and config["savers"]["rtk"] == "off", out[-1500:]
+    agent.model.plan, before = PLAN, len(agent.model.seen)
+    out = agent.prompt(f"{MARK} run the two commands")
+    marked = [r["results"] for r in agent.model.seen[before:] if r["marked"]]
+    results = max(marked, key=len, default=[])
+    assert len(results) == 2, out[-1500:]
+    assert "TokenOps trimmed this output" in results[1], results[1][:300]
+    assert '"rtk"' not in (agent.data / "actions.jsonl").read_text(encoding="utf-8")
 
 
 def test_saver_off_changes_nothing(agent):
@@ -273,7 +315,7 @@ def test_saver_off_changes_nothing(agent):
 def test_spend_cap_holds_the_prompt_before_any_model_call(agent):
     if agent.exe == "copilot":
         pytest.skip("Copilot CLI ignores what a prompt hook answers")
-    _configure(agent, saver=True, cap={"usd": 5, "per": "day"}, decisions={"rtk": "off"})
+    _configure(agent, saver=True, cap={"usd": 5, "per": "day"}, savers={"rtk": "off"})
     spent = {"id": "other", "spent": 9.0, "day": dt.date.today().isoformat()}
     (agent.data / "sessions").mkdir()
     (agent.data / "sessions" / "other.json").write_text(json.dumps(spent), encoding="utf-8")
@@ -293,6 +335,7 @@ def test_claude_codes_commands_run_and_the_model_reads_the_report(agent):
     out = agent.prompt("/tokenops:doctor 30 --card")
     assert "usage found in the last 30 days" in out and "no card to write" in out, out[-1500:]
     assert "Saver mode is off" in agent.prompt("/tokenops:saver")
+    assert "What each saver saved or cost" in agent.prompt("/tokenops:saver-eval")
 
 
 def test_doctor_command_is_answered_without_a_model_call(agent, request):
@@ -303,6 +346,8 @@ def test_doctor_command_is_answered_without_a_model_call(agent, request):
     before = len(agent.model.seen)
     out = agent.prompt(f"{DOCTOR[name]} 30")
     assert "hitting my limit" in out or "usage found" in out, out[-1500:]
+    out = agent.prompt(f"{agent.command}saver-eval")
+    assert "What each saver saved or cost" in out, out[-1500:]
     assert len(agent.model.seen) == before
 
 

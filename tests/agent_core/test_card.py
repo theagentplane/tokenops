@@ -98,11 +98,11 @@ def test_saver_trim_sets_the_size_and_refuses_one_that_saves_nothing():
     from tokenops_core import cli, governor, settings
 
     settings.save_config({"saver": True})
-    assert "2500 or more" in cli.saver_mode("trim 100", list)
+    assert "2500 or more" in cli.saver_mode("trim 100", dict)
     assert governor.policies()["tool_output_cap"] == {"cap_tokens": 8000}
-    cli.saver_mode("trim 3000", list)
+    cli.saver_mode("trim 3000", dict)
     assert governor.policies()["tool_output_cap"] == {"cap_tokens": 3000}
-    assert _cap_kept_after(lambda: cli.saver_mode("trim off", list)) is False
+    assert _cap_kept_after(lambda: cli.saver_mode("trim off", dict)) is False
 
 
 def _cap_kept_after(change) -> bool:

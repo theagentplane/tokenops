@@ -160,8 +160,9 @@ As a Claude Code plugin:
 ```
 
 Then `/tokenops:saver on` makes your limit last longer, like Low Power Mode: it warns before an
-expensive message after a break, uses RTK only where it helps, and keeps caveman or RTK only if
-they measurably save you usage. [More](integrations/claude-code/README.md).
+expensive message after a break, uses RTK only where it helps, and trims very large tool results. You
+choose each saver (on, off, or `ab` to measure it), and `/tokenops:saver-eval` shows what each one
+saved or cost you. [More](integrations/claude-code/README.md).
 
 ### Set it up in your agent
 

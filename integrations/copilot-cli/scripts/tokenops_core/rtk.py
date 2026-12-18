@@ -23,7 +23,7 @@ import shlex
 import shutil
 import subprocess
 
-from . import settings
+from . import modes, settings
 
 VERBATIM = re.compile(r"^\s*(cat|head|tail|less|nl|sed\s+-n|git\s+(diff|show))\b")
 TEST = re.compile(r"\b(pytest|jest|vitest|go\s+test|cargo\s+test|npm\s+(run\s+)?test|tox)\b")
@@ -107,8 +107,8 @@ def for_session(session_id: str, command: str, powershell: bool = False) -> str 
     if not command or not settings.load_config().get("saver"):
         return None
     state = settings.load_session(session_id or "unknown")
-    if state.get("arms", {}).get("rtk") is False:
-        return None  # the A/B test has RTK off in this session
+    if not modes.active("rtk", session_id):
+        return None
     return rewrite(command, state.get("last_test_failed", False), powershell)
 
 

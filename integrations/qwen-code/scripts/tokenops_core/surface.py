@@ -6,7 +6,7 @@ A plugin calls ``use(PROFILE)`` once at start; the report, the guard and the set
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -15,7 +15,7 @@ class Surface:
     model: str  # what does the work: "Claude"
     slug: str  # data folder name: ~/.tokenops/<slug>
     default_model: str  # priced when a model is unknown, and flagged
-    data_env: str = ""  # env var the agent sets to the plugin's data folder, if any
+    data_env: str = ""  # env var for the data folder, if hooks AND commands get it
     cache_writes: bool = True  # the provider bills writing the cache (Anthropic, some OpenAI)
     ttl: int = 300  # cache lifetime in seconds, when the log does not say
     window: str = "5-hour window"  # how the plan meters usage
@@ -30,6 +30,10 @@ class Surface:
     plan_note: str = ""
     provider: str = "Anthropic"  # who meters the plan's windows
     idle_compaction: tuple[int, ...] | None = None  # agent version that compacts idle sessions
+    #: Savers this agent cannot run (``modes.SAVERS``), and why.
+    cannot: dict[str, str] = field(
+        default_factory=lambda: {"caveman": "TokenOps can only load it in Claude Code"}
+    )
 
 
 CLAUDE_CODE = Surface(
@@ -37,13 +41,15 @@ CLAUDE_CODE = Surface(
     model="Claude",
     slug="claude-code",
     default_model="claude-opus-5-5",
-    data_env="CLAUDE_PLUGIN_DATA",
+    # No data_env: only the hooks get CLAUDE_PLUGIN_DATA, not the shell that runs /tokenops:saver, so
+    # both use ~/.tokenops/claude-code.
     install=(
         "  Warn me before the next one, in Claude Code:",
         "    /plugin marketplace add theagentplane/tokenops, then /tokenops:saver on",
     ),
     plan_note="Dollars are API list prices; on a Claude plan they are usage against your limit.",
     idle_compaction=(2, 1, 299),
+    cannot={},
 )
 
 _current = [CLAUDE_CODE]

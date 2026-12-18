@@ -1,7 +1,6 @@
 """Local settings and per-session state, in the plugin's data folder.
 
-``$TOKENOPS_DATA``, else the folder the agent gives the plugin (``$CLAUDE_PLUGIN_DATA``,
-``$PLUGIN_DATA``), else ``~/.tokenops/<agent>``. Nothing here leaves the machine.
+``$TOKENOPS_DATA``, else the folder the agent gives the plugin (``Surface.data_env``), else ``~/.tokenops/<agent>``. Nothing here leaves the machine.
 """
 
 from __future__ import annotations
@@ -74,11 +73,27 @@ def write_json(name: str, data: dict) -> None:
 
 
 def load_config() -> dict:
-    return _read(data_dir() / "config.json")
+    data = _read(config_path())
+    return data if isinstance(data, dict) else {}
+
+
+def config_path() -> Path:
+    return data_dir() / "config.json"
+
+
+def config_error() -> str:
+    """What is wrong with a settings file edited by hand, or ''. Such a file must not be replaced."""
+    try:
+        data = json.loads(config_path().read_text(encoding="utf-8"))
+    except OSError:
+        return ""
+    except ValueError as e:
+        return f"{config_path()} is not valid JSON ({e}), so saver mode is off until it is fixed."
+    return "" if isinstance(data, dict) else f"{config_path()} must hold a JSON object."
 
 
 def save_config(config: dict) -> None:
-    _write(data_dir() / "config.json", config)
+    _write(config_path(), config)
 
 
 def _session_path(session_id: str) -> Path:

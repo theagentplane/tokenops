@@ -100,7 +100,7 @@ def test_the_doctor_finds_the_break(tmp_path, capsys):
 
 def _saver(tmp_path, **config) -> None:
     (tmp_path / "data").mkdir(exist_ok=True)
-    text = json.dumps({"saver": True, "decisions": {"rtk": "on"}, **config})
+    text = json.dumps({"saver": True, "savers": {"rtk": "on"}, **config})
     (tmp_path / "data" / "config.json").write_text(text, encoding="utf-8")
 
 
@@ -110,7 +110,7 @@ def test_saver_command_turns_it_on(capsys):
     tokenops_cli.main(["saver", "on"])
     tokenops_cli.main(["saver", "status"])
     text = capsys.readouterr().out
-    assert "Resume guard: on" in text and "Smart RTK" in text
+    assert "Saver mode is on" in text and "resume_guard" in text and "config.json" in text
 
 
 def test_the_guard_holds_the_first_message_after_a_break_once(tmp_path):

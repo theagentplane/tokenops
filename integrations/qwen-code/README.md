@@ -20,6 +20,7 @@ from a clone. Run these in a terminal (PowerShell is fine), then restart Qwen Co
 | `/tokenops:doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
 | `/tokenops:doctor --card` | Also write a small picture of the summary, to share |
 | `/tokenops:saver on\|off\|status` | Saver mode (below) |
+| `/tokenops:saver-eval` | What each saver saved or cost you |
 | `/tokenops:prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
 
 The extension's `UserPromptSubmit` hook answers the commands, so the report shows as a blocked
@@ -42,12 +43,29 @@ terminal, `node bin/run.js doctor` in this folder runs the same report.
   under that size, so for shell output set a smaller one: `/tokenops:saver trim 3000` (2,500 or
   more; `trim off` turns it off).
 - **Loop guard.** An agent that repeats a call that keeps returning the same thing is told so, then
-  stopped. `/tokenops:saver policy <name> on|off` turns a policy on or off.
+  stopped.
 - **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this
   session's or today's spend reaches $5, at API list prices. Sending it again goes through. Off
   unless you set it; `/tokenops:saver cap off` removes it.
-- **Measured, not guessed.** Smart RTK is on in a random half of your sessions; after 10 on and 10
-  off the saver keeps it only if it saves.
+
+### Settings, per saver
+
+Savers here: `resume_guard`, `rtk`, `trim`, `loop_guard`, `cap`, `prune`. Each is on unless you turn it off, except that `prune` (hides comments and docstrings in code the agent reads) is off until you ask; `cap` acts once you set an amount.
+
+`/tokenops:saver status` lists them, and `/tokenops:saver set <saver> on|off|ab` changes one, for example
+`/tokenops:saver set rtk off`. The settings file is `~/.tokenops/qwen-code/config.json`; edit it by hand if you prefer:
+
+```json
+{"saver": true, "savers": {"rtk": "ab", "trim": "off"}}
+```
+
+### What each saver saved or cost you
+
+Set a saver to `ab` and it runs in a random half of your new sessions. `/tokenops:saver-eval` then compares
+usage per prompt between the two halves and shows, per saver, the tokens and dollars saved or added,
+and how sure that is: under 10 sessions on each side it says the sample is small. It names the savers
+that cost you extra. You turn them off with the command it prints; nothing changes by itself.
+Usage only: it cannot see whether the work went as well.
 
 ## How it reads your usage
 
@@ -65,7 +83,7 @@ Models that are not in TokenOps' price book (Qwen's own among them) are priced a
   only, and `rtk rewrite` when saver mode is on and RTK is installed.
 - **Reads:** your Qwen Code chat logs, and `~/.qwen/settings.json` and the installed extensions'
   names to see whether RTK or caveman is already set up.
-- **Stores:** saver settings, what the savers did and per-session A/B choices in
+- **Stores:** saver settings, what the savers did and per-session A/B draws in
   `~/.tokenops/qwen-code` (`$TOKENOPS_DATA` if set).
 - **Sends:** nothing, except a price refresh you ask for (one GET of LiteLLM's public price file).
 

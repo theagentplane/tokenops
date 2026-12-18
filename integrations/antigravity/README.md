@@ -32,6 +32,7 @@ open agy. To update, run the same command again. (Or, from a clone: `agy plugin 
 | `/tokenops:doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
 | `/tokenops:doctor --card` | Also write a small picture of the summary, to share |
 | `/tokenops:saver on\|off\|status` | Saver mode (below) |
+| `/tokenops:saver-eval` | What each saver saved or cost you |
 | `/tokenops:prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
 
 agy plugins ship skills, not slash commands, so the commands are skills (`doctor`, `saver`, `prices`);
@@ -57,8 +58,26 @@ runs the same report.
   removes it.
 - agy's hooks do not see a tool's output, so the output trim and the loop guard do not run
   in Antigravity.
-- **Measured, not guessed.** Smart RTK is on in a random half of your sessions; after 10 on and 10
-  off the saver keeps it only if it saves.
+
+### Settings, per saver
+
+Savers here: `resume_guard`, `rtk`, `cap`. Each is on unless you turn it off; `cap` acts once you set an amount.
+
+`/tokenops:saver status` lists them, and `/tokenops:saver set <saver> on|off|ab` changes one, for example
+`/tokenops:saver set rtk off`. The settings file is `config.json` in the plugin's data folder
+(`$PLUGIN_DATA`, else `~/.tokenops/antigravity`); edit it by hand if you prefer:
+
+```json
+{"saver": true, "savers": {"rtk": "ab", "resume_guard": "off"}}
+```
+
+### What each saver saved or cost you
+
+Set a saver to `ab` and it runs in a random half of your new sessions. `/tokenops:saver-eval` then compares
+usage per prompt between the two halves and shows, per saver, the tokens and dollars saved or added,
+and how sure that is: under 10 sessions on each side it says the sample is small. It names the savers
+that cost you extra. You turn them off with the command it prints; nothing changes by itself.
+Usage only: it cannot see whether the work went as well.
 
 ## How it reads your usage
 
@@ -80,7 +99,7 @@ conversations; others show as `agy`.
   saver mode is on and RTK is installed.
 - **Reads:** your agy transcripts and `history.jsonl`, and the names of installed agy plugins to
   see whether RTK or caveman is already set up.
-- **Stores:** saver settings and per-session A/B choices in the plugin's data folder
+- **Stores:** saver settings and per-session A/B draws in the plugin's data folder
   (`$PLUGIN_DATA`, else `~/.tokenops/antigravity`).
 - **Sends:** nothing, except a price refresh you ask for (one GET of LiteLLM's public price file).
 

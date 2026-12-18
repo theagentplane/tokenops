@@ -1,6 +1,6 @@
 {
   "name": "tokenops-pi",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Why am I hitting my limit? Where your Pi tokens go and what to change. Local only.",
   "type": "module",

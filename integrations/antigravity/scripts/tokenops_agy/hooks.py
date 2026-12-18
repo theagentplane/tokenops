@@ -16,13 +16,13 @@ import io
 import os
 import shlex
 
-from tokenops_core import abtest, governor, rtk, settings
+from tokenops_core import governor, modes, rtk
 from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
 from . import transcripts
 
-COMMANDS = ("doctor", "saver", "prices")
+COMMANDS = ("doctor", "saver", "saver-eval", "prices")
 
 
 def active_savers() -> list[str]:
@@ -78,10 +78,9 @@ def run_command(text: str) -> dict | None:
 
 
 def session_start(payload: dict) -> dict | None:
-    if settings.load_config().get("saver"):
-        testable = {"rtk": rtk_status().startswith("on")}
-        sid = payload.get("conversationId") or ""
-        abtest.pick(sid, testable, payload.get("transcriptPath") or "")
+    sid = payload.get("conversationId") or ""
+    ready = {"rtk": rtk_status().startswith("on")}
+    modes.start_session(sid, payload.get("transcriptPath") or "", ready)
     return None
 
 
