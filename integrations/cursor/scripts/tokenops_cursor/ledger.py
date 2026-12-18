@@ -44,7 +44,7 @@ def append(row: dict) -> None:
         with open(path(), "a", encoding="utf-8") as f:
             f.write(json.dumps({"ts": time.time(), **row}) + "\n")
     except OSError:
-        pass
+        pass  # fail open: a ledger that cannot be written must not break the session
 
 
 def model_id(model: str) -> str:
