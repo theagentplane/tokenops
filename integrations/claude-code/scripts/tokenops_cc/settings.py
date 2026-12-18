@@ -1,7 +1,7 @@
 """Settings and per-session state: the shared core's (``tokenops_core.settings``), re-exported.
 
-Claude Code gives the plugin ``$CLAUDE_PLUGIN_DATA``; without it the folder is
-``~/.tokenops/claude-code``.
+The folder is ``~/.tokenops/claude-code``, which the hooks and the commands both reach;
+``$CLAUDE_PLUGIN_DATA`` is only given to hooks.
 """
 
 from tokenops_core.settings import (

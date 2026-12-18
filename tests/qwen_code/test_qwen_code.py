@@ -106,7 +106,7 @@ def test_rtk_rewrites_the_command_and_leaves_permission_to_qwen(monkeypatch):
     from tokenops_qwen import hooks
 
     monkeypatch.setenv("TOKENOPS_RTK", f'"{sys.executable}" "{FAKE_RTK}"')
-    settings.save_config({"saver": True, "decisions": {"rtk": "on"}})
+    settings.save_config({"saver": True, "savers": {"rtk": "on"}})
     out = hooks.pre_tool_use(_shell("PreToolUse", "git status"))["hookSpecificOutput"]
     assert out["updatedInput"] == {"command": "rtk git status"}
     assert "permissionDecision" not in out

@@ -13,7 +13,8 @@ const CLI = path.join(HERE, "scripts", "tokenops_cli.py");
 const HOOK = path.join(HERE, "scripts", "tokenops_hook.py");
 const COMMANDS = {
   "tokenops-doctor": "Why am I hitting my limit? Where your opencode tokens go and what to change. Optional: days (default 7).",
-  "tokenops-saver": "Saver mode: hold the first message after the cache expires, compact shell output (on | off | status).",
+  "tokenops-saver": "Saver mode: hold the first message after the cache expires, compact shell output (on | off | status | set <saver> on|off|ab | cap | trim).",
+  "tokenops-saver-eval": "What each saver saved or cost you, and which to turn off.",
   "tokenops-prices": "How old TokenOps' prices are, and refresh them (status | refresh | auto on | auto off).",
 };
 

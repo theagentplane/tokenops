@@ -1,37 +1,32 @@
-"""Saver A/B in Claude Code: the core's test (``tokenops_core.abtest``) on Claude transcripts.
+"""Session start and session usage in Claude Code: the A/B draw, caveman's rules, the evaluation.
 
-At session start each testable saver (caveman, smart RTK) is switched on or off at random for the
-session; caveman's rules load as extra context when it is on. Usage per prompt is read from the
-session's transcript.
+When caveman is on in a session (``on``, or ``ab`` and drawn), its rules load as extra context.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import random  # noqa: F401 - tests fix the draw through ab.random
 
-from tokenops_core import abtest
-from tokenops_core.abtest import MIN_SESSIONS, NAMES, SAVERS, render
+from tokenops_core import evaluate, modes
 
-from . import caveman, rtk, settings
-from .cost import breakdown
-from .transcript import TranscriptState, update
+from . import caveman, guard, rtk, settings
 
-__all__ = ["MIN_SESSIONS", "NAMES", "SAVERS", "render", "results", "session_start", "testable"]
+__all__ = ["session_start", "session_usage", "tools"]
 
 
-def testable() -> dict[str, bool]:
-    return {"caveman": caveman.status() == "testable", "rtk": rtk.status().startswith("on")}
+def tools() -> dict[str, str]:
+    """Whether the savers that need another tool can run, as ``saver status`` shows it."""
+    return {"rtk": rtk.status(), "caveman": caveman.status()}
 
 
 def session_start(payload: dict) -> dict | None:
-    """Pick this session's arms (kept on resume and compaction); load caveman when it is on."""
     if not settings.load_config().get("saver"):
         return None
     sid = payload.get("session_id") or "unknown"
-    arms = abtest.pick(sid, testable(), payload.get("transcript_path") or "")
-    if not arms.get("caveman"):
+    ready = {name: status.startswith("on") for name, status in tools().items()}
+    modes.start_session(sid, payload.get("transcript_path") or "", ready)
+    if not ready["caveman"] or not modes.active("caveman", sid):
         return None
     return {
         "hookSpecificOutput": {
@@ -59,17 +54,7 @@ def _prompts(path: str) -> int:
     return n
 
 
-def usage_per_prompt(path: str) -> float | None:
+def session_usage(path: str) -> evaluate.Session | None:
     if not path or not os.path.exists(path):
         return None
-    prompts = _prompts(path)
-    if prompts == 0:
-        return None
-    state = TranscriptState()
-    update(state, path)
-    return breakdown(state.responses.values())["cost_usd"] / prompts
-
-
-def results() -> dict[str, dict]:
-    """Per saver: sessions on and off, measured change and verdict. Saves decisions to config."""
-    return abtest.results(usage_per_prompt)
+    return evaluate.used(guard.calls(path), _prompts(path))

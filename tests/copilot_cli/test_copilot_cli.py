@@ -152,7 +152,7 @@ def test_rtk_rewrites_programs_but_not_powershell_cmdlets(monkeypatch):
     from tokenops_core import settings
 
     monkeypatch.setenv("TOKENOPS_RTK", f'"{sys.executable}" "{FAKE_RTK}"')
-    settings.save_config({"saver": True, "decisions": {"rtk": "on"}})
+    settings.save_config({"saver": True, "savers": {"rtk": "on"}})
     args = {"command": "git status", "description": "status", "mode": "sync"}
     payload = {"sessionId": "s1", "toolName": "powershell", "toolArgs": args}
     out = hooks.pre_tool_use(payload)

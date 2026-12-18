@@ -15,9 +15,10 @@ Savers, in the order they run:
 * the SDK's tool policies (``tokenops_engine``, a generated copy of ``tokenops.framework``):
   ``tool_output_cap`` trims an oversized tool result, ``progress_guard`` steers, then stops, an
   agent repeating a call that returns the same thing, ``tool_output_prune`` (opt-in) hides
-  comments and docstrings in code it reads. Any other SDK policy can be turned on by name.
+  comments and docstrings in code it reads.
 
-Everything is off unless saver mode is on, and every step fails open.
+Everything is off unless saver mode is on; then each saver follows its own setting (``modes``). Every
+step fails open.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from . import guard, rtk, settings, surface
+from . import guard, modes, rtk, settings, surface
 
 PROMPT, BEFORE_TOOL, AFTER_TOOL = "prompt", "before_tool", "after_tool"
 
@@ -45,9 +46,9 @@ class Can:
     STOP = "stop"  # stop the agent's turn after a tool
 
 
-DEFAULT_POLICIES: dict[str, dict] = {"tool_output_cap": {"cap_tokens": 8000}, "progress_guard": {}}
+DEFAULT_PARAMS: dict[str, dict] = {"tool_output_cap": {"cap_tokens": 8000}}
 #: Policies that read the tool step window; replayed from the session's saved steps.
-TOOL_POLICIES = {"tool_output_cap", "tool_output_prune", "progress_guard", "tool_fix"}
+TOOL_POLICIES = {"tool_output_cap", "tool_output_prune", "progress_guard"}
 KEEP_STEPS = 30
 KEEP_TOKENS = 2000  # what a trimmed output keeps: head and tail
 CHARS_PER_TOKEN = 4
@@ -79,27 +80,29 @@ class Decision:
     command: str = ""  # run this shell command instead
     output: str | None = None  # the model reads this instead of the tool's output
     acted: list[str] = field(default_factory=list)  # which savers acted, for the log
-    removed: int = 0  # tokens a saver took out of a tool result
+    removed: int = 0  # tokens the savers took out of a tool result
+    cut: dict[str, int] = field(default_factory=dict)  # the same, per policy
 
     def add_context(self, text: str) -> None:
         self.context = f"{self.context}\n{text}".strip()
 
 
-def policies() -> dict[str, dict]:
-    """The SDK policies saver mode runs: the defaults, with the user's ``policies`` laid over."""
-    chosen = dict(DEFAULT_POLICIES)
-    for name, params in (settings.load_config().get("policies") or {}).items():
-        if params is None or params is False:
-            chosen.pop(name, None)
-        else:
-            chosen[name] = params if isinstance(params, dict) else {}
+def policies(session_id: str = "") -> dict[str, dict]:
+    """The SDK tool policies to run in this session, with the user's parameters (``policies``)."""
+    given = settings.load_config().get("policies")
+    given = {k: v for k, v in given.items() if v} if isinstance(given, dict) else {}
+    chosen = {}
+    for saver, name in modes.SDK.items():
+        if name in TOOL_POLICIES and modes.active(saver, session_id):
+            params = given.get(name)
+            chosen[name] = params if isinstance(params, dict) else DEFAULT_PARAMS.get(name, {})
     return chosen
 
 
 def cap() -> dict | None:
-    """The spend cap: ``{"usd": 5.0, "per": "day" | "session"}``, or None."""
+    """The spend cap: ``{"usd": 5.0, "per": "day" | "session"}``, or None when it is off."""
     c = settings.load_config().get("cap")
-    return c if isinstance(c, dict) and c.get("usd") else None
+    return c if isinstance(c, dict) and modes.mode("cap") == "on" else None
 
 
 def handle(event: Event, can: set[str] | frozenset[str]) -> Decision:
@@ -108,7 +111,8 @@ def handle(event: Event, can: set[str] | frozenset[str]) -> Decision:
         return d
     try:
         if event.kind == PROMPT and Can.BLOCK in can:
-            reason = guard.hold(event.last(), event.session_id, event.now)
+            held = modes.active("resume_guard", event.session_id)
+            reason = guard.hold(event.last(), event.session_id, event.now) if held else None
             if reason:
                 d.block, d.acted = reason, ["resume_guard"]
                 return d
@@ -169,7 +173,7 @@ def _over_cap(event: Event) -> str | None:
     sid = event.session_id or "unknown"
     today = dt.date.today().isoformat()
     calls = event.calls()
-    spent = sum(_cost(call) for call in calls)
+    spent = sum(call_cost(call) for call in calls)
     state = settings.load_session(sid)
     state.update(id=sid, spent=spent, day=today)
     settings.save_session(sid, state)
@@ -209,7 +213,7 @@ def _over_cap(event: Event) -> str | None:
             output=int(u.get("output_tokens", 0)),
             cached=int(u.get("cache_read_input_tokens", 0)),
         )
-        prices[id(usage)] = int(_cost(call) * 1e6)
+        prices[id(usage)] = int(call_cost(call) * 1e6)
         obs = Observation(
             attr=_attr(sid),
             node_type="llm",
@@ -242,7 +246,7 @@ def _over_cap(event: Event) -> str | None:
 
 
 def _tool_policies(event: Event, can: set[str] | frozenset[str], d: Decision) -> None:
-    chosen = {k: v for k, v in policies().items() if k in TOOL_POLICIES}
+    chosen = policies(event.session_id)
     if not chosen or not event.tool or not can & {Can.CONTEXT, Can.OUTPUT, Can.STOP}:
         return  # nothing this agent could do with what the policies decide
     stack = _stack(chosen, {})
@@ -262,6 +266,7 @@ def _tool_policies(event: Event, can: set[str] | frozenset[str], d: Decision) ->
     if Can.OUTPUT in can and "tool_output_prune" in chosen:
         shaped = governor.shape_tool_result(event.tool, text)
         if shaped is not None:
+            d.cut["tool_output_prune"] = _tokens(text, shaped)
             d.output, text = shaped, shaped
             d.acted.append("tool_output_prune")
     step = {
@@ -285,6 +290,7 @@ def _tool_policies(event: Event, can: set[str] | frozenset[str], d: Decision) ->
         elif action.kind is ActionKind.INJECT and action.replace_tool_result:
             if Can.OUTPUT in can:
                 d.output = trim(text, action.reason)
+                d.cut["tool_output_cap"] = _tokens(text, d.output)
             elif Can.CONTEXT in can:
                 d.add_context(
                     "TokenOps: that output was very large. Next time read only the part you "
@@ -298,7 +304,7 @@ def _tool_policies(event: Event, can: set[str] | frozenset[str], d: Decision) ->
             continue
         d.acted.append(action.policy_id or action.kind.value)
     if d.output is not None:
-        d.removed = max(0, len(event.tool_output or "") - len(d.output)) // CHARS_PER_TOKEN
+        d.removed = _tokens(event.tool_output or "", d.output)
     state["tool_steps"] = [] if halted else [*steps, step][-KEEP_STEPS:]
     settings.save_session(sid, state)
 
@@ -315,6 +321,11 @@ def _tool_obs(session_id: str, step: dict):
         signature=step["sig"],
         result_hash=step["hash"],
     )
+
+
+def _tokens(before: str, after: str) -> int:
+    """Tokens a shorter output leaves out, about."""
+    return max(0, len(before) - len(after)) // CHARS_PER_TOKEN
 
 
 def _hash(text: str) -> str:
@@ -341,7 +352,7 @@ def _log(event: Event, d: Decision) -> None:
             row = {"ts": time.time(), "session": event.session_id, "event": event.kind}
             if d.removed:
                 model = (event.last() or {}).get("model") or surface.current().default_model
-                row.update(removed=d.removed, usd=round(_input_usd(model, d.removed), 6))
+                row.update(removed=d.removed, usd=round(_input_usd(model, d.removed), 6), cut=d.cut)
             f.write(json.dumps({**row, "acted": d.acted}) + "\n")
     except OSError:
         pass
@@ -379,6 +390,19 @@ def recent_actions(days: int = 7) -> dict[str, int]:
     return counts
 
 
+def cut_by_policy(days: int = 7) -> dict[str, tuple[int, float]]:
+    """Tokens each policy cut from tool results, and their price at one read."""
+    total: dict[str, tuple[int, float]] = {}
+    for row in _recent(days):
+        if not row.get("removed"):
+            continue
+        for name, tokens in (row.get("cut") or {"tool_output_cap": row["removed"]}).items():
+            had = total.get(name, (0, 0.0))
+            usd = row.get("usd", 0.0) * tokens / row["removed"]
+            total[name] = (had[0] + tokens, had[1] + usd)
+    return total
+
+
 def saved(days: int = 7) -> dict:
     """What saver mode measurably kept out of the context: {"usd", "tokens", "outputs"}.
 
@@ -395,15 +419,11 @@ def saved(days: int = 7) -> dict:
 
 
 def status_lines() -> list[str]:
-    """Saver-mode status lines every plugin shares: the policies, the cap, what acted."""
-    names = ", ".join(sorted(policies())) or "none"
+    """Saver-mode status lines every plugin shares: the cap's amount, what was cut, what acted."""
     c = cap()
-    lines = [f"  Policies:     {names}"]
-    lines.append(
-        f"  Spend cap:    ${float(c['usd']):.2f} per {c.get('per', 'session')}"
-        if c
-        else "  Spend cap:    off"
-    )
+    lines = []
+    if c:
+        lines.append(f"  Spend cap:    ${float(c['usd']):.2f} per {c.get('per', 'session')}")
     kept_out = saved()
     if kept_out["tokens"]:
         lines.append(
@@ -412,11 +432,12 @@ def status_lines() -> list[str]:
         )
     acted = recent_actions()
     if acted:
-        lines.append("  Acted (7 d):  " + ", ".join(f"{k} {v}x" for k, v in sorted(acted.items())))
+        names = [f"{modes.NAME_OF.get(k, k)} {v}x" for k, v in sorted(acted.items())]
+        lines.append("  Acted (7 d):  " + ", ".join(names))
     return lines
 
 
-def _cost(call) -> float:
+def call_cost(call) -> float:
     """A model call's cost in USD, priced here when the reader has not priced it yet."""
     if call.cost:
         return call.cost

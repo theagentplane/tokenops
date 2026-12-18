@@ -101,7 +101,8 @@ export default function tokenops(pi) {
     "Why am I hitting my limit? Where your Pi tokens go and what to change. Optional: days (default 7).",
     ["--color", "never"],
   );
-  command("saver", "Saver mode: make your limit last longer (on | off | status | cap <$> [day|session] | trim <tokens>).");
+  command("saver", "Saver mode: make your limit last longer (on | off | status | set <saver> on|off|ab | cap <$> [day|session] | trim <tokens>).");
+  command("saver-eval", "What each saver saved or cost you, and which to turn off.");
   command("prices", "How old TokenOps' prices are, and refresh them (status | refresh | auto on | auto off).");
 
   pi.on("session_start", async (_event, ctx) => {

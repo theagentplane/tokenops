@@ -105,32 +105,42 @@ fails open.
   is installed, smart RTK stays off so nothing is rewritten twice: remove RTK's hook from your
   Claude Code settings to let TokenOps decide.
 
-- **Measured, not guessed.** Smart RTK and [caveman](https://github.com/JuliusBrussee/caveman) are
-  each switched on in a random half of your sessions. After 10 sessions on and 10 off, the doctor
-  shows what each one did to your usage per prompt, and the saver mode keeps it only if it saves:
-
-  ```
-  Measured on your sessions (saver mode A/B, usage per prompt)
-    Smart RTK  -6% usage per prompt (95% range -9% to -2%) -> kept on
-    caveman    +1% usage per prompt (95% range -3% to +5%) -> turned off
-    Usage only: hooks cannot see whether the work went as well.
-  ```
-
-  For caveman, set its own default to off (`"defaultMode": "off"` in caveman's config file, or
-  `CAVEMAN_DEFAULT_MODE=off`) so TokenOps decides per session.
-
 - **Output trim.** A shell or MCP result over about 8,000 tokens is cut to its start and end, with
   a note on how to read the rest. Claude Code already cuts shell output at about 30,000
   characters, just under that size, so for shell output set a smaller one:
   `/tokenops:saver trim 4000` (2,500 or more; `trim off` turns it off). File reads are left whole,
   since Claude Code numbers their lines: after a huge one Claude is told to read less next time.
 - **Loop guard.** When Claude repeats a call that keeps returning the same thing it is told so,
-  then its turn is stopped. `/tokenops:saver policy <name> off` turns a policy off.
+  then its turn is stopped.
 - **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
   today's spend reaches $5, at API list prices. Sending it again goes through; `/tokenops:saver cap off`
   removes it.
 
-`/tokenops:saver status` shows what is on; `/tokenops:saver off` turns it all off.
+`/tokenops:saver off` turns it all off.
+
+### Settings, per saver
+
+Savers here: `resume_guard`, `rtk`, `trim`, `loop_guard`, `cap`, `prune`, `caveman`. Each is on unless you turn it off, except that `prune` and `caveman` are off until you ask; `cap` acts once you set an amount.
+
+`/tokenops:saver status` lists them, and `/tokenops:saver set <saver> on|off|ab` changes one, for example
+`/tokenops:saver set rtk off`. The settings file is `~/.tokenops/claude-code/config.json`; edit it by hand if you prefer:
+
+```json
+{"saver": true, "savers": {"rtk": "ab", "trim": "off"}}
+```
+
+`prune` hides comments and docstrings in code Claude reads. `caveman` loads the rules of
+[caveman](https://github.com/JuliusBrussee/caveman) at session start, if you have it installed; set its own
+default to off (`"defaultMode": "off"` in its config file, or `CAVEMAN_DEFAULT_MODE=off`) so the
+setting here decides.
+
+### What each saver saved or cost you
+
+Set a saver to `ab` and it runs in a random half of your new sessions. `/tokenops:saver-eval` then compares
+usage per prompt between the two halves and shows, per saver, the tokens and dollars saved or added,
+and how sure that is: under 10 sessions on each side it says the sample is small. It names the savers
+that cost you extra. It then asks before it turns any off; nothing changes by itself.
+Usage only: it cannot see whether the work went as well.
 
 ## Prices
 
@@ -169,8 +179,9 @@ bill. Nothing leaves your machine.
 - **Reads:** your Claude Code session logs (`~/.claude/projects/*/*.jsonl`), your Claude Code
   settings files (to see which token savers are installed), caveman's installed skill file and
   config (only when caveman is installed), and this plugin's own `prices.json` (plus refreshed prices, if you asked for them).
-- **Stores:** a small settings file and one small JSON file per session in Claude Code's plugin
-  data folder (`$CLAUDE_PLUGIN_DATA`): whether Saver mode is on, the A/B choices and results.
+- **Stores:** a small settings file and one small JSON file per session in
+  `~/.tokenops/claude-code` (`$TOKENOPS_DATA` if set): your saver settings, what the savers did and,
+  for a saver set to `ab`, whether the session had it on.
 - **Sends:** nothing. It keeps no copy of your prompts or code. Its only network request is the
   price refresh, and only when you ask for it (`/tokenops:prices refresh` or `auto on`): one GET
   of LiteLLM's public price file from GitHub, with nothing of yours in it.

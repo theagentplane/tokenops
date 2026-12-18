@@ -13,7 +13,7 @@ from __future__ import annotations
 import os
 import re
 
-from tokenops_core import abtest, governor, rtk, settings
+from tokenops_core import governor, modes, rtk, settings
 from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
@@ -60,9 +60,9 @@ def _command(payload: dict) -> str:
 
 
 def session_start(payload: dict) -> dict | None:
-    if settings.load_config().get("saver"):
-        testable = {"rtk": rtk_status().startswith("on")}
-        abtest.pick(payload.get("session_id") or "", testable, payload.get("session_file") or "")
+    sid = payload.get("session_id") or ""
+    ready = {"rtk": rtk_status().startswith("on")}
+    modes.start_session(sid, payload.get("session_file") or "", ready)
     return None
 
 

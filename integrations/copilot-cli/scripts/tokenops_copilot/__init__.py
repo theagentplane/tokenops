@@ -9,6 +9,10 @@ COPILOT_CLI = surface.Surface(
     default_model="claude-sonnet-5-5",  # Copilot routes to many models; unknown ones are flagged
     # No data_env: the skills run in the model's shell, which lacks COPILOT_PLUGIN_DATA, so hooks
     # and skills share ~/.tokenops/copilot-cli.
+    cannot={
+        **{s: "Copilot CLI's hooks cannot hold a message" for s in ("resume_guard", "cap")},
+        "caveman": "TokenOps can only load it in Claude Code",
+    },
     cache_writes=False,  # Copilot bills AI credits; a break shows up as uncached input
     ttl=300,
     window="day",

@@ -35,6 +35,7 @@ about trusting the folder and the extension's hooks. To update, `git -C tokenops
 | `/tokenops:doctor [days]` | Where your usage goes and what to change (last 7 days by default) |
 | `/tokenops:doctor --card` | Also write a small picture of the summary, to share |
 | `/tokenops:saver on\|off\|status` | Saver mode (below) |
+| `/tokenops:saver-eval` | What each saver saved or cost you |
 | `/tokenops:prices status\|refresh\|auto on\|auto off` | How old the prices are; refresh them |
 
 The commands are answered by the extension's `BeforeAgent` hook, so they show under Gemini CLI's
@@ -55,13 +56,29 @@ off: `/hooks` lists them. Needs Node (which Gemini CLI has) and Python 3.9+; not
 - **Tool policies** (the same ones the TokenOps SDK runs): a tool result over about 8,000 tokens
   is trimmed to its start and end with a note on how to read the rest (`/tokenops:saver trim 4000`
   sets the size, 2,500 or more), and an agent that repeats a call that keeps returning the same
-  thing is told so, then stopped. `/tokenops:saver policy tool_output_prune on` also hides comments and docstrings in code the
-  agent reads (line numbers stay the same). `/tokenops:saver policy <name> off` turns one off.
+  thing is told so, then stopped.
 - **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
   today's spend reaches $5, at API list prices. Sending it again goes through; `/tokenops:saver cap off`
   removes it.
-- **Measured, not guessed.** Smart RTK is on in a random half of your sessions; after 10 on and 10
-  off the saver keeps it only if it saves.
+
+### Settings, per saver
+
+Savers here: `resume_guard`, `rtk`, `trim`, `loop_guard`, `cap`, `prune`. Each is on unless you turn it off, except that `prune` (hides comments and docstrings in code the agent reads) is off until you ask; `cap` acts once you set an amount.
+
+`/tokenops:saver status` lists them, and `/tokenops:saver set <saver> on|off|ab` changes one, for example
+`/tokenops:saver set rtk off`. The settings file is `~/.tokenops/gemini-cli/config.json`; edit it by hand if you prefer:
+
+```json
+{"saver": true, "savers": {"rtk": "ab", "trim": "off"}}
+```
+
+### What each saver saved or cost you
+
+Set a saver to `ab` and it runs in a random half of your new sessions. `/tokenops:saver-eval` then compares
+usage per prompt between the two halves and shows, per saver, the tokens and dollars saved or added,
+and how sure that is: under 10 sessions on each side it says the sample is small. It names the savers
+that cost you extra. You turn them off with the command it prints; nothing changes by itself.
+Usage only: it cannot see whether the work went as well.
 
 ## How it reads your usage
 
@@ -82,7 +99,7 @@ count toward cost but not as your prompts.
   only, and `rtk rewrite` when saver mode is on and RTK is installed.
 - **Reads:** your Gemini CLI chat logs, and `~/.gemini/settings.json` and the installed
   extensions' names to see whether RTK or caveman is already set up.
-- **Stores:** saver settings and per-session A/B choices in `~/.tokenops/gemini-cli`
+- **Stores:** saver settings and per-session A/B draws in `~/.tokenops/gemini-cli`
   (`$TOKENOPS_DATA` if set).
 - **Sends:** nothing, except a price refresh you ask for (one GET of LiteLLM's public price file).
 

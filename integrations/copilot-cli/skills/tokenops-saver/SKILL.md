@@ -1,6 +1,6 @@
 ---
 name: tokenops-saver
-description: TokenOps saver mode for Copilot CLI. Run when the user types /tokenops-saver with on, off or status.
+description: TokenOps saver mode for Copilot CLI. Run when the user types /tokenops-saver with on, off, status, set, or trim.
 ---
 
 Run the TokenOps CLI once, with the user's words after /tokenops-saver (default: status).

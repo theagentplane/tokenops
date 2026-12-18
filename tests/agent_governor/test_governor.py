@@ -151,8 +151,7 @@ def test_a_broken_reader_never_breaks_the_agent(gov):
 def test_status_lists_policies_cap_and_what_acted(gov):
     gov.handle(_after(gov, output="q" * 100_000), ALL)
     lines = "\n".join(gov.status_lines())
-    assert "progress_guard" in lines and "Spend cap:    off" in lines
-    assert "tool_output_cap 1x" in lines
+    assert "Spend cap" not in lines and "trim 1x" in lines
 
 
 def test_the_engine_is_the_sdk_framework():

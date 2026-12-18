@@ -25,6 +25,12 @@ ANTIGRAVITY = surface.Surface(
     share="github.com/theagentplane/tokenops",
     plan_note="Dollars are Gemini API list prices; on a free or plan quota they are usage, not a bill.",
     provider="Google",
+    cannot={
+        **{
+            s: "Antigravity's hooks do not see tool output" for s in ("trim", "loop_guard", "prune")
+        },
+        "caveman": "TokenOps can only load it in Claude Code",
+    },
 )
 
 surface.use(ANTIGRAVITY)
