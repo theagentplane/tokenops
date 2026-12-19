@@ -247,3 +247,43 @@ def test_saver_status_and_doctor_show_the_hook_warning(tmp_path, capsys):
     assert "did not run the TokenOps hooks" in capsys.readouterr().out
     tokenops_cli.main(["saver", "off"])
     assert "did not run" not in capsys.readouterr().out
+
+
+SKILLS = ("doctor", "prices", "saver", "saver-eval", "send-diagnostics")
+
+
+@pytest.mark.parametrize("skill", SKILLS)
+def test_skills_call_the_cli_by_its_full_path(skill):
+    """Outside the sandbox Codex runs from another folder, so a bare ``..\\..\\bin`` is not found."""
+    text = (PLUGIN / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+    assert "`SKILL_DIR/../../bin/tokenops.cmd " in text
+    assert '`python3 "SKILL_DIR/../../scripts/tokenops_cli.py" ' in text
+    assert "..\\..\\bin" not in text and "`python3 ../../" not in text
+
+
+@pytest.mark.parametrize("skill", ("prices", "saver", "send-diagnostics"))
+def test_skills_that_save_settings_leave_the_sandbox_on_the_first_try(skill):
+    text = (PLUGIN / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+    assert "escalated permissions (outside the sandbox) on the first try" in text
+
+
+def test_saver_on_says_one_line_when_settings_cannot_be_written(tmp_path, monkeypatch, capsys):
+    """Codex's sandbox refuses writes to ~/.tokenops: no traceback, a hint to leave the sandbox."""
+    import os
+
+    import tokenops_cli
+    from tokenops_core import settings
+
+    def refuse(self, *a, **k):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    settings.data_dir()
+    monkeypatch.setattr(pathlib.Path, "write_text", refuse)
+    with pytest.raises(SystemExit) as e:
+        tokenops_cli.main(["saver", "on"])
+    out = capsys.readouterr()
+    assert e.value.code == 1 and out.out == ""
+    assert out.err.count("\n") == 1
+    assert "could not write" in out.err and "config.tmp" in out.err
+    assert "Permission denied" in out.err and "outside the sandbox" in out.err
+    assert not os.path.exists(settings.config_path())

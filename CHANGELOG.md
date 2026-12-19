@@ -42,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   logs the skipped hooks as run, so saver mode said "on" while nothing ran (seen in the Codex VS Code
   extension on Windows). The warning says where to trust them (Settings > Hooks in VS Code and the Codex
   app, `/hooks` in the terminal) and to start a new chat.
+- Codex: `$tokenops:saver on` works on Windows. The skills now call the CLI by its full path (retried
+  outside the sandbox, the relative `..\..\bin\tokenops.cmd` was not found), and the skills that save
+  settings ask to run outside the sandbox on the first try. Every plugin's CLI prints one line instead of
+  a traceback when it cannot write its settings.
 - On Python 3.10, the plugins no longer skip log entries whose timestamp has a fraction that is not exactly
   3 or 6 digits long. In Claude Code this now also covers the doctor's prompt list and the resume guard,
   which parsed timestamps on their own (the guard stayed silent on such a timestamp).
