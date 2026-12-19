@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-19
+
+Compatible: additive, plus fixes. Almost every change is in the coding-agent plugins; the SDK's only change
+is the new Grok and Composer rows in its price table. Update your plugin to get these changes; its README says how.
+
 ### Added
 
 - The doctor, in every agent, now looks across calls as well as at single prompts (ADR 0023): your most
@@ -45,6 +50,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer cache would add, and suggests 5 minutes when the 1-hour premium is the larger one.
 - The Copilot CLI plugin also covers Copilot Chat in VS Code: VS Code's Copilot agent loads the plugin and
   writes the same session logs. The README says what differs there.
+- Versions: Claude Code 0.8.0; Codex, Gemini CLI and Antigravity 0.6.0; opencode, Copilot CLI and Pi 0.5.0;
+  Qwen Code 0.4.0; Cursor 0.1.0 (new). Every plugin changed, so every version moves, and
+  `claude plugin update` now picks up the fixes below.
 
 ### Fixed
 
