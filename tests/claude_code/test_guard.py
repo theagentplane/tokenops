@@ -69,6 +69,69 @@ def test_does_nothing_when_saver_mode_is_off(tmp_path):
     assert guard.check(_transcript(tmp_path), now=T0 + 5 * 3600) is None
 
 
+@pytest.mark.parametrize(
+    "var, value",
+    [
+        ("CLAUDE_CODE_REMOTE", "true"),  # a cloud session
+        ("CLAUDE_CODE_ENTRYPOINT", "sdk-cli"),  # claude -p
+        ("CLAUDE_CODE_ENTRYPOINT", "sdk-ts"),  # the Agent SDK
+        ("CLAUDE_CODE_ENTRYPOINT", "remote_projects"),
+        ("TOKENOPS_AUTOMATED", "1"),  # a scheduler says so
+    ],
+)
+def test_never_holds_a_message_no_person_typed(tmp_path, monkeypatch, var, value):
+    monkeypatch.setenv(var, value)
+    assert guard.check(_transcript(tmp_path), now=T0 + 3 * 3600) is None
+    # Nothing was marked as warned: a person typing later in this session is still warned once.
+    monkeypatch.delenv(var)
+    if var == "CLAUDE_CODE_ENTRYPOINT":
+        monkeypatch.setenv(var, "cli")
+    assert guard.check(_transcript(tmp_path), now=T0 + 3 * 3600)["decision"] == "block"
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "<task-notification>\n<task-id>b1</task-id> completed</task-notification>",
+        '<wake reason="spawn">\n  <message>run the brief</message>\n</wake>',
+        "<system-reminder>x</system-reminder>\n<teammate-message>done</teammate-message>",
+    ],
+)
+def test_never_holds_a_turn_a_program_wrote(tmp_path, prompt):
+    payload = {**_transcript(tmp_path), "prompt": prompt}
+    assert guard.check(payload, now=T0 + 3 * 3600) is None
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "go on <b>now</b>",
+        "/deploy staging",
+        "<system-reminder>x</system-reminder> carry on",
+        '<pasted_content id="1">\nlog\n</pasted_content id="1">',
+    ],
+)
+def test_holds_what_a_person_typed_even_with_tags(tmp_path, prompt):
+    payload = {**_transcript(tmp_path), "prompt": prompt}
+    assert guard.check(payload, now=T0 + 3 * 3600)["decision"] == "block"
+
+
+def test_remote_control_holds_typed_messages_but_not_briefs(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_BRIDGE_SESSION_ID", "session_01abc")
+    payload = _transcript(tmp_path)
+    brief = '<relay from="coordinator">\n  <note>run it</note>\n</relay>'
+    assert guard.check({**payload, "prompt": brief}, now=T0 + 3 * 3600) is None
+    typed = guard.check({**payload, "prompt": "carry on"}, now=T0 + 3 * 3600)
+    assert typed["decision"] == "block"
+
+
+@pytest.mark.parametrize("entrypoint", ["cli", "claude-vscode", "claude-desktop"])
+def test_still_holds_what_a_person_types(tmp_path, monkeypatch, entrypoint):
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", entrypoint)
+    monkeypatch.setenv("TOKENOPS_AUTOMATED", "0")
+    assert guard.check(_transcript(tmp_path), now=T0 + 3 * 3600)["decision"] == "block"
+
+
 def test_hook_fails_open_on_bad_input():
     r = subprocess.run(
         [sys.executable, str(PLUGIN / "tokenops_hook.py"), "UserPromptSubmit"],

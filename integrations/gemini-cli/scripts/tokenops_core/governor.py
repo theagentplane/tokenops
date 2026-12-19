@@ -113,7 +113,10 @@ def handle(event: Event, can: set[str] | frozenset[str]) -> Decision:
         return d
     try:
         if event.kind == PROMPT and Can.BLOCK in can:
-            held = modes.active("resume_guard", event.session_id)
+            # A message no person typed is never held: nobody would send it again.
+            held = modes.active("resume_guard", event.session_id) and not guard.automated(
+                event.prompt
+            )
             reason = guard.hold(event.last(), event.session_id, event.now) if held else None
             if reason:
                 d.block, d.acted = reason, ["resume_guard"]

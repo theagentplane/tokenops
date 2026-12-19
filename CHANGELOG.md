@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The resume guard, in every agent, no longer holds a message no person typed, which nobody
+  would send again, so its work never started: a brief or relay another program sent (also over
+  Remote Control), a background task reporting back, a cloud session, or a headless (`-p`) or Agent
+  SDK run. Set `TOKENOPS_AUTOMATED=1` for a scheduler or CI job the guard cannot tell apart.
 - Claude Code: the output trim no longer counts a saving on a Bash result that Claude Code saved to a
   file. Past its inline limit (30,000 characters, or `bashOutputMaxChars`), Claude Code shows the model
   only a short preview, so TokenOps now leaves that result alone and records nothing.

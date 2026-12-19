@@ -100,6 +100,10 @@ fails open.
   ```
 
   It only acts when the context is at least 50k tokens (`TOKENOPS_GUARD_MIN_TOKENS`).
+  It never holds a message no person typed, since nobody would send it again: briefs and relays
+  other programs send (tagged), cloud sessions, `claude -p` and the Agent SDK, background tasks
+  reporting back. What you type, at the keyboard or over Remote Control, is still held once. Set
+  `TOKENOPS_AUTOMATED=1` in the environment of any other scheduled or scripted run.
 
 - **Smart RTK.** With [RTK](https://github.com/rtk-ai/rtk) installed, shell commands Claude runs
   are rewritten to their compact RTK form (`git status` -> `rtk git status`), using RTK's own

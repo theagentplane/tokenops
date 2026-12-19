@@ -15,6 +15,11 @@ import os
 
 # Tests expect an empty governance store unless they seed explicitly.
 os.environ.setdefault("TOKENOPS_SKIP_GOVERNANCE_SEED", "1")
+# The resume guard lets automated sessions through (tokenops_core.guard.automated); tests run as
+# a person at a terminal even when an agent's own session runs them.
+for _var in ("TOKENOPS_AUTOMATED", "CLAUDE_CODE_REMOTE"):
+    os.environ.pop(_var, None)
+os.environ["CLAUDE_CODE_ENTRYPOINT"] = "cli"
 
 from dataclasses import dataclass, field
 
