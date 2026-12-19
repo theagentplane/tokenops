@@ -72,6 +72,38 @@ def test_refreshed_rows_are_laid_over_the_bundled_ones():
     assert "refreshed by you" in pricebook.command("status")
 
 
+def test_refresh_takes_xai_grok_rows_and_names_the_rows_it_left():
+    rows = pricebook._rows(
+        {
+            "xai/grok-4.7": {
+                "litellm_provider": "xai",
+                "input_cost_per_token": 2e-6,
+                "output_cost_per_token": 6e-6,
+                "cache_read_input_token_cost": 5e-7,
+            },
+            "xai/grok-imagine-image": {"litellm_provider": "xai", "mode": "image_generation"},
+            "openrouter/x-ai/grok-4.7": {"litellm_provider": "openrouter"},
+            "azure_ai/grok-4.7": {
+                "litellm_provider": "azure_ai",
+                "input_cost_per_token": 9e-6,
+                "output_cost_per_token": 9e-6,
+            },
+        }
+    )
+    assert rows == {"grok-4.7": {"input": 2.0, "output": 6.0, "cache_read": 0.5}}
+    assert pricebook.not_refreshed() == []  # nothing refreshed yet: nothing to call out
+    settings.write_json(pricebook.FILE, {"fetched_at": time.time(), "models": rows})
+    prices.reload()
+    assert prices.price_for("grok-4.7")[0]["input"] == pytest.approx(2.0)
+    assert prices.price_for("grok-4.7-fast")[0] == prices.BUNDLED["grok-4.7-fast"]
+    left = pricebook.not_refreshed()
+    assert "grok-4.7" not in left
+    assert {"grok-4.7-fast", "grok-4.7-500k", "composer-2.5"} <= set(left)
+    status = pricebook.command("status")
+    assert f"still the shipped prices from {prices.BUNDLED_AS_OF}" in status
+    assert "composer-2.5-fast" in status
+
+
 def test_auto_refresh_is_off_unless_asked(monkeypatch):
     called = []
     monkeypatch.setattr(pricebook, "refresh", lambda: called.append(1) or 1)
