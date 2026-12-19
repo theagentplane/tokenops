@@ -57,6 +57,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   outside the sandbox, the relative `..\..\bin\tokenops.cmd` was not found), and the skills that save
   settings ask to run outside the sandbox on the first try. Every plugin's CLI prints one line instead of
   a traceback when it cannot write its settings.
+- Codex: saver mode no longer rewrites commands to RTK on Windows, for now. Codex's sandbox runs commands
+  as a separate user (`CodexSandboxOffline`), where RTK 1.2.0 stops with "Cannot determine Claude config
+  directory", even with `HOME` set, so `git log` and others failed. `$tokenops:saver status` says why.
 - On Python 3.10, the plugins no longer skip log entries whose timestamp has a fraction that is not exactly
   3 or 6 digits long. In Claude Code this now also covers the doctor's prompt list and the resume guard,
   which parsed timestamps on their own (the guard stayed silent on such a timestamp).

@@ -36,7 +36,18 @@ def active_savers() -> list[str]:
     return [s for s in ("rtk", "caveman") if s in blob]
 
 
+def _windows() -> bool:
+    return os.name == "nt"
+
+
 def rtk_status() -> str:
+    if _windows():
+        # RTK 1.2.0 exits with an error as Codex's sandbox user (CodexSandboxOffline), even with
+        # HOME set, so a rewritten command would not run at all.
+        return (
+            "off (on Windows, Codex runs commands as a separate user where RTK cannot find "
+            "its settings)"
+        )
     if rtk.rtk_command() is None:
         return "off (rtk not found; install it from github.com/rtk-ai/rtk to use it)"
     if "rtk" in active_savers():
