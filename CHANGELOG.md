@@ -40,7 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Codex: `$tokenops:saver` and the doctor warn when Codex skipped the TokenOps hooks in your last session.
   Codex runs plugin hooks only once you trust them, asks again after every plugin update, and still
   logs the skipped hooks as run, so saver mode said "on" while nothing ran (seen in the Codex VS Code
-  extension on Windows). The warning says to trust the hooks in `/hooks` and start a new chat.
+  extension on Windows). The warning says where to trust them (Settings > Hooks in VS Code and the Codex
+  app, `/hooks` in the terminal) and to start a new chat.
 - On Python 3.10, the plugins no longer skip log entries whose timestamp has a fraction that is not exactly
   3 or 6 digits long. In Claude Code this now also covers the doctor's prompt list and the resume guard,
   which parsed timestamps on their own (the guard stayed silent on such a timestamp).
