@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   skills, on the shared core. Cursor's logs hold no token counts, so its hooks record each turn's tokens
   in a local ledger and the doctor reads that: usage from the day you install it, parent agent only
   (ADR 0024). Plugin version 0.1.0.
+- Prices for Grok Build's own models: Composer 2 and 2.5, and Grok 4.3 to 4.7, with Cursor's fast-mode
+  and Grok 4.7 500K rates as their own rows. The Cursor doctor no longer prices them as Claude Sonnet 5.5,
+  and it prices their cache writes as plain input, since neither xAI nor Cursor charges extra for them.
+- `prices refresh` now takes xAI's Grok rows from LiteLLM's list too (LiteLLM reads them from xAI's own
+  API), so Grok 4.3 to 4.7 stay current. `prices status` and `prices refresh` name the shipped rows the
+  list does not have (Composer, Cursor's fast and 500K modes, a few others), which keep the plugin's date.
 
 ### Changed
 

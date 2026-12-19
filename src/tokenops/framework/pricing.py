@@ -50,6 +50,13 @@ PRICES_AS_OF = "2026-12-17"
 #: 2026-12-17), checked against OpenRouter's ``/api/v1/models``; Claude rows matched both.
 #: Gemini's implicit cache has no write premium; OpenAI bills cache writes at 1.25x input, like
 #: Anthropic's 5-minute cache. Gemini prompts over 200K tokens cost more and are not modelled.
+#: The Grok and Composer rows (Cursor, sold as Grok Build) are a one-time pull (2026-12-19) of the
+#: Grok Build models page, https://docs.grok.com/build/agents-window/models-and-pricing (updated
+#: 2026-11-23), whose Grok 4.6/4.7 rates match xAI's API list prices; grok-4.5's cache read and
+#: grok-4.3/4.20 are xAI's (via LiteLLM). ``-fast`` rows are Cursor's fast mode, which is not
+#: always 2x (Grok 4.5 fast output is 3x). ``-500k`` is Grok 4.7 past 256K input tokens. Composer 2
+#: is from Cursor's launch post; its cache-read rates are not on Cursor's pages (from a May 2026
+#: write-up). Neither xAI nor Cursor charges for cache writes.
 DEFAULT_RATES: dict[str, Rate] = {
     "gpt-4o-mini": Rate(input=150_000, output=600_000),
     "gpt-4o": Rate(input=2_500_000, output=10_000_000),
@@ -81,6 +88,20 @@ DEFAULT_RATES: dict[str, Rate] = {
     "gemini-3.5-flash-lite": Rate(input=300_000, output=2_500_000, cached=30_000),
     "gemini-3.1-pro-preview": Rate(input=2_000_000, output=12_000_000, cached=200_000),
     "gemini-3.1-flash-lite": Rate(input=250_000, output=1_500_000, cached=25_000),
+    "composer-2.5": Rate(input=500_000, output=2_500_000, cached=200_000),
+    "composer-2.5-fast": Rate(input=3_000_000, output=15_000_000, cached=500_000),
+    "composer-2": Rate(input=500_000, output=2_500_000, cached=200_000),
+    "composer-2-fast": Rate(input=1_500_000, output=7_500_000, cached=350_000),
+    "grok-4.7": Rate(input=2_000_000, output=6_000_000, cached=500_000),
+    "grok-4.7-fast": Rate(input=4_000_000, output=12_000_000, cached=1_000_000),
+    "grok-4.7-500k": Rate(input=4_000_000, output=12_000_000, cached=1_000_000),
+    "grok-4.7-500k-fast": Rate(input=6_000_000, output=18_000_000, cached=1_500_000),
+    "grok-4.6": Rate(input=2_000_000, output=6_000_000, cached=500_000),
+    "grok-4.6-fast": Rate(input=4_000_000, output=12_000_000, cached=1_000_000),
+    "grok-4.5": Rate(input=2_000_000, output=6_000_000, cached=300_000),
+    "grok-4.5-fast": Rate(input=4_000_000, output=18_000_000, cached=1_000_000),
+    "grok-4.3": Rate(input=1_250_000, output=2_500_000, cached=200_000),
+    "grok-4.20": Rate(input=1_250_000, output=2_500_000, cached=200_000),
     "claude-fable-5-2": Rate(input=8_000_000, output=40_000_000, cached=200_000),
     "claude-mythos-5-2": Rate(input=8_000_000, output=40_000_000, cached=200_000),
     "claude-fable-5-1": Rate(input=10_000_000, output=50_000_000, cached=250_000),

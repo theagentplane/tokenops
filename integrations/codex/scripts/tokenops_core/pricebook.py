@@ -21,8 +21,11 @@ SOURCE = (
     "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
 )
 FILE = "prices-refreshed.json"
-PROVIDERS = ("anthropic", "openai", "gemini", "vertex_ai-language-models")
-PREFIXES = ("claude-", "gpt-", "o3", "o4", "codex-", "gemini-")
+PROVIDERS = ("anthropic", "openai", "gemini", "vertex_ai-language-models", "xai")
+PREFIXES = ("claude-", "gpt-", "o3", "o4", "codex-", "gemini-", "grok-")
+#: LiteLLM keys some providers' rows by ``<provider>/<model>``; xAI's carry xAI's own API
+#: prices (their ``source`` is api.x.ai/v1/language-models), so we take them, minus the prefix.
+STRIP = {"xai": "xai/"}
 AUTO_AFTER_S = 86400
 FIRST_NUDGE, EVERY = 7, 15
 
@@ -30,10 +33,14 @@ FIRST_NUDGE, EVERY = 7, 15
 def _rows(data: dict) -> dict[str, dict[str, float]]:
     """LiteLLM entries (USD per token) to our rows (USD per million tokens)."""
     out: dict[str, dict[str, float]] = {}
-    for name, v in data.items():
-        if not isinstance(v, dict) or "/" in name or not name.startswith(PREFIXES):
+    for key, v in data.items():
+        if not isinstance(v, dict):
             continue
-        if v.get("litellm_provider") not in PROVIDERS or v.get("mode", "chat") != "chat":
+        provider = v.get("litellm_provider")
+        name = key.removeprefix(STRIP.get(str(provider), ""))
+        if "/" in name or not name.startswith(PREFIXES):
+            continue
+        if provider not in PROVIDERS or v.get("mode", "chat") != "chat":
             continue
         try:
             inp, outp = float(v["input_cost_per_token"]), float(v["output_cost_per_token"])
@@ -45,7 +52,7 @@ def _rows(data: dict) -> dict[str, dict[str, float]]:
             "output": round(outp * 1e6, 6),
             "cache_read": round((float(read) if read is not None else inp / 2) * 1e6, 6),
         }
-        if name not in out or v.get("litellm_provider") != "vertex_ai-language-models":
+        if name not in out or provider != "vertex_ai-language-models":
             out[name] = row
     return out
 
@@ -66,6 +73,19 @@ def refresh(timeout: float = 15.0) -> int:
 
 def refreshed_models() -> dict[str, dict[str, float]]:
     return settings.read_json(FILE).get("models") or {}
+
+
+def not_refreshed() -> list[str]:
+    """Shipped models the last refresh did not cover (e.g. Cursor's fast modes, Composer).
+
+    Their prices stay the plugin's own, dated ``BUNDLED_AS_OF``; a refresh does not update them.
+    """
+    refreshed = refreshed_models()
+    if not refreshed:
+        return []
+    from .prices import BUNDLED
+
+    return sorted(m for m in BUNDLED if m not in refreshed)
 
 
 def checked_at() -> float:
@@ -136,7 +156,7 @@ def command(action: str) -> str:
         except (OSError, ValueError) as e:
             return f"Could not refresh prices: {e}. The saved prices still work offline."
         reset_nudges_if_refreshed()
-        return f"Prices refreshed: {n} models from LiteLLM's public price list."
+        return f"Prices refreshed: {n} models from LiteLLM's public price list." + _stale_note()
     if action in ("auto on", "auto off"):
         config["prices_auto"] = action == "auto on"
         settings.save_config(config)
@@ -147,7 +167,20 @@ def command(action: str) -> str:
     return (
         f"Prices from {when} ({age_days()} days old, "
         f"{'refreshed by you' if fetched else 'shipped with the plugin'}).\n"
-        f"  Auto refresh: {auto}\n"
+        f"  Auto refresh: {auto}{_stale_note()}\n"
         f"  {cmd} refresh      fetch the latest list prices now\n"
         f"  {cmd} auto on      refresh when a day old (one request to GitHub)"
+    )
+
+
+def _stale_note() -> str:
+    """Name the shipped rows a refresh left alone, so their age is not hidden by the refresh."""
+    left = not_refreshed()
+    if not left:
+        return ""
+    from .prices import BUNDLED_AS_OF
+
+    return (
+        f"\n  Not in LiteLLM's list, so still the shipped prices from {BUNDLED_AS_OF}"
+        f" (update the plugin to refresh them): {', '.join(left)}"
     )

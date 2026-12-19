@@ -76,7 +76,57 @@ def test_model_names_match_the_price_table():
     assert model_id("claude-opus-5.5") == "claude-opus-5-5"
     assert model_id("claude-5-opus-high") == "claude-opus-5"
     assert model_id("gpt-6-sol") == "gpt-6-sol"
-    assert model_id("composer-2") == "composer-2"  # no price: priced at the default and flagged
+    assert model_id("composer-2") == "composer-2"
+    assert model_id("Composer-2-5-Fast") == "composer-2.5-fast"
+    assert model_id("cursor-composer-2-5") == "composer-2.5"
+    assert model_id("grok-4.7-high") == "grok-4.7"
+    assert model_id("grok-4-7-fast") == "grok-4.7-fast"
+    assert model_id("grok-4.7-fast-500k") == "grok-4.7-500k-fast"
+    assert model_id("muse-wonder") == "muse-wonder"  # no price: priced at the default and flagged
+
+
+@pytest.mark.parametrize(
+    "name, rate",
+    [
+        ("composer-2.5", (0.5, 0.2, 2.5)),
+        ("composer-2.5-fast", (3.0, 0.5, 15.0)),
+        ("grok-4.7", (2.0, 0.5, 6.0)),
+        ("grok-4.7-fast", (4.0, 1.0, 12.0)),
+        ("grok-4.7-500k-fast", (6.0, 1.5, 18.0)),
+        ("grok-4.5-fast", (4.0, 1.0, 18.0)),
+    ],
+)
+def test_grok_build_models_have_their_own_prices(name, rate):
+    from tokenops_core.prices import price_for
+    from tokenops_cursor.ledger import model_id
+
+    row, known = price_for(model_id(name))
+    assert known and (row["input"], row["cache_read"], row["output"]) == rate
+
+
+def test_grok_cache_writes_are_plain_input(monkeypatch):
+    from tokenops_core.prices import price_for
+    from tokenops_cursor import hooks, ledger
+
+    now = time.time()
+    _turn(
+        hooks,
+        monkeypatch,
+        now - 600,
+        "g1",
+        "hi",
+        50_000,
+        read=30_000,
+        write=10_000,
+        out=800,
+        model="grok-4.7",
+    )
+    monkeypatch.setattr(time, "time", lambda: now)
+    [c] = ledger.calls(ledger.read()["c1"])
+    rate, known = price_for("grok-4.7")
+    assert known and c.model == "grok-4.7"
+    want = (20_000 * rate["input"] + 30_000 * rate["cache_read"] + 800 * rate["output"]) / 1e6
+    assert c.cost == pytest.approx(want)
 
 
 def test_a_turn_is_counted_once_and_priced(monkeypatch):

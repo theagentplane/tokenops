@@ -94,6 +94,26 @@
    "output": 10.0,
    "cache_read": 0.1
   },
+  "composer-2": {
+   "input": 0.5,
+   "output": 2.5,
+   "cache_read": 0.2
+  },
+  "composer-2-fast": {
+   "input": 1.5,
+   "output": 7.5,
+   "cache_read": 0.35
+  },
+  "composer-2.5": {
+   "input": 0.5,
+   "output": 2.5,
+   "cache_read": 0.2
+  },
+  "composer-2.5-fast": {
+   "input": 3.0,
+   "output": 15.0,
+   "cache_read": 0.5
+  },
   "gemini-3.1-flash-lite": {
    "input": 0.25,
    "output": 1.5,
@@ -233,6 +253,56 @@
    "input": 8.0,
    "output": 40.0,
    "cache_read": 0.4
+  },
+  "grok-4.20": {
+   "input": 1.25,
+   "output": 2.5,
+   "cache_read": 0.2
+  },
+  "grok-4.3": {
+   "input": 1.25,
+   "output": 2.5,
+   "cache_read": 0.2
+  },
+  "grok-4.5": {
+   "input": 2.0,
+   "output": 6.0,
+   "cache_read": 0.3
+  },
+  "grok-4.5-fast": {
+   "input": 4.0,
+   "output": 18.0,
+   "cache_read": 1.0
+  },
+  "grok-4.6": {
+   "input": 2.0,
+   "output": 6.0,
+   "cache_read": 0.5
+  },
+  "grok-4.6-fast": {
+   "input": 4.0,
+   "output": 12.0,
+   "cache_read": 1.0
+  },
+  "grok-4.7": {
+   "input": 2.0,
+   "output": 6.0,
+   "cache_read": 0.5
+  },
+  "grok-4.7-500k": {
+   "input": 4.0,
+   "output": 12.0,
+   "cache_read": 1.0
+  },
+  "grok-4.7-500k-fast": {
+   "input": 6.0,
+   "output": 18.0,
+   "cache_read": 1.5
+  },
+  "grok-4.7-fast": {
+   "input": 4.0,
+   "output": 12.0,
+   "cache_read": 1.0
   }
  }
 }

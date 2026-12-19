@@ -55,8 +55,8 @@ shows it (one short model turn). From a terminal, `bin/tokenops doctor` in this 
 `bin\tokenops.cmd doctor` on Windows) prints the same report.
 
 Dollars are API list prices for the model each turn used. Cursor bills its own rates against your
-plan, so read them as where usage goes. Models TokenOps has no price for (Cursor's Composer and Grok
-models, for now) are priced as Claude Sonnet 5.5 and flagged.
+plan, so read them as where usage goes. Composer and Grok models, fast mode included, use the rates on
+Grok Build's models page. Models TokenOps has no price for are priced as Claude Sonnet 5.5 and flagged.
 
 ## Saver mode
 
