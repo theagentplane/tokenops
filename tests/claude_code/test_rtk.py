@@ -64,3 +64,56 @@ def test_stays_off_when_saver_mode_is_off_rtk_is_missing_or_rtk_has_its_own_hook
     hooks.write_text('{"hooks": {"PreToolUse": [{"command": "rtk hook claude"}]}}')
     assert rtk.status().startswith("off (RTK's own hook")
     assert rtk.pre_tool_use(_bash("git status")) is None
+
+
+def _big_bash(stdout, **response):
+    return {**_bash("git log --stat -n 200"), "tool_response": {"stdout": stdout, **response}}
+
+
+def _saved_tokens():
+    from tokenops_core import governor
+
+    return governor.saved()["tokens"]
+
+
+def test_trims_a_large_bash_result_that_claude_code_shows_inline():
+    settings.save_config({"saver": True, "savers": {"trim": "on"}})
+    out = rtk.post_tool_use(_big_bash("commit line\n" * 2_400))  # 28,800 chars, under 30,000
+    trimmed = out["hookSpecificOutput"]["updatedToolOutput"]["stdout"]
+    assert "TokenOps trimmed this output" in trimmed
+    assert _saved_tokens() > 0
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        # Claude Code saved a 217 KB log to a file and kept a 30,000-char copy for the hook.
+        {"persistedOutputPath": "/tmp/tool-results/b1.txt", "persistedOutputSize": 217_000},
+        {},  # the same copy without the persisted fields: its size alone says so
+    ],
+)
+def test_counts_no_saving_on_output_claude_code_saved_to_a_file(response):
+    settings.save_config({"saver": True, "savers": {"trim": "on"}})
+    stdout = ("x" * 99 + "\n") * 300  # 30,000 chars: Claude Code's inline limit
+    assert rtk.post_tool_use(_big_bash(stdout, **response)) is None
+    assert _saved_tokens() == 0
+
+
+def test_a_file_saved_result_over_two_hundred_kb_is_left_alone():
+    settings.save_config({"saver": True, "savers": {"trim": "on"}})
+    stdout = "y" * 217_000
+    payload = _big_bash(stdout, persistedOutputPath="/tmp/r.txt", persistedOutputSize=217_000)
+    assert rtk.post_tool_use(payload) is None
+    assert _saved_tokens() == 0
+
+
+def test_follows_the_users_inline_limit(tmp_path):
+    settings.save_config({"saver": True, "savers": {"trim": "on"}})
+    claude = tmp_path / "claude"
+    claude.mkdir(exist_ok=True)
+    (claude / "settings.json").write_text('{"bashOutputMaxChars": 100000}', encoding="utf-8")
+    assert rtk.inline_chars() == 100_000
+    out = rtk.post_tool_use(_big_bash("commit line\n" * 5_000))  # 60,000 chars, now inline
+    assert "updatedToolOutput" in out["hookSpecificOutput"]
+    (claude / "settings.json").write_text('{"bashOutputMaxChars": 1}', encoding="utf-8")
+    assert rtk.inline_chars() == 4_000  # Claude Code clamps it
