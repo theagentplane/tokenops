@@ -69,8 +69,8 @@ def silent_note(now: float | None = None) -> str:
     return (
         "Warning: Codex did not run the TokenOps hooks in your last session, so saver mode did "
         "nothing there. Codex runs plugin hooks only after you trust them, and asks again after "
-        "each plugin update. Type /hooks in Codex (in the app or IDE: Review hooks, or "
-        "Settings > Hooks), trust the TokenOps hooks, then start a new chat."
+        "each plugin update. In VS Code or the Codex app: Settings > Hooks, then trust TokenOps. "
+        "In the Codex terminal: /hooks. Then start a new chat."
     )
 
 

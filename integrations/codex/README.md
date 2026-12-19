@@ -50,8 +50,11 @@ Codex plugins ship skills, not slash commands, so the commands are skills (`$nam
 3.9+; nothing to `pip install`. From a terminal, `python scripts/tokenops_cli.py doctor` in this
 folder runs the same report.
 
-**Windows:** Codex's sandbox cannot start the Microsoft Store `python` alias. Approve running the
-skill's command outside the sandbox when Codex asks, or install Python from python.org.
+**Sandbox:** the skills that change something (`saver on`, `off`, `set`, `cap`, `trim`, `prices` and
+`send-diagnostics`) save to `~/.tokenops/codex`, which Codex's sandbox cannot write, so Codex asks to
+run them outside the sandbox. Approve it. The skills call the CLI by its full path, so they work
+from any folder. On Windows the sandbox also cannot start the Microsoft Store `python` alias, so
+install Python from python.org if Codex says Python is missing.
 
 ## Saver mode
 
@@ -72,9 +75,13 @@ skill's command outside the sandbox when Codex asks, or install Python from pyth
 - **Loop guard.** When Codex repeats a call that keeps returning the same thing it is told so, then
   its turn is stopped.
 
-**Codex asks you to trust plugin hooks.** Installing the plugin does not run its hooks: open
-`/hooks` in Codex (in the app or the VS Code extension: Review hooks, or Settings > Hooks) and trust
-TokenOps' four hooks. Codex asks again after every plugin update, even when the hooks themselves are
+**Codex asks you to trust plugin hooks.** Installing the plugin does not run its hooks until
+you trust all four:
+
+- **VS Code extension or Codex app:** open Codex's Settings > Hooks, then trust TokenOps.
+- **Codex terminal:** type `/hooks`. This command is only in the terminal.
+
+Then start a new chat. Codex asks again after every plugin update, even when the hooks themselves are
 the same, and until then skips them without an error. `$tokenops:saver status` and the doctor warn
 when your last Codex session ran without them. Plugins with hooks are not listed in the public
 Codex plugin directory, which is why the install uses this repository's marketplace.

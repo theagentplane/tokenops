@@ -109,8 +109,6 @@ def main(
 ) -> None:
     """``hooks_note``: why the agent did not run the saver's hooks lately, or '' (saver and doctor
     show it, so saver mode never looks on while nothing runs)."""
-    from . import governor
-
     argv = sys.argv[1:] if argv is None else list(argv)
     if not argv or argv[0].isdigit() or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
         argv = ["doctor", *argv]  # `tokenops` on its own runs the doctor
@@ -146,6 +144,33 @@ def main(
     send = sub.add_parser("send-diagnostics", help="start <days>d, stop, review, send, discard")
     send.add_argument("action", nargs="*", default=["status"])
     a = ap.parse_args(argv)
+    try:
+        _run(a, diagnose, tools, session_usage, in_plugin, hooks_note)
+    except OSError as e:  # a sandbox (Codex) or a read-only home: one line, not a traceback
+        print(not_saved(e), file=sys.stderr)
+        sys.exit(1)
+
+
+def not_saved(e: OSError) -> str:
+    """One line on a file TokenOps could not write, and what to do about it."""
+    where = e.filename or settings.data_key()
+    why = e.strerror or type(e).__name__
+    return (
+        f"TokenOps could not write {where} ({why}). If your agent runs commands in a sandbox, "
+        "run this command again outside the sandbox."
+    )
+
+
+def _run(
+    a: argparse.Namespace,
+    diagnose: Callable[[int, int], Diagnosis],
+    tools: Callable[[], dict[str, str]],
+    session_usage: Callable[[str], evaluate.Session | None],
+    in_plugin: bool,
+    hooks_note: Callable[[], str],
+) -> None:
+    from . import governor
+
     if a.cmd == "send-diagnostics":
         print(diagnostics.command(a.action, diagnose, session_usage, tools))
         return
