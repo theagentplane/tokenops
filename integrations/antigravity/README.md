@@ -5,7 +5,12 @@ says why, and what to change. Read from your own `agy` transcripts, on your mach
 without a model call, so it uses none of your quota. Same engine as
 [TokenOps for Claude Code](../claude-code/README.md).
 
-**Works in:** the Antigravity CLI (`agy`), in a terminal. IDE and app surfaces are not tested yet.
+**Works in:** the Antigravity CLI (`agy`), the Antigravity App (2.42) and the Antigravity IDE (2.10),
+tested on Windows. All three load plugins from `~/.gemini/config/plugins`, so one install covers them,
+and all three run the plugin's hooks. The doctor reads the CLI's chats (`~/.gemini/antigravity-cli`)
+and the App's and IDE's (`~/.gemini/antigravity`) together; a prompt from the App or IDE is labelled
+with its workspace folder, or `app/ide`. In the App and IDE, picking `/doctor` from the menu works as
+well as typing `/tokenops:doctor`.
 
 ```
 /tokenops:doctor
@@ -26,8 +31,8 @@ without a model call, so it uses none of your quota. Same engine as
 agy plugin install https://github.com/theagentplane/tokenops/tree/main/integrations/antigravity
 ```
 
-Run it in a terminal, not inside an agy session: agy loads plugin hooks when it starts, so restart any
-open agy. To update, run the same command again. (Or, from a clone: `agy plugin install integrations/antigravity`.) Then, in Antigravity:
+Run it in a terminal, not inside an agy session: agy, the App and the IDE load plugin hooks when they
+start, so restart any that are open. To update, run the same command again. (Or, from a clone: `agy plugin install integrations/antigravity`.) Then, in Antigravity:
 
 | Command | What it does |
 |---|---|

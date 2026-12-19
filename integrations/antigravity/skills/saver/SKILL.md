@@ -7,6 +7,7 @@ disable-model-invocation: true
 Usage: `/tokenops:saver on|off|status`, `/tokenops:saver cap <dollars> [day|session]`, `/tokenops:saver cap off`, `/tokenops:saver set <saver> on|off|ab`
 
 TokenOps answers this command in its PreInvocation hook, so it normally never reaches you. If you
-are reading it, the hook did not run. Do not run any tools. Tell the user in two sentences that
-the TokenOps plugin's hooks did not run: if the plugin was installed during this session, restart agy;
-otherwise `agy plugin list` shows whether the plugin is enabled.
+are reading it, the hook did not answer it. Do not run any tools. Tell the user in two sentences
+that TokenOps did not answer: restart Antigravity (or agy) if the plugin was installed or updated
+since it started, and update the plugin if it is older than 0.6.0; otherwise check that the
+TokenOps plugin is enabled (`agy plugin list`, or the App's Plugins page).

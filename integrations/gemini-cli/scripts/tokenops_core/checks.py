@@ -22,6 +22,7 @@ Dollars are re-priced from the same price table (ADR 0009).
 from __future__ import annotations
 
 import os
+import re
 import statistics
 from collections import defaultdict
 from dataclasses import dataclass
@@ -67,9 +68,26 @@ class CacheLifetime:
     premium_5m_to_1h: float  # what the 5-minute writes would have cost extra at 1 hour
 
 
+# Log files whose name is the same in every session: the session is named by a folder above them
+# (Antigravity: brain/<id>/.system_generated/logs/transcript_full.jsonl).
+_SHARED_NAMES = {"transcript_full", "transcript"}
+_SKIP_DIRS = {"logs", ".system_generated"}
+
+
+def _session_name(session: str) -> str:
+    """The log file's name, or its session folder's when the file name is the same in every
+    session."""
+    parts = [p for p in re.split(r"[\\/]", session) if p]
+    stem = os.path.splitext(parts[-1])[0] if parts else ""
+    if stem in _SHARED_NAMES:
+        folders = [p for p in parts[:-1] if p not in _SKIP_DIRS]
+        stem = folders[-1] if folders else stem
+    return stem
+
+
 def short_id(session: str) -> str:
-    """The last 8 characters of the log file's name: unique enough, and safe to show."""
-    stem = os.path.splitext(os.path.basename(session.rstrip("\\/")))[0]
+    """The last 8 characters of the session's name: unique enough, and safe to show."""
+    stem = _session_name(session)
     return stem[-8:] or stem
 
 
@@ -106,7 +124,7 @@ def pick(prompts: list[Prompt], key: str) -> list[Prompt]:
         newest = max(prompts, key=lambda p: max(c.ts for c in p.calls))
         return [p for p in prompts if p.session == newest.session]
     sessions = {p.session for p in prompts}
-    stem = {s: os.path.splitext(os.path.basename(s.rstrip("\\/")))[0] for s in sessions}
+    stem = {s: _session_name(s) for s in sessions}
     match = [s for s in sessions if stem[s].endswith(key) or stem[s].startswith(key)]
     return [p for p in prompts if p.session in match] if len(match) == 1 else []
 

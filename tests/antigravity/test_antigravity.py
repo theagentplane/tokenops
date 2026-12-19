@@ -183,3 +183,106 @@ def test_manifest_skills_and_hooks():
     for name in ("doctor", "saver", "saver-eval", "prices", "send-diagnostics"):
         skill = (PLUGIN / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
         assert f"name: {name}" in skill and "disable-model-invocation: true" in skill
+
+
+def _app_message(text: str, plugin: str = "tokenops", skill: str = "doctor") -> str:
+    """How the Antigravity App and IDE (2.42 / 2.10) save a skill picked from the menu."""
+    path = f"C:\\Users\\u\\.gemini\\config\\plugins\\{plugin}\\skills\\{skill}\\SKILL.md"
+    return (
+        f"<USER_REQUEST>\n{text} \n</USER_REQUEST>\n<ADDITIONAL_METADATA>\n"
+        f"/{skill} is a [Slash Command]:\n<SKILL>The user requested you read and use the "
+        f'"{skill}" skill. The path to the skill file is:\n{path}</SKILL>\n</ADDITIONAL_METADATA>'
+    )
+
+
+def test_app_and_ide_send_a_picked_skill_as_a_bare_slash_command(tmp_path):
+    from tokenops_agy import hooks
+
+    _transcript(
+        tmp_path, [_typed("2026-12-16T10:00:00Z", "hi"), _reply("2026-12-16T10:00:05Z", 1, 9000, 0)]
+    )
+    status = hooks.pre_invocation({"invocationNum": 0, "lastUserInput": "/tokenops:saver status"})
+    # the typed text alone, and the whole message with the skill path, both work
+    assert hooks.pre_invocation({"invocationNum": 0, "lastUserInput": "/saver status "}) == status
+    full = _app_message("/saver status", skill="saver")
+    assert hooks.pre_invocation({"invocationNum": 0, "lastUserInput": full}) == status
+    # another plugin's /doctor is left alone
+    other = _app_message("/doctor", plugin="lint-kit")
+    assert hooks.pre_invocation({"invocationNum": 0, "lastUserInput": other}) is None
+    skills = tmp_path / ".gemini" / "config" / "plugins" / "lint-kit" / "skills" / "doctor"
+    skills.mkdir(parents=True)
+    assert hooks.pre_invocation({"invocationNum": 0, "lastUserInput": "/doctor"}) is None
+    assert hooks.pre_invocation({"invocationNum": 0, "lastUserInput": "/saver status"}) == status
+    assert hooks.pre_invocation({"invocationNum": 0, "lastUserInput": "/nope"}) is None
+
+
+def test_doctor_reads_app_and_ide_chats_with_their_workspace(tmp_path):
+    import sqlite3
+
+    import tokenops_cli
+
+    _transcript(
+        tmp_path,
+        [_typed("2026-12-16T10:00:00Z", "cli prompt"), _reply("2026-12-16T10:00:05Z", 1, 9000, 0)],
+    )
+    app = tmp_path / ".gemini" / "antigravity"
+    logs = app / "brain" / "a1" / ".system_generated" / "logs"
+    logs.mkdir(parents=True)
+    steps = [
+        _typed("2026-12-16T11:00:00Z", "app prompt"),
+        _reply("2026-12-16T11:00:05Z", 1, 15_000, 0),
+        _typed("2026-12-16T11:10:00Z", "unnamed prompt"),
+    ]
+    (logs / "transcript_full.jsonl").write_text(
+        "".join(json.dumps(s) + "\n" for s in steps), encoding="utf-8"
+    )
+    other = app / "brain" / "a2" / ".system_generated" / "logs"
+    other.mkdir(parents=True)
+    (other / "transcript_full.jsonl").write_text(
+        json.dumps(_typed("2026-12-16T12:00:00Z", "no workspace"))
+        + "\n"
+        + json.dumps(_reply("2026-12-16T12:00:05Z", 1, 4_000, 0))
+        + "\n",
+        encoding="utf-8",
+    )
+    con = sqlite3.connect(app / "conversation_summaries.db")
+    con.execute("CREATE TABLE conversation_summaries (conversation_id TEXT, workspace_uris TEXT)")
+    con.execute(
+        "INSERT INTO conversation_summaries VALUES (?, ?)",
+        ("a1", json.dumps(["file:///c%3A/Users/u/my%20shop"])),
+    )
+    con.commit()
+    con.close()
+    d = tokenops_cli.diagnose(36500, 3)
+    by_text = {p.text: p.project for p in d.prompts}
+    assert by_text["cli prompt"] == "shop"
+    assert by_text["app prompt"] == "my shop"
+    assert by_text["no workspace"] == "app/ide"
+
+
+def test_session_id_comes_from_the_conversation_folder():
+    from tokenops_core.checks import short_id
+
+    path = "C:\\u\\.gemini\\antigravity\\brain\\cf605518-4f34-47d7-b261-b96dce0586a4"
+    assert short_id(path + "\\.system_generated\\logs\\transcript_full.jsonl") == "ce0586a4"
+    assert short_id("/h/.codex/sessions/rollout-2026-abcdef12.jsonl") == "abcdef12"
+
+
+def test_doctor_session_finds_an_antigravity_conversation(tmp_path):
+    import tokenops_cli
+    from tokenops_core.checks import pick, short_id
+
+    _transcript(
+        tmp_path,
+        [_typed("2026-12-16T10:00:00Z", "one"), _reply("2026-12-16T10:00:05Z", 1, 9000, 0)],
+        conversation="aaaa1111-0000-0000-0000-00000000c001",
+    )
+    _transcript(
+        tmp_path,
+        [_typed("2026-12-16T11:00:00Z", "two"), _reply("2026-12-16T11:00:05Z", 1, 9000, 0)],
+        conversation="bbbb2222-0000-0000-0000-00000000c002",
+    )
+    d = tokenops_cli.diagnose(36500, 3)
+    ids = {short_id(p.session) for p in d.prompts}
+    assert ids == {"0000c001", "0000c002"}
+    assert [p.text for p in pick(d.prompts, "0000c002")] == ["two"]
