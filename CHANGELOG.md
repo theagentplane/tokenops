@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The resume guard, in every agent, no longer holds a message no person typed, which nobody
+  would send again, so its work never started: a brief or relay another program sent (also over
+  Remote Control), a background task reporting back, a cloud session, or a headless (`-p`) or Agent
+  SDK run. Set `TOKENOPS_AUTOMATED=1` for a scheduler or CI job the guard cannot tell apart.
 - On Python 3.10, the plugins no longer skip log entries whose timestamp has a fraction that is not exactly
   3 or 6 digits long.
 

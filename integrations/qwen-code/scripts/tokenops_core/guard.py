@@ -6,17 +6,51 @@ input price instead of the cache-read price (OpenAI, Gemini). The guard holds th
 says what it will cost and offers cheaper ways on. Sending it again goes through, so it never
 traps anyone. Each surface finds the last response (``last``) and turns the reason into its own
 hook answer.
+
+Only a person can send a message again, so the guard never holds one that no person typed
+(``automated``): a brief or relay another program sent, a background task reporting back, a
+cloud session, a headless or SDK run. Held, such a message would never run.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import time
 
 from . import settings, surface
 from .prices import CACHE_WRITE_1H, CACHE_WRITE_5M, price_for
 
 MIN_CONTEXT_TOKENS = int(os.environ.get("TOKENOPS_GUARD_MIN_TOKENS", "50000"))
+
+#: Set when a session has no person at a keyboard: Claude Code sets ``CLAUDE_CODE_REMOTE`` in a
+#: cloud session; ``TOKENOPS_AUTOMATED`` lets a scheduler or CI job say so for any agent. Remote
+#: Control is not one of them: a person typing there can send again, and briefs another program
+#: sends arrive tagged, which ``automated`` reads from the prompt.
+AUTOMATED_ENV = ("TOKENOPS_AUTOMATED", "CLAUDE_CODE_REMOTE")
+#: Claude Code entrypoints with no terminal to type in: ``-p`` and the Agent SDK (``sdk-cli``,
+#: ``sdk-ts``, ``sdk-py``), and claude.ai's cloud sessions (``remote``, ``remote_projects``).
+AUTOMATED_ENTRYPOINTS = ("sdk", "remote")
+_TAG = re.compile(r"<([a-z][\w-]*)\b[^>]*>.*?</\1>", re.S)
+#: Blocks an agent adds to a message a person typed; any other tag makes a turn of its own, as
+#: the Claude Code doctor reads it: a background task's report, a wake, a relay, a teammate.
+_ADDED_TAGS = {
+    *("system-reminder", "user-prompt-submit-hook"),
+    *("command-name", "command-message", "command-args"),
+    *("local-command-stdout", "local-command-stderr", "local-command-caveat"),
+}
+
+
+def automated(prompt: str = "", env: dict | None = None) -> bool:
+    """Whether no person typed this message, so nobody could send it again once held."""
+    env = os.environ if env is None else env
+    if any(env.get(k, "").strip().lower() not in ("", "0", "false") for k in AUTOMATED_ENV):
+        return True
+    if env.get("CLAUDE_CODE_ENTRYPOINT", "").lower().startswith(AUTOMATED_ENTRYPOINTS):
+        return True
+    # Nothing but tagged blocks, one of them not an agent's add-on: a program wrote it.
+    tags = [m.group(1) for m in _TAG.finditer(prompt)]
+    return not _TAG.sub("", prompt).strip() and any(t not in _ADDED_TAGS for t in tags)
 
 
 def hold(last: dict | None, session_id: str, now: float | None = None) -> str | None:
