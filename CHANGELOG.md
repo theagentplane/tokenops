@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Claude Code: the output trim no longer counts a saving on a Bash result that Claude Code saved to a
+  file. Past its inline limit (30,000 characters, or `bashOutputMaxChars`), Claude Code shows the model
+  only a short preview, so TokenOps now leaves that result alone and records nothing.
 - On Python 3.10, the plugins no longer skip log entries whose timestamp has a fraction that is not exactly
   3 or 6 digits long.
 

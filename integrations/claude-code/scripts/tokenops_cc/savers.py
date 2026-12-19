@@ -19,14 +19,14 @@ KNOWN = {
 }
 
 
-def _read(p: Path) -> dict:
+def read(p: Path) -> dict:
     try:
         return json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
 
-def _settings_files(cwd: str | None) -> list[Path]:
+def settings_files(cwd: str | None) -> list[Path]:
     home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     files = [home / "settings.json", home / "settings.local.json"]
     if cwd:
@@ -39,8 +39,8 @@ def _settings_files(cwd: str | None) -> list[Path]:
 
 def detect(cwd: str | None = None) -> list[str]:
     blob = ""
-    for f in _settings_files(cwd):
-        s = _read(f)
+    for f in settings_files(cwd):
+        s = read(f)
         if not s:
             continue
         enabled = s.get("enabledPlugins") or {}

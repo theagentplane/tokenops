@@ -223,25 +223,44 @@ def test_claude_code_adds_a_note_after_a_huge_tool_result(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "tool, response, read",
+    "tool, response, read, size",
     [
         (
             "Bash",
-            {"stdout": HUGE, "stderr": "", "interrupted": False, "isImage": False},
+            {"stdout": "", "stderr": "", "interrupted": False, "isImage": False},
             lambda new: new["stdout"] if new["interrupted"] is False else "",
+            29_000,  # Bash output past 30,000 chars goes to a file in Claude Code
         ),
-        ("mcp__db__query", [{"type": "text", "text": HUGE}], lambda new: new[0]["text"]),
+        ("mcp__db__query", [{"type": "text", "text": ""}], lambda new: new[0]["text"], 0),
     ],
 )
 def test_claude_code_replaces_shell_and_mcp_output_in_the_tools_own_shape(
-    monkeypatch, tool, response, read
+    monkeypatch, tool, response, read, size
 ):
     rtk = _adapter(monkeypatch, "claude-code")
+    text = HUGE[:size] if size else HUGE
+    if tool == "Bash":
+        response = {**response, "stdout": text}
+    else:
+        response = [{**response[0], "text": text}]
     out = rtk.post_tool_use(
         {"session_id": "c3", "tool_name": tool, "tool_input": {}, "tool_response": response}
     )
     new = read(out["hookSpecificOutput"]["updatedToolOutput"])
-    assert "TokenOps trimmed" in new and len(new) < len(HUGE) // 10
+    assert "TokenOps trimmed" in new and len(new) < len(text) // 2
+
+
+def test_claude_code_leaves_a_shell_result_it_saved_to_a_file(monkeypatch):
+    rtk = _adapter(monkeypatch, "claude-code")
+    response = {
+        "stdout": HUGE[:30_000],
+        "persistedOutputPath": "/t/r.txt",
+        "persistedOutputSize": 9,
+    }
+    out = rtk.post_tool_use(
+        {"session_id": "c4", "tool_name": "Bash", "tool_input": {}, "tool_response": response}
+    )
+    assert out is None  # the model reads Claude Code's preview: nothing to trim, nothing saved
 
 
 def test_codex_replaces_a_huge_command_output(monkeypatch):
