@@ -239,13 +239,19 @@ PyPI name is `agent-tokenops`; the import is `tokenops`. Extras:
 
 TokenOps is not a gateway or a tracing dashboard. It governs the **run**, a full agent workflow, and sits alongside the tools you already use for routing and observability.
 
-| | TokenOps | LiteLLM / Portkey / AI Gateway | Langfuse |
-|---|:---:|:---:|:---:|
-| Primary focus | Run | Request | Trace |
-| Multi-agent workflow as one unit | Yes | No | Partial |
-| Budget enforcement in-path | Yes | Yes | No |
-| Steer next call (mutate / inject) | Yes | Partial | No |
-| Shared ledger across processes | Yes | — | — |
+| | TokenOps | LiteLLM proxy | Helicone | LangSmith | Langfuse |
+|---|:---:|:---:|:---:|:---:|:---:|
+| What it scopes to | **Run** (one agent task) | Request, per key / user / team | Request, per user / segment | Trace | Trace |
+| Multi-agent workflow as one budget | **Yes** | No | No (sessions are observed only) | No (observed only) | No (observed only) |
+| Stops spend before the call | Yes | Yes (key / team budgets) | Yes (cost rate limits) | No | No |
+| Steers the next call (model, output cap, injected guidance) | Yes | Routing and fallbacks | Fallbacks | No | No |
+| One budget shared across processes | Yes (control plane) | Per key, not per run | Per user, not per run | No | No |
+| Needs a proxy in the request path | No, in-process | Yes | Yes | No | No |
+
+**Where they are better:** LiteLLM routes to 100+ providers; Helicone gives you caching and a
+dashboard with a one-line base-URL change; LangSmith and Langfuse are far deeper for tracing,
+evals and prompt management. TokenOps is for one thing they do not do: a budget for a **whole
+run**, across every agent and process in it, checked before each call. Use it alongside them.
 
 What this does **not** do: replace your LLM gateway, replace [Chronicle](https://github.com/theagentplane/chronicle)'s record-and-replay, or host a SaaS control plane for you.
 
