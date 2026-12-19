@@ -78,3 +78,14 @@ def test_hook_fails_open_on_bad_input():
         timeout=30,
     )
     assert (r.returncode, r.stdout) == (0, "")
+
+
+def test_reads_timestamps_with_any_number_of_fraction_digits(tmp_path):
+    # Python 3.10's fromisoformat reads only 3 or 6 fraction digits; the guard must not go quiet.
+    for ts in (
+        "2026-11-26T10:00:00.5Z",
+        "2026-11-26T10:00:00.1234Z",
+        "2026-11-26T10:00:00.123456789Z",
+    ):
+        out = guard.check(_transcript(tmp_path, ts=ts), now=T0 + 2 * 3600)
+        assert out and out["decision"] == "block", ts

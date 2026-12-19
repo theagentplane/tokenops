@@ -31,10 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - On Python 3.10, the plugins no longer skip log entries whose timestamp has a fraction that is not exactly
-  3 or 6 digits long.
-
-### Fixed
-
+  3 or 6 digits long. In Claude Code this now also covers the doctor's prompt list and the resume guard,
+  which parsed timestamps on their own (the guard stayed silent on such a timestamp).
 - The doctor names a project from a Windows path on any OS (it showed the whole path on macOS and Linux).
 - Hooks read a payload that starts with a UTF-8 byte-order mark (Windows PowerShell 5.1 adds one when it
   pipes text); before, every hook silently did nothing on such input.

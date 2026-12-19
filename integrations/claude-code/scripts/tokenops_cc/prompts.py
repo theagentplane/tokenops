@@ -9,7 +9,6 @@ pricing, causes and report lines are the shared core's (``tokenops_core.calls``)
 from __future__ import annotations
 
 import bisect
-import datetime as dt
 import glob
 import json
 import os
@@ -17,6 +16,7 @@ import re
 import time
 
 from tokenops_core.calls import Call, Prompt, new_call, prompt_lines, rank
+from tokenops_core.sessions import epoch
 
 _NOISE = ("<", "Caveat:", "This session is being continued", "[Request interrupted")
 _TAG = re.compile(r"<([a-z][\w-]*)\b[^>]*>.*?</\1>", re.S)
@@ -30,13 +30,6 @@ _ADDED = {
     "command-args",
     "user-prompt-submit-hook",
 }
-
-
-def _epoch(ts: str | None) -> float | None:
-    try:
-        return dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp() if ts else None
-    except ValueError:
-        return None
 
 
 def _typed_text(o: dict) -> str | None:
@@ -89,7 +82,7 @@ def _calls(path: str, seen: set[str], sub: bool) -> tuple[list, str | None]:
             cwd = cwd or o.get("cwd")
             typed = None if sub else _typed_text(o)
             if typed is not None:
-                prompts.append((_epoch(o.get("timestamp")), typed))
+                prompts.append((epoch(o.get("timestamp")), typed))
                 continue
             m = o.get("message") or {}
             mid, usage = m.get("id"), m.get("usage")
@@ -104,7 +97,7 @@ def _calls(path: str, seen: set[str], sub: bool) -> tuple[list, str | None]:
     out, prev = [], None
     for mid in order:
         ts_raw, model, usage, i = found[mid]
-        t = _epoch(ts_raw)
+        t = epoch(ts_raw)
         if t is None:
             continue
         gap = t - prev if prev else None

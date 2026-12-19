@@ -8,12 +8,12 @@ offers cheaper ways on. Sending it again goes through, so it never traps anyone.
 
 from __future__ import annotations
 
-import datetime as dt
 import json
 import os
 
 from tokenops_core import governor
 from tokenops_core.governor import Can, Event
+from tokenops_core.sessions import epoch
 
 TAIL_BYTES = 4_000_000
 
@@ -42,9 +42,8 @@ def last_response(transcript_path: str) -> dict | None:
             usage.get(k) or 0
             for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
         )
-        try:
-            ts = dt.datetime.fromisoformat(o["timestamp"].replace("Z", "+00:00")).timestamp()
-        except (KeyError, ValueError):
+        ts = epoch(o.get("timestamp"))
+        if ts is None:
             return None
         # The cache this session writes to: 5 minutes only when the last write was a 5m write.
         five_min = (cc.get("ephemeral_5m_input_tokens") or 0) > 0 and not cc.get(

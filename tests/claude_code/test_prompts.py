@@ -137,3 +137,15 @@ def test_a_turn_another_program_started_is_its_own_prompt(tmp_path):
     _, prompts = find(str(tmp_path), days=7)
     assert [p.text for p in prompts] == ["(automated: wake)", "(automated: wake)"]
     assert [len(p.calls) for p in prompts] == [2, 1]  # the reminder is not a turn
+
+
+def test_reads_timestamps_with_any_number_of_fraction_digits(tmp_path):
+    # Python 3.10's fromisoformat reads only 3 or 6 fraction digits; such calls must still count.
+    lines = _break_session()
+    for i, frac in enumerate(("5", "12", "1234", "123456789")):
+        line = lines[[1, 2, 4, 5][i]]
+        line["timestamp"] = line["timestamp"].replace("Z", f".{frac}Z")
+    _session(tmp_path / "p" / "s.jsonl", lines)
+    worst, prompts = find(str(tmp_path), days=7, top=2)
+    assert [len(p.calls) for p in prompts] == [2, 2]
+    assert worst[0].cause == "CACHE EXPIRED"
