@@ -33,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Claude Code: the output trim no longer counts a saving on a Bash result that Claude Code saved to a
   file. Past its inline limit (30,000 characters, or `bashOutputMaxChars`), Claude Code shows the model
   only a short preview, so TokenOps now leaves that result alone and records nothing.
+- Codex: `$tokenops:saver` and the doctor warn when Codex skipped the TokenOps hooks in your last session.
+  Codex runs plugin hooks only once you trust them, asks again after every plugin update, and still
+  logs the skipped hooks as run, so saver mode said "on" while nothing ran (seen in the Codex VS Code
+  extension on Windows). The warning says to trust the hooks in `/hooks` and start a new chat.
 - On Python 3.10, the plugins no longer skip log entries whose timestamp has a fraction that is not exactly
   3 or 6 digits long.
 

@@ -61,7 +61,12 @@ def _set(words: list[str], config: dict) -> str:
     )
 
 
-def saver_mode(action: str | list[str], tools: Callable[[], dict[str, str]]) -> str:
+def saver_mode(
+    action: str | list[str],
+    tools: Callable[[], dict[str, str]],
+    hooks_note: Callable[[], str] = lambda: "",
+) -> str:
+    """``hooks_note``: why the agent did not run the saver's hooks lately, or ''."""
     from . import governor, surface
 
     words = action.split() if isinstance(action, str) else list(action) or ["status"]
@@ -81,6 +86,9 @@ def saver_mode(action: str | list[str], tools: Callable[[], dict[str, str]]) -> 
     command = s.saver.rsplit(" ", 1)[0]
     on = bool(config.get("saver"))
     lines = ["Saver mode is on." if on else f"Saver mode is off. Turn it on with {s.saver}"]
+    note = hooks_note() if on else ""
+    if note:
+        lines.append(note)
     if on or words[0] != "off":
         lines += [*modes.status_lines(tools()), *governor.status_lines()]
         lines.append(
@@ -97,7 +105,10 @@ def main(
     tools: Callable[[], dict[str, str]] = dict,
     session_usage: Callable[[str], evaluate.Session | None] = lambda _log: None,
     in_plugin: bool = True,
+    hooks_note: Callable[[], str] = lambda: "",
 ) -> None:
+    """``hooks_note``: why the agent did not run the saver's hooks lately, or '' (saver and doctor
+    show it, so saver mode never looks on while nothing runs)."""
     from . import governor
 
     argv = sys.argv[1:] if argv is None else list(argv)
@@ -142,7 +153,7 @@ def main(
     if ready:
         print(ready + "\n")
     if a.cmd == "saver":
-        print(saver_mode(a.action, tools))
+        print(saver_mode(a.action, tools, hooks_note))
         return
     if a.cmd == "saver-eval":
         print(evaluate.report(session_usage))
@@ -166,6 +177,9 @@ def main(
             return
         d = one
     print(render(d, a.redact, color, ascii_only, in_plugin))
+    note = hooks_note() if settings.load_config().get("saver") else ""
+    if note:
+        print("\n" + note)
     if a.card is not None:
         print(card.write(d, a.card))
     if nudge:
