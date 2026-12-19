@@ -34,11 +34,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   would send again, so its work never started: a brief or relay another program sent (also over
   Remote Control), a background task reporting back, a cloud session, or a headless (`-p`) or Agent
   SDK run. Set `TOKENOPS_AUTOMATED=1` for a scheduler or CI job the guard cannot tell apart.
+- Claude Code: the output trim no longer counts a saving on a Bash result that Claude Code saved to a
+  file. Past its inline limit (30,000 characters, or `bashOutputMaxChars`), Claude Code shows the model
+  only a short preview, so TokenOps now leaves that result alone and records nothing.
+- Codex: `$tokenops:saver` and the doctor warn when Codex skipped the TokenOps hooks in your last session.
+  Codex runs plugin hooks only once you trust them, asks again after every plugin update, and still
+  logs the skipped hooks as run, so saver mode said "on" while nothing ran (seen in the Codex VS Code
+  extension on Windows). The warning says to trust the hooks in `/hooks` and start a new chat.
 - On Python 3.10, the plugins no longer skip log entries whose timestamp has a fraction that is not exactly
-  3 or 6 digits long.
-
-### Fixed
-
+  3 or 6 digits long. In Claude Code this now also covers the doctor's prompt list and the resume guard,
+  which parsed timestamps on their own (the guard stayed silent on such a timestamp).
 - The doctor names a project from a Windows path on any OS (it showed the whole path on macOS and Linux).
 - Hooks read a payload that starts with a UTF-8 byte-order mark (Windows PowerShell 5.1 adds one when it
   pipes text); before, every hook silently did nothing on such input.

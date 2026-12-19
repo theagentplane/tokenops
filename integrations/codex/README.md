@@ -73,9 +73,11 @@ skill's command outside the sandbox when Codex asks, or install Python from pyth
   its turn is stopped.
 
 **Codex asks you to trust plugin hooks.** Installing the plugin does not run its hooks: open
-`/hooks` in Codex and trust TokenOps' four hooks once. Codex asks again when an update changes
-them. Plugins with hooks are not listed in the public Codex plugin directory, which is why the
-install uses this repository's marketplace.
+`/hooks` in Codex (in the app or the VS Code extension: Review hooks, or Settings > Hooks) and trust
+TokenOps' four hooks. Codex asks again after every plugin update, even when the hooks themselves are
+the same, and until then skips them without an error. `$tokenops:saver status` and the doctor warn
+when your last Codex session ran without them. Plugins with hooks are not listed in the public
+Codex plugin directory, which is why the install uses this repository's marketplace.
 
 ### Settings, per saver
 

@@ -60,15 +60,52 @@ def pre_tool_use(payload: dict) -> dict | None:
     }
 
 
+#: Claude Code's default inline limit for a Bash result (setting ``bashOutputMaxChars``).
+INLINE_CHARS = 30_000
+#: How much of a result Claude Code shows the model once it has saved the rest to a file.
+PREVIEW_CHARS = 2_000
+
+
+def inline_chars(cwd: str | None = None) -> int:
+    """How many characters of a Bash result Claude Code passes to the model inline.
+
+    Past this, Claude Code saves the output to a file and the model gets a short preview, so a
+    trim there changes nothing the model reads. The newest settings file that sets
+    ``bashOutputMaxChars`` wins; Claude Code clamps it to 4,000-128,000.
+    """
+    value = None
+    for f in savers.settings_files(cwd):
+        v = savers.read(f).get("bashOutputMaxChars")
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+            value = int(v)
+    return INLINE_CHARS if value is None else min(max(value, 4_000), 128_000)
+
+
+def saved_to_file(payload: dict) -> bool:
+    """Whether Claude Code replaced a Bash result with a file and a preview the model reads."""
+    response = payload.get("tool_response")
+    if payload.get("tool_name") != "Bash" or not isinstance(response, dict):
+        return False
+    if response.get("persistedOutputPath") or response.get("persistedOutputSize"):
+        return True
+    stdout = response.get("stdout")
+    return isinstance(stdout, str) and len(stdout) >= inline_chars(payload.get("cwd"))
+
+
 def _output(payload: dict) -> tuple[str, Callable[[str], object] | None]:
     """The text Claude reads from a tool, and how to put a shorter one back.
 
     ``updatedToolOutput`` must have the tool's own shape, so only shapes known here are rebuilt:
     Bash's ``stdout``, and the text of an MCP tool. Read is left whole: Claude Code numbers its
     lines from the start, so the tail of a trimmed file would carry wrong line numbers.
+
+    A Bash result Claude Code saved to a file is not rebuilt either: the model reads only Claude
+    Code's preview, so the governor sees that preview and no saving is counted.
     """
     response, tool = payload.get("tool_response"), payload.get("tool_name") or ""
     if tool == "Bash" and isinstance(response, dict) and isinstance(response.get("stdout"), str):
+        if saved_to_file(payload):
+            return response["stdout"][:PREVIEW_CHARS], None
         if not response.get("isImage"):
             return response["stdout"], lambda text: {**response, "stdout": text}
     if tool.startswith("mcp__"):

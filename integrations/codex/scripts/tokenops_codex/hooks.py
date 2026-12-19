@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import json
 import os
+import time
 
-from tokenops_core import diagnostics, governor, modes, rtk
+from tokenops_core import diagnostics, governor, modes, rtk, settings
 from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
@@ -41,6 +42,36 @@ def rtk_status() -> str:
     if "rtk" in active_savers():
         return "off (RTK is set up in Codex itself; remove that first so nothing runs twice)"
     return "on (compacts shell output, keeps file reads, diffs and failing tests verbatim)"
+
+
+#: Codex's SessionStart hook may still be running in a session this young.
+GRACE = 60
+
+
+def silent_note(now: float | None = None) -> str:
+    """Why saver mode did nothing in the newest Codex session, or ''.
+
+    Codex runs a plugin's hooks only once the user has trusted them, and asks again whenever the
+    plugin's files change (each update), recording the hooks as run either way. So a session that
+    began after saver mode was set, but has no state from our SessionStart hook, means Codex
+    skipped the hooks.
+    """
+    latest = rollout.latest_session()
+    try:
+        since = settings.config_path().stat().st_mtime
+    except OSError:
+        return ""
+    now = time.time() if now is None else now
+    if latest is None or not since < latest[1] < now - GRACE:
+        return ""
+    if settings.load_session(latest[0]):
+        return ""
+    return (
+        "Warning: Codex did not run the TokenOps hooks in your last session, so saver mode did "
+        "nothing there. Codex runs plugin hooks only after you trust them, and asks again after "
+        "each plugin update. Type /hooks in Codex (in the app or IDE: Review hooks, or "
+        "Settings > Hooks), trust the TokenOps hooks, then start a new chat."
+    )
 
 
 def session_start(payload: dict) -> dict | None:

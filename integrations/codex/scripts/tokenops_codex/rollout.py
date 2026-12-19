@@ -103,6 +103,22 @@ def read(path: str) -> tuple[list, str | None, tuple[int, int]]:
     return events, cwd, (tool, rtk)
 
 
+def latest_session() -> tuple[str, float] | None:
+    """(id, start time) of the newest top-level Codex session, or None. Subagents are skipped."""
+    files = glob.glob(os.path.join(home(), "sessions", "*", "*", "*", "rollout-*.jsonl"))
+    for path in sorted(files, key=os.path.getmtime, reverse=True)[:20]:
+        try:
+            with open(path, encoding="utf-8", errors="ignore") as f:
+                o = json.loads(f.readline())
+        except (OSError, ValueError):
+            continue
+        p = o.get("payload") or {}
+        if o.get("type") != "session_meta" or p.get("parent_thread_id") or not p.get("id"):
+            continue
+        return str(p["id"]), epoch(p.get("timestamp") or o.get("timestamp")) or 0.0
+    return None
+
+
 def find(days: int = 7, top: int = 3) -> tuple[list[Prompt], list[Prompt], int, int]:
     """(top prompts, all prompts, tool chars, RTK chars) for the last ``days`` days."""
     from tokenops_core.calls import rank

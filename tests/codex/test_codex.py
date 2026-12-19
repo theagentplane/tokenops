@@ -6,6 +6,7 @@ import json
 import pathlib
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -180,3 +181,68 @@ def test_manifest_and_marketplace_point_at_the_plugin():
     assert set(hooks) == {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"}
     for skill in ("doctor", "saver", "prices"):
         assert (PLUGIN / "skills" / skill / "SKILL.md").exists()
+
+
+def _session_meta(sid, ts, parent=None):
+    payload = {"id": sid, "timestamp": ts, "cwd": "/w"}
+    if parent:
+        payload["parent_thread_id"] = parent
+    return {"type": "session_meta", "timestamp": ts, "payload": payload}
+
+
+def _saver_on(at: float):
+    import os
+
+    from tokenops_core import settings
+
+    settings.save_config({"saver": True})
+    os.utime(settings.config_path(), (at, at))
+
+
+def _iso(t: float) -> str:
+    import datetime
+
+    return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+T0 = time.time() - 7200  # saver mode set two hours ago
+LATER = _iso(T0 + 600)  # a session that began 10 minutes after that
+
+
+def test_saver_warns_when_codex_skipped_the_hooks(tmp_path):
+    """Card b9: Codex skips untrusted (or changed) plugin hooks yet logs them as run."""
+    from tokenops_codex import hooks
+
+    _saver_on(T0)
+    _rollout(tmp_path, [_session_meta("s-new", LATER)])
+    note = hooks.silent_note(now=T0 + 3600)
+    assert "did not run the TokenOps hooks" in note and "/hooks" in note
+
+    hooks.session_start({"session_id": "s-new", "transcript_path": ""})  # the hooks ran
+    assert hooks.silent_note(now=T0 + 3600) == ""
+
+
+def test_no_hook_warning_without_a_fair_chance(tmp_path):
+    from tokenops_codex import hooks
+
+    _saver_on(T0)
+    assert hooks.silent_note(now=T0 + 3600) == ""  # no session at all
+    _rollout(tmp_path, [_session_meta("s-old", _iso(T0 - 600))])
+    assert hooks.silent_note(now=T0 + 3600) == ""  # began before saver mode was set
+    assert hooks.silent_note(now=T0 + 600 + 30) == ""  # too young: SessionStart may be running
+    _rollout(tmp_path, [_session_meta("s-sub", LATER, parent="s-old")], name="rollout-sub.jsonl")
+    assert hooks.silent_note(now=T0 + 3600) == ""  # a subagent's rollout has no SessionStart
+
+
+def test_saver_status_and_doctor_show_the_hook_warning(tmp_path, capsys):
+    import tokenops_cli
+
+    _saver_on(T0)
+    _rollout(tmp_path, [_session_meta("s-new", LATER), _typed(LATER, "hi")])
+    tokenops_cli.main(["saver", "status"])
+    out = capsys.readouterr().out
+    assert out.index("Saver mode is on.") < out.index("did not run the TokenOps hooks")
+    tokenops_cli.main(["doctor", "--days", "36500"])
+    assert "did not run the TokenOps hooks" in capsys.readouterr().out
+    tokenops_cli.main(["saver", "off"])
+    assert "did not run" not in capsys.readouterr().out
