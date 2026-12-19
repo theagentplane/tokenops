@@ -65,7 +65,8 @@ install Python from python.org if Codex says Python is missing.
   price. The guard holds that message once, says what it will cost, and suggests `/compact` or
   `/new` with a short note. Sending it again goes through.
 - **Smart RTK.** With [RTK](https://github.com/rtk-ai/rtk) installed, shell commands are rewritten
-  to their compact RTK form, except file reads, diffs and the test run after a failing one.
+  to their compact RTK form, except file reads, diffs and the test run after a failing one. Off on
+  Windows for now: Codex runs commands there as a separate user, where RTK 1.2.0 stops with an error.
 - **Spend cap.** `$tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
   today's spend reaches $5, at API list prices. Sending it again goes through; `$tokenops:saver cap off`
   removes it.

@@ -151,8 +151,10 @@ def test_rtk_rewrites_shell_commands_with_an_allow(monkeypatch):
     from tokenops_codex import hooks
     from tokenops_core import settings
 
+    monkeypatch.setattr(hooks, "_windows", lambda: False)
     monkeypatch.setenv("TOKENOPS_RTK", f'"{sys.executable}" "{FAKE_RTK}"')
     settings.save_config({"saver": True})
+    assert hooks.rtk_status().startswith("on")
     payload = {"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "git status"}}
     out = hooks.pre_tool_use(payload)["hookSpecificOutput"]
     assert (
@@ -160,6 +162,23 @@ def test_rtk_rewrites_shell_commands_with_an_allow(monkeypatch):
     )
     assert hooks.pre_tool_use({**payload, "tool_input": {"command": "cat a.py"}}) is None
     assert hooks.pre_tool_use({**payload, "tool_name": "apply_patch"}) is None
+
+
+def test_rtk_is_skipped_on_windows_and_status_says_why(monkeypatch, capsys):
+    """RTK fails as the separate user Codex's Windows sandbox runs commands as."""
+    import tokenops_cli
+    from tokenops_codex import hooks
+    from tokenops_core import settings
+
+    monkeypatch.setattr(hooks, "_windows", lambda: True)
+    monkeypatch.setenv("TOKENOPS_RTK", f'"{sys.executable}" "{FAKE_RTK}"')
+    settings.save_config({"saver": True})
+    payload = {"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "git status"}}
+    assert hooks.pre_tool_use(payload) is None
+    tokenops_cli.main(["saver", "status"])
+    lines = {w[0]: line for line in capsys.readouterr().out.splitlines() if (w := line.split())}
+    assert lines["rtk"].split()[1] == "off" and "separate user" in lines["rtk"]
+    assert lines["trim"].split()[1] == "on" and lines["loop_guard"].split()[1] == "on"
 
 
 def test_hook_entry_point_fails_open():
