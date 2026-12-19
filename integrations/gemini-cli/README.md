@@ -5,6 +5,8 @@ says why, and what to change. Read from your own Gemini CLI chat logs, on your m
 answered without a model call, so it uses none of your quota. Same engine as
 [TokenOps for Claude Code](../claude-code/README.md).
 
+**Works in:** the Gemini CLI, in a terminal. IDE and app surfaces are not tested yet.
+
 ```
 /tokenops:doctor
 

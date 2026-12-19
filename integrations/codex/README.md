@@ -4,6 +4,14 @@
 and what to change. Read from your own Codex session logs, on your machine. Same engine as
 [TokenOps for Claude Code](../claude-code/README.md).
 
+**Works in:** the Codex CLI and, for the doctor, the Codex VS Code extension. The Codex desktop app
+is not tested yet.
+
+**Known issues in the VS Code extension on Windows:** `$tokenops:saver on` fails, and in our test
+saver mode did not trim output there even when on. To switch it on anyway, for the CLI too, run
+this in PowerShell with your plugin version:
+`& "$HOME\.codex\plugins\cache\tokenops\tokenops\<version>\bin\tokenops.cmd" saver on`
+
 ```
 $tokenops:doctor
 

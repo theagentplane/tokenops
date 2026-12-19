@@ -4,6 +4,8 @@
 why, and what to change. Read from your own Copilot CLI session logs, on your machine. Same
 engine as [TokenOps for Claude Code](../claude-code/README.md).
 
+**Works in:** the GitHub Copilot CLI, in a terminal. IDE and app surfaces are not tested yet.
+
 ```
 /tokenops-doctor
 

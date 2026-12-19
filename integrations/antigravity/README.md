@@ -5,6 +5,8 @@ says why, and what to change. Read from your own `agy` transcripts, on your mach
 without a model call, so it uses none of your quota. Same engine as
 [TokenOps for Claude Code](../claude-code/README.md).
 
+**Works in:** the Antigravity CLI (`agy`), in a terminal. IDE and app surfaces are not tested yet.
+
 ```
 /tokenops:doctor
 

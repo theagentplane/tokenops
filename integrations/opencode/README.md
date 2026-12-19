@@ -5,6 +5,9 @@ and what to change. Read from opencode's own session database, on your machine, 
 without a model call, so it costs nothing. Same engine as
 [TokenOps for Claude Code](../claude-code/README.md).
 
+**Works in:** the opencode 1.x CLI. Not yet in opencode 2, including its desktop app, which does not
+run opencode 1 plugins.
+
 ```
 /tokenops-doctor
 
