@@ -4,6 +4,8 @@
 and what to change. Read from your own Qwen Code chat logs, on your machine, and answered without
 a model call. Same engine as [TokenOps for Claude Code](../claude-code/README.md).
 
+**Works in:** the Qwen Code CLI, in a terminal. IDE and app surfaces are not tested yet.
+
 ## Install
 
 ```

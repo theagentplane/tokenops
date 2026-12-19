@@ -3,6 +3,9 @@
 **Why am I hitting my limit?** One command names the prompts that cost you the most, says why,
 and what to change. Read from your own session logs, on your machine.
 
+**Works in:** the Claude Code CLI, the Claude desktop app (Code tab) and the VS Code extension.
+JetBrains is not tested yet.
+
 ```
 /tokenops:doctor
 
