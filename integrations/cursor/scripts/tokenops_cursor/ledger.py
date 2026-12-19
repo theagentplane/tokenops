@@ -32,6 +32,14 @@ FILE = "turns.jsonl"
 TEXT_CHARS = 300
 #: Cursor's reasoning and speed suffixes, which the price table does not have.
 _SUFFIX = re.compile(r"-(thinking|high|medium|low|max|fast|xhigh|preview)$")
+#: Grok and Composer bill fast mode and Grok 4.7's long context at their own rates, so those
+#: suffixes stay, in the price table's order: ``grok-4.7-500k-fast``.
+_OWN_RATES = re.compile(r"^(composer|grok)-")
+_OWN_SUFFIX = re.compile(r"-(thinking|high|medium|low|max|xhigh|preview)$")
+#: Models whose cache writes cost the same as input: Grok Build's models page lists no cache-write
+#: rate for xAI's and Cursor's own models.
+_NO_WRITE_PREMIUM = ("grok-", "composer-")
+_DOTTED = re.compile(r"^(composer|grok)-(\d+)-(\d+)(?=-|$)")
 _CLAUDE_OLD = re.compile(r"^claude-(\d+)(?:[.-](\d+))?-(opus|sonnet|haiku|fable|mythos)$")
 
 
@@ -50,7 +58,9 @@ def append(row: dict) -> None:
 def model_id(model: str) -> str:
     """Cursor's model name as the price table spells it: ``claude-4.5-sonnet-thinking`` is
     ``claude-sonnet-4-5``. Names TokenOps has no price for are kept, and flagged in the report."""
-    m = (model or "").strip().lower()
+    m = (model or "").strip().lower().removeprefix("cursor-")
+    if _OWN_RATES.match(m):
+        return _own_rates_id(m)
     while _SUFFIX.search(m):
         m = _SUFFIX.sub("", m)
     old = _CLAUDE_OLD.match(m)
@@ -58,6 +68,15 @@ def model_id(model: str) -> str:
         major, minor, family = old.groups()
         m = f"claude-{family}-{major}" + (f"-{minor}" if minor else "")
     return m.replace(".", "-") if m.startswith("claude-") else m
+
+
+def _own_rates_id(m: str) -> str:
+    """``grok-4-7-fast-500k-high`` is ``grok-4.7-500k-fast``; ``cursor-composer-2-5`` is
+    ``composer-2.5``."""
+    while _OWN_SUFFIX.search(m):
+        m = _OWN_SUFFIX.sub("", m)
+    m = _DOTTED.sub(r"\1-\2.\3", m)
+    return m.replace("-fast-500k", "-500k-fast")
 
 
 def _int(v) -> int | None:
@@ -93,12 +112,14 @@ def cwd(payload: dict) -> str:
 
 
 def usage(row: dict) -> dict:
-    """A ``u`` row in the core's usage shape (``input_tokens`` without cached tokens)."""
+    """A ``u`` row in the core's usage shape (``input_tokens`` without cached tokens). Grok and
+    Composer cache writes are plain input."""
     read, write = row.get("cr") or 0, row.get("cw") or 0
+    premium = not model_id(row.get("m", "")).startswith(_NO_WRITE_PREMIUM)
     return {
-        "input_tokens": max(0, (row.get("in") or 0) - read - write),
+        "input_tokens": max(0, (row.get("in") or 0) - read - (write if premium else 0)),
         "cache_read_input_tokens": read,
-        "cache_creation_input_tokens": write,
+        "cache_creation_input_tokens": write if premium else 0,
         "output_tokens": row.get("out") or 0,
     }
 

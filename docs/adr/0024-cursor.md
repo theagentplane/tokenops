@@ -53,8 +53,9 @@ alias. The trim replaces only MCP results; for Cursor's own tools it leaves the 
   reuse the report.
 - **Bad or risky:** the token fields are undocumented on Cursor's hooks page and may change; the ledger
   grows by a few lines per turn and is never rotated yet.
-- **Follow-ups:** marketplace listing; prices for Cursor's own models (Composer, Grok), now priced as
-  Claude Sonnet 5.5 and flagged; the Admin API option for teams.
+- **Follow-ups:** marketplace listing; the Admin API option for teams. Prices for Cursor's own models
+  (Composer, Grok) landed later: `-fast` and `-500k` keep their own rows, since Cursor's fast mode is not
+  always 2x.
 
 ## Impact on other repositories
 
