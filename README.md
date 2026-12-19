@@ -201,7 +201,7 @@ the install starts with *clone*, first run
 | Agent | Install | Doctor | Saver mode | On Windows |
 |---|---|---|---|---|
 | [Claude Code](integrations/claude-code/README.md) | `claude plugin marketplace add theagentplane/tokenops`<br>`claude plugin install tokenops@tokenops` | `/tokenops:doctor` | Everything | Nothing special |
-| [Codex](integrations/codex/README.md) | `codex plugin marketplace add theagentplane/tokenops`<br>`codex plugin add tokenops@tokenops` | `$tokenops:doctor` | Everything, after you trust the hooks in `/hooks` | Type `codex.cmd` if PowerShell blocks `codex.ps1` |
+| [Codex](integrations/codex/README.md) | `codex plugin marketplace add theagentplane/tokenops`<br>`codex plugin add tokenops@tokenops` | `$tokenops:doctor` | Everything, after you trust the hooks (Settings > Hooks in VS Code or the Codex app, `/hooks` in the terminal) | Type `codex.cmd` if PowerShell blocks `codex.ps1` |
 | [Gemini CLI](integrations/gemini-cli/README.md) | *clone*<br>`gemini extensions install tokenops/integrations/gemini-cli` | `/tokenops:doctor` | Everything | Nothing special |
 | [Qwen Code](integrations/qwen-code/README.md) | *clone*<br>`qwen extensions install tokenops/integrations/qwen-code` | `/tokenops:doctor` | Everything | Nothing special |
 | [opencode](integrations/opencode/README.md) | *clone*<br>`opencode plugin "$PWD/tokenops/integrations/opencode" -g` | `/tokenops-doctor` | Everything | Works in PowerShell; keep the full path |

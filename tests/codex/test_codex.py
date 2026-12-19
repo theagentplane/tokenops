@@ -216,7 +216,8 @@ def test_saver_warns_when_codex_skipped_the_hooks(tmp_path):
     _saver_on(T0)
     _rollout(tmp_path, [_session_meta("s-new", LATER)])
     note = hooks.silent_note(now=T0 + 3600)
-    assert "did not run the TokenOps hooks" in note and "/hooks" in note
+    assert "did not run the TokenOps hooks" in note
+    assert "Settings > Hooks" in note and "/hooks" in note
 
     hooks.session_start({"session_id": "s-new", "transcript_path": ""})  # the hooks ran
     assert hooks.silent_note(now=T0 + 3600) == ""
