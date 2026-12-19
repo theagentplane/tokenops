@@ -29,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Copilot doctor shows the AI credits Copilot recorded for each call (one is $0.01) instead of API
+  list prices, and prices models it had no price for (such as MAI Code 2 Flash, VS Code's automatic
+  pick) at the rates Copilot billed, instead of as Claude Sonnet 5.5 (ADR 0025). On a test machine's
+  logs the report went from $0.37 to 2.1 AI credits ($0.02). Calls with no credits recorded keep list
+  prices, and the report says how many.
 - The doctor suggests a 1-hour cache only when your pauses of 5 to 60 minutes cost more than the
   longer cache would add, and suggests 5 minutes when the 1-hour premium is the larger one.
 - The Copilot CLI plugin also covers Copilot Chat in VS Code: VS Code's Copilot agent loads the plugin and

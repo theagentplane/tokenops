@@ -9,7 +9,7 @@ engine as [TokenOps for Claude Code](../claude-code/README.md).
 ```
 /tokenops-doctor
 
-  Why am I hitting my limit?   (last 30 days, 5 sessions, 5 prompts, $0.19 at API list prices)
+  Why am I hitting my limit?   (last 30 days, 9 sessions, 9 prompts, 2.1 AI credits ($0.02) as Copilot billed it)
 
   Your 3 most expensive prompts  (78% of usage)
 
@@ -116,9 +116,17 @@ Copilot CLI, and Copilot Chat in VS Code, write each session to
 (reasoning included). Typed prompts are the `user.message` events. Calls made by a subagent
 count toward cost but not as your prompts.
 
-Copilot bills AI credits, not dollars. TokenOps prices each call at the API list price of the
-model it used (Claude, GPT and Gemini models are in its price book; others are priced as Claude
-Sonnet 5.5), so read the dollars as where your usage goes.
+Copilot bills AI credits (one is $0.01), and each `session.usage_record` says what that call
+was billed: `copilotUsage.totalNanoAiu`, with the rate per token type in `tokenDetails`. The
+report shows those credits, and prices the rest of the analysis (breaks, re-reading, what
+`/compact` would have saved) at the rates Copilot billed. A call whose record has no credits, or
+whose `aiCreditsStatus` is not `complete`, is priced at the API list price of its model (Claude,
+GPT and Gemini models are in the price book; others are priced as Claude Sonnet 5.5), and the
+report says how many calls that was.
+
+The credits are what Copilot recorded on your machine, not your GitHub bill. Your plan's monthly
+allowance is not in the log, and in December 2026 the log billed MAI Code 2 Flash at twice the
+promotional price GitHub lists for it until May 2027.
 
 ## What it runs, reads and stores
 

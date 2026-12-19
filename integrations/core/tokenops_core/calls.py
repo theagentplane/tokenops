@@ -237,6 +237,15 @@ def usd(x: float) -> str:
     return f"${x:,.2f}" if x >= 0.01 or x == 0 else f"${x:.4f}"
 
 
+def spend(x: float) -> str:
+    """Dollars, led by the agent's billing unit when it has one: ``36 AI credits ($0.36)``."""
+    unit, rate = surface.current().credit
+    if not unit or not rate:
+        return usd(x)
+    n = x / rate
+    return f"{n:,.0f} {unit} ({usd(x)})" if n >= 10 else f"{n:,.2g} {unit} ({usd(x)})"
+
+
 def _k(tokens: int) -> str:
     return f"{tokens / 1000:,.0f}k"
 
@@ -293,7 +302,7 @@ def prompt_lines(
         ]
         lines += [f"      {' ' * len(p.cause)}  {d}" for d in p.detail[1:]]
         lines += [
-            f"      {c('2', f'{calls}, paid {usd(p.cost)}  ->  ')}{c('32', p.better)}",
+            f"      {c('2', f'{calls}, paid {spend(p.cost)}  ->  ')}{c('32', p.better)}",
             "",
         ]
     return lines

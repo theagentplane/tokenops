@@ -9,6 +9,12 @@ tool's ``command``); ``tool.execution_complete`` carries ``result.content``, wha
 Copilot Chat in VS Code runs the same engine and writes the same files; only ``client_name`` in the
 session's ``workspace.yaml`` (``vscode-agent-host``) tells them apart.
 Copilot writes model ids with dots (``claude-sonnet-4.5``); prices use dashes for Claude.
+
+Each ``session.usage_record`` also records what the call was billed: ``copilotUsage.totalNanoAiu``
+(billionths of an AI credit; GitHub prices one AI credit at $0.01) and, per token type,
+``tokenDetails`` rates (``costPerBatch`` nano-credits per ``batchSize`` tokens). Where
+``aiCreditsStatus`` is ``complete``, the call costs that amount and the model is priced at those
+rates (``prices.bill``); other calls fall back to API list prices.
 """
 
 from __future__ import annotations
@@ -18,6 +24,7 @@ import json
 import os
 import time
 
+from tokenops_core import prices
 from tokenops_core.calls import Prompt, rank
 from tokenops_core.rtk import RTK_CMD
 from tokenops_core.sessions import Typed, Used, epoch, project_name, prompts
@@ -25,6 +32,9 @@ from tokenops_core.sessions import Typed, Used, epoch, project_name, prompts
 SHELLS = ("powershell", "bash")
 #: Reports TokenOps shows start with this; they are not typed prompts.
 MARK = "TokenOps"
+CREDIT_USD = 0.01  # one GitHub AI credit
+NANO = 1e9  # nano-credits per credit
+_TYPES = {"input": "input", "cache_read": "cache_read", "output": "output"}
 
 
 def home() -> str:
@@ -45,6 +55,29 @@ def usage(u: dict) -> dict:
         "cache_creation_input_tokens": write,
         "output_tokens": u.get("outputTokens") or 0,
     }
+
+
+def rates(details: object) -> dict[str, float] | None:
+    """USD per million tokens by type, from a record's ``tokenDetails``; None if one is missing."""
+    row: dict[str, float] = {}
+    for d in details if isinstance(details, list) else ():
+        key = _TYPES.get((d or {}).get("tokenType")) if isinstance(d, dict) else None
+        size, cost = (d.get("batchSize"), d.get("costPerBatch")) if key else (0, None)
+        if key and size and isinstance(cost, (int, float)):
+            row[key] = cost / size * 1e6 / NANO * CREDIT_USD
+    return row if len(row) == len(_TYPES) else None
+
+
+def billed(u: dict, model: str) -> float | None:
+    """What one call was billed in USD, or None; learns the model's billed rates on the way."""
+    cu = u.get("copilotUsage") or {}
+    nano = cu.get("totalNanoAiu") if isinstance(cu, dict) else None
+    if not isinstance(nano, (int, float)) or u.get("aiCreditsStatus", "complete") != "complete":
+        return None
+    row = rates(cu.get("tokenDetails"))
+    if row:
+        prices.bill(model, row)
+    return nano / NANO * CREDIT_USD
 
 
 def read(path: str) -> tuple[list, tuple[int, int], str]:
@@ -74,9 +107,12 @@ def read(path: str) -> tuple[list, tuple[int, int], str]:
                 u = data.get("usage") or {}
                 sub = bool(u.get("agentId") or data.get("agentId"))
                 uid = (u.get("accounting") or {}).get("usageId") or o.get("id") or ""
-                events.append(
-                    Used(epoch(o.get("timestamp")), uid, model_id(u.get("model")), usage(u), sub)
-                )
+                model = model_id(u.get("model"))
+                spent = usage(u)
+                cost = billed(u, model)
+                if cost is not None:
+                    spent["billed_usd"] = cost
+                events.append(Used(epoch(o.get("timestamp")), uid, model, spent, sub))
             elif kind == "tool.execution_start":
                 args = data.get("arguments") or {}
                 if data.get("toolName") in SHELLS and isinstance(args, dict):
