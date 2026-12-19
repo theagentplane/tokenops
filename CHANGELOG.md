@@ -34,6 +34,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pick) at the rates Copilot billed, instead of as Claude Sonnet 5.5 (ADR 0025). On a test machine's
   logs the report went from $0.37 to 2.1 AI credits ($0.02). Calls with no credits recorded keep list
   prices, and the report says how many.
+- Antigravity plugin 0.6.0 works in the Antigravity App and IDE, not only the `agy` CLI (tested live on
+  Windows with App 2.42 and IDE 2.10). The doctor now also reads `~/.gemini/antigravity`, where the App
+  and IDE keep their chats, and names their workspace from `conversation_summaries.db`. The App and IDE
+  send a skill picked from the menu as `/doctor`; the hook now answers it when the message points at
+  TokenOps' own skill file, or when no other plugin has a skill of that name. An Antigravity session
+  is named by its conversation, not by the shared `transcript_full` file name, so `doctor --session ID`
+  finds it.
 - The doctor suggests a 1-hour cache only when your pauses of 5 to 60 minutes cost more than the
   longer cache would add, and suggests 5 minutes when the 1-hour premium is the larger one.
 - The Copilot CLI plugin also covers Copilot Chat in VS Code: VS Code's Copilot agent loads the plugin and

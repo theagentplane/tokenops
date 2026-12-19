@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import re
 import shlex
 
 from tokenops_core import governor, modes, rtk
@@ -27,7 +28,7 @@ COMMANDS = ("doctor", "saver", "saver-eval", "prices", "send-diagnostics")
 
 def active_savers() -> list[str]:
     """Token savers already installed as agy plugins, read only."""
-    plugins = os.path.join(os.path.dirname(transcripts.home()), "config", "plugins")
+    plugins = os.path.join(transcripts.gemini(), "config", "plugins")
     names = " ".join(os.listdir(plugins)).lower() if os.path.isdir(plugins) else ""
     return [s for s in ("rtk", "caveman") if s in names]
 
@@ -56,14 +57,14 @@ def run_command(text: str) -> dict | None:
     agy names a plugin's skill ``<plugin>:<skill>``, so the menu shows ``/tokenops:doctor``. The older
     spellings ``/tokenops-doctor`` and ``/tokenops:tokenops-doctor`` are answered too.
     """
-    words = text.strip().split(None, 1)
+    words = (transcripts.typed(text) or text).strip().split(None, 1)
     head = words[0] if words else ""
     for prefix in ("/tokenops:tokenops-", "/tokenops:", "/tokenops-"):
         if head.startswith(prefix):
             name = head[len(prefix) :]
             break
     else:
-        name = ""
+        name = head[1:] if head.startswith("/") and ours(head[1:], text) else ""
     if name not in COMMANDS:
         return None
     import tokenops_cli
@@ -75,6 +76,23 @@ def run_command(text: str) -> dict | None:
     except SystemExit:
         pass
     return _show(out.getvalue().rstrip() or "TokenOps: no output.")
+
+
+def ours(name: str, text: str) -> bool:
+    """Is a bare ``/<name>`` our skill? The Antigravity App and IDE send a picked plugin skill as
+    ``/doctor``, not ``/tokenops:doctor``. Their message names the skill file it resolved to; else,
+    claim it only when no other installed plugin ships a skill of that name."""
+    if name not in COMMANDS:
+        return False
+    m = re.search(r"[\\/]plugins[\\/]([^\\/]+)[\\/]skills[\\/]" + re.escape(name) + r"[\\/]", text)
+    if m:
+        return m.group(1).lower() == "tokenops"
+    plugins = os.path.join(transcripts.gemini(), "config", "plugins")
+    try:
+        others = [p for p in os.listdir(plugins) if p.lower() != "tokenops"]
+    except OSError:
+        others = []
+    return not any(os.path.isdir(os.path.join(plugins, p, "skills", name)) for p in others)
 
 
 def session_start(payload: dict) -> dict | None:
