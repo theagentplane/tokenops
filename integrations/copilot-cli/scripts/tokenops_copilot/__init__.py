@@ -32,6 +32,7 @@ COPILOT_CLI = surface.Surface(
         "Dollars are API list prices for the model each call used; Copilot bills AI credits, so"
         " read them as where usage goes."
     ),
+    credit=("AI credits", 0.01),  # read per call from the session logs (events.billed)
     provider="GitHub",
 )
 

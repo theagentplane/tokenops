@@ -27,7 +27,10 @@ class Surface:
     clear: str = "/clear"
     install: tuple[str, ...] = ()  # how to get saver mode when run outside the plugin
     share: str = "uvx tokenops doctor"
-    plan_note: str = ""
+    plan_note: str = ""  # when the log has no billed amounts
+    #: What the agent bills in, when its log records it per call: (unit, USD per unit), e.g.
+    #: ("AI credits", 0.01). The report then shows that unit beside the dollars.
+    credit: tuple[str, float] = ("", 0.0)
     provider: str = "Anthropic"  # who meters the plan's windows
     idle_compaction: tuple[int, ...] | None = None  # agent version that compacts idle sessions
     #: Savers this agent cannot run (``modes.SAVERS``), and why.

@@ -17,7 +17,8 @@ benchmarks:
 ``focus`` narrows a diagnosis to one session (``--session``).
 
 Usage is priced at API list rates, so every row is comparable. On a subscription plan it is the
-share of your limit, not a bill.
+share of your limit, not a bill. Where the agent's log records what each call was billed
+(Copilot's AI credits), the report uses that instead, and says how much of the period it covers.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ import textwrap
 from dataclasses import dataclass, field
 
 from . import card, checks, surface
-from .calls import Prompt, _clip, _k, _n, prompt_lines, rebuy_usd, usd
+from .calls import Prompt, _clip, _k, _n, prompt_lines, rebuy_usd, spend, usd
 from .cost import breakdown
 from .prices import write_tokens
 from .usage import Response
@@ -306,14 +307,18 @@ def render(
         if d.focus
         else f"last {d.days} days, {d.sessions} sessions"
     )
+    unit, rate = s.credit
+    billed = c.get("billed_usd", 0.0) if unit else 0.0
+    if billed and billed >= 0.995 * total:
+        priced = f"{spend(total)} as {s.model} billed it"
+    elif billed:
+        priced = f"{spend(total)}, {pct(total - billed)} of it at API list prices"
+    else:
+        priced = f"${total:,.{0 if total >= 10 else 2}f} at API list prices"
     out = [
         "",
         paint("1", "  Why am I hitting my limit?")
-        + paint(
-            "2",
-            f"   ({scope}, {_n(len(d.prompts), 'prompt')}, "
-            f"${total:,.{0 if total >= 10 else 2}f} at API list prices)",
-        ),
+        + paint("2", f"   ({scope}, {_n(len(d.prompts), 'prompt')}, {priced})"),
         "",
     ]
     lead = d.rebuy_usd / total >= LEAD_SHARE
@@ -412,7 +417,18 @@ def render(
     for i, f in enumerate(fixes, 1):
         out += textwrap.wrap(f, 98, initial_indent=f"    {i}. ", subsequent_indent="       ")
     warn = [f"  Warn me before the next one: {s.saver}"] if in_plugin else list(s.install)
-    notes = [s.plan_note] if s.plan_note else []
+    notes = [s.plan_note] if s.plan_note and not billed else []
+    if billed:
+        rest = (
+            f" Calls the log has no {unit} for ({c['responses'] - c['billed_responses']:,} of"
+            f" {c['responses']:,}) are priced at API list prices."
+            if c["billed_responses"] < c["responses"]
+            else ""
+        )
+        notes.append(
+            f"{unit[0].upper()}{unit[1:]} are what {s.model} recorded for each call, at"
+            f" ${rate:g} each.{rest}"
+        )
     notes.append(
         f"  {s.window[0].upper()}{s.window[1:]}s are estimated from your first prompt in each, "
         f"not read from {s.provider}."

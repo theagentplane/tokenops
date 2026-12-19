@@ -1,4 +1,8 @@
-"""Cost breakdown (USD) of a set of responses: by usage type, by model, subagents included."""
+"""Cost breakdown (USD) of a set of responses: by usage type, by model, subagents included.
+
+A response whose usage carries ``billed_usd`` counts at that amount, split across usage types in
+proportion to its rates; ``billed_usd`` and ``billed_responses`` total those.
+"""
 
 from __future__ import annotations
 
@@ -19,6 +23,8 @@ def breakdown(responses: Iterable[Response]) -> dict:
         "cost_cache_write": 0.0,
         "by_model": {},
         "unpriced_models": [],
+        "billed_usd": 0.0,
+        "billed_responses": 0,
     }
     for r in responses:
         u = r.usage
@@ -31,6 +37,16 @@ def breakdown(responses: Iterable[Response]) -> dict:
             "cost_cache_read": (u.get("cache_read_input_tokens") or 0) * p["cache_read"] * mult,
             "cost_cache_write": (w5m * CACHE_WRITE_5M + w1h * CACHE_WRITE_1H) * p["input"] * mult,
         }
+        billed = u.get("billed_usd")
+        if billed is not None:
+            listed = sum(parts.values())
+            parts = (
+                {k: v * billed / listed for k, v in parts.items()}
+                if listed
+                else {**dict.fromkeys(parts, 0.0), "cost_input": float(billed)}
+            )
+            out["billed_usd"] += billed
+            out["billed_responses"] += 1
         cost = sum(parts.values())
         for k, v in parts.items():
             out[k] += v

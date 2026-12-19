@@ -260,3 +260,111 @@ def test_copilots_marketplace_file_names_this_plugin():
     market = json.loads((ROOT / ".github" / "plugin" / "marketplace.json").read_text("utf-8"))
     assert [p["source"] for p in market["plugins"]] == ["./integrations/copilot-cli"]
     assert (market["name"], market["plugins"][0]["name"]) == ("tokenops", "tokenops")
+
+
+def _billed(ts, model, inp, read, out, rates=(10_000_000_000, 1_000_000_000, 50_000_000_000)):
+    """A usage record as Copilot writes it today, with the AI credits it was billed."""
+    row = _call(ts, model, inp, read=read, out=out)
+    kinds = ("input", "cache_read", "output")
+    counts = (inp - read, read, out)
+    details = [
+        {"batchSize": 1_000_000, "costPerBatch": r, "tokenCount": n, "tokenType": k, "model": model}
+        for k, r, n in zip(kinds, rates, counts)
+    ]
+    nano = sum(r * n // 1_000_000 for r, n in zip(rates, counts))
+    row["data"]["usage"].update(
+        aiCreditsStatus="complete",
+        copilotUsage={"tokenDetails": details, "totalNanoAiu": nano},
+    )
+    return row
+
+
+def test_billed_ai_credits_replace_list_prices(tmp_path):
+    """The record from a real VS Code chat: 10,550 new, 6,656 cached, 72 out = 115,756,000 nano."""
+    from tokenops_copilot import events
+    from tokenops_core.cost import breakdown
+    from tokenops_core.prices import price_for
+    from tokenops_core.sessions import prompts
+    from tokenops_core.usage import Response
+
+    path = _session(
+        tmp_path,
+        [
+            _ev("user.message", "2026-12-16T10:00:00Z", content="add the cart page"),
+            _billed("2026-12-16T10:00:05Z", "mai-code-2-flash", 17_206, 6_656, 72),
+            _call("2026-12-16T10:00:09Z", "mai-code-2-flash", 17_000, read=16_000, out=50),
+        ],
+    )
+    events_, _, _ = events.read(str(path))
+    calls = prompts(events_, str(path), "shop", set())[0].calls
+    assert calls[0].usage["billed_usd"] == pytest.approx(0.00115756)
+    assert calls[0].cost == pytest.approx(0.00115756)
+    row, known = price_for("mai-code-2-flash")  # learned from the log, no longer flagged
+    assert known and row == pytest.approx({"input": 0.10, "cache_read": 0.01, "output": 0.50})
+    # the call without credits is priced at the learned rates, not as Claude Sonnet
+    assert calls[1].cost == pytest.approx((1_000 * 0.10 + 16_000 * 0.01 + 50 * 0.50) / 1e6)
+    b = breakdown([Response(c.model, c.usage, None, False) for c in calls])
+    assert b["billed_responses"] == 1 and b["billed_usd"] == pytest.approx(0.00115756)
+    assert b["unpriced_models"] == []
+    parts = sum(b[k] for k in ("cost_input", "cost_output", "cost_cache_read", "cost_cache_write"))
+    assert parts == pytest.approx(b["cost_usd"])
+
+
+def test_incomplete_credits_fall_back_to_list_prices(tmp_path):
+    from tokenops_copilot import events
+
+    row = _billed("2026-12-16T10:00:05Z", "claude-sonnet-5.5", 20_000, 12_000, 300)
+    row["data"]["usage"]["aiCreditsStatus"] = "pending"
+    path = _session(tmp_path, [_ev("user.message", "2026-12-16T10:00:00Z", content="x"), row])
+    used = [e for e in events.read(str(path))[0] if hasattr(e, "usage")]
+    assert "billed_usd" not in used[0].usage
+
+
+def test_doctor_report_shows_ai_credits(tmp_path):
+    import tokenops_cli
+    from tokenops_core.doctor import render
+
+    _session(
+        tmp_path,
+        [
+            _ev("user.message", "2026-12-16T10:00:00Z", content="add the cart page"),
+            _billed(
+                "2026-12-16T10:00:05Z",
+                "claude-sonnet-5.5",
+                120_000,
+                0,
+                2_000,
+                rates=(200_000_000_000, 10_000_000_000, 1_000_000_000_000),
+            ),
+        ],
+    )
+    text = render(tokenops_cli.diagnose(36500, 3))
+    # 120k * 200 + 2k * 1000 credits per million = 24 + 2 = 26 AI credits
+    assert "26 AI credits ($0.26) as Copilot billed it" in text
+    assert "paid 26 AI credits ($0.26)" in text
+    assert "AI credits are what Copilot recorded for each call, at $0.01 each." in text
+    assert "API list prices" not in text
+
+
+def test_doctor_report_says_how_much_is_list_priced(tmp_path):
+    import tokenops_cli
+    from tokenops_core.doctor import render
+
+    _session(
+        tmp_path,
+        [
+            _ev("user.message", "2026-12-16T10:00:00Z", content="add the cart page"),
+            _billed(
+                "2026-12-16T10:00:05Z",
+                "gpt-6-sol",
+                100_000,
+                0,
+                0,
+                rates=(200_000_000_000, 20_000_000_000, 1_000_000_000_000),
+            ),
+            _call("2026-12-16T10:00:09Z", "gpt-6-sol", 100_000),
+        ],
+    )
+    text = render(tokenops_cli.diagnose(36500, 3))
+    assert "of it at API list prices" in text
+    assert "Calls the log has no AI credits for (1 of 2) are priced at API list prices." in text

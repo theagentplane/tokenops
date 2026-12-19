@@ -6,6 +6,10 @@ prices (``pricebook.refresh``, opt-in), the refreshed rows in the plugin's data 
 over the bundled ones. Cache writes are priced as a multiple of the input rate; fast mode bills
 2x. Unknown models are priced at the surface's default model and flagged, so a report never
 silently shows $0.
+
+Where an agent's log records what each call was billed (Copilot's AI credits), its reader passes
+the rates it found to ``bill`` and puts the call's billed dollars in the usage block as
+``billed_usd``: those win over the price book for that model and that call.
 """
 
 from __future__ import annotations
@@ -24,6 +28,8 @@ CACHE_WRITE_1H: float = _DATA["cache_write_1h"]
 FAST_MULTIPLIER = 2.0
 DEFAULT_MODEL = "claude-opus-5-5"
 _loaded_from: list[str] = [""]
+#: Rates an agent's log billed a model at (``bill``); they win over ``PRICES``.
+BILLED: dict[str, dict[str, float]] = {}
 
 
 def _load_refreshed() -> None:
@@ -44,10 +50,17 @@ def reload() -> None:
     _loaded_from[0] = ""
 
 
+def bill(model: str, row: dict[str, float]) -> None:
+    """Price ``model`` at the rates its agent billed (``input``, ``output``, ``cache_read``)."""
+    BILLED[(model or "").strip()] = row
+
+
 def price_for(model: str) -> tuple[dict[str, float], bool]:
     """(price row, known). Accepts suffixed ids such as ``claude-haiku-4-5-20251001``."""
     _load_refreshed()
     m = (model or "").strip()
+    if m in BILLED:
+        return BILLED[m], True
     for key in sorted(PRICES, key=len, reverse=True):
         if m == key or m.startswith(key + "-"):
             return PRICES[key], True
@@ -66,8 +79,13 @@ def write_tokens(usage: dict) -> tuple[int, int]:
 
 
 def usage_cost(model: str, usage: dict, speed: str | None = None) -> tuple[float, bool]:
-    """Cost in USD of one response's usage block, and whether the model's price was known."""
+    """Cost in USD of one response's usage block, and whether the model's price was known.
+
+    A block with ``billed_usd`` costs what the agent billed for it.
+    """
     p, known = price_for(model)
+    if usage.get("billed_usd") is not None:
+        return float(usage["billed_usd"]), True
     w5m, w1h = write_tokens(usage)
     cost = (
         (usage.get("input_tokens") or 0) * p["input"]
