@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Compatible: fixes.
+Compatible: additive, plus fixes.
+
+### Added
+
+- The doctor report, in every agent, now starts with the answer: a headline, three key figures (usage,
+  biggest cause, most expensive prompt) and the change to make first; the other changes, prompts, sessions
+  and where usage goes follow (ADR 0026). In a terminal it is coloured, with an ASCII fallback; in Claude
+  Code, Codex, Copilot, Cursor and opencode the agent shows it as Markdown (tables, links) instead of a
+  code block. The Antigravity App and IDE get the same Markdown, which the model never reads; its CLI
+  gets the terminal layout. `doctor --format auto|ansi|text|plain|markdown` picks one; `--color` still
+  works.
+- Every report ends with a "Report an issue" link to a new doctor issue form, filled in with only your
+  agent, plugin version and OS. A second link joins the Slack feedback group.
 
 ### Fixed
 

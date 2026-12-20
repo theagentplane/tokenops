@@ -247,7 +247,7 @@ def spend(x: float) -> str:
 
 
 def _k(tokens: int) -> str:
-    return f"{tokens / 1000:,.0f}k"
+    return f"{tokens / 1000:,.0f}k" if tokens >= 500 else f"{tokens:,}"
 
 
 def _n(count: int, noun: str) -> str:

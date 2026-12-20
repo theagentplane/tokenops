@@ -25,11 +25,10 @@ from __future__ import annotations
 
 import datetime as dt
 import statistics
-import textwrap
 from dataclasses import dataclass, field
 
-from . import card, checks, surface
-from .calls import Prompt, _clip, _k, _n, prompt_lines, rebuy_usd, spend, usd
+from . import card, checks, layout, surface
+from .calls import Prompt, _k, _n, rebuy_usd, spend
 from .cost import breakdown
 from .prices import write_tokens
 from .usage import Response
@@ -136,34 +135,6 @@ def focus(d: Diagnosis, key: str, top: int = 3) -> Diagnosis | None:
     one.focus = one.sessions_by_cost[0]
     one.saved = d.saved
     return one
-
-
-def session_lines(d: Diagnosis, redact: bool = False, color: bool = False) -> list[str]:
-    """The most expensive sessions, with the id to see one on its own."""
-    rows = d.sessions_by_cost
-    if d.focus or len(rows) < 2:
-        return []
-    total = d.cost["cost_usd"] or 1e-9
-    names: dict[str, str] = {}
-    out = [_bold(color, "  Your most expensive sessions"), ""]
-    for r in rows[:3]:
-        names.setdefault(r.project, f"project {chr(65 + len(names) % 26)}")
-        project = names[r.project] if redact else r.project[:18]
-        when = dt.datetime.fromtimestamp(r.start).strftime("%a %H:%M")
-        out.append(
-            f"    {100 * r.cost / total:>3.0f}%  {usd(r.cost):>8}  {r.short}  {when}  {project}  "
-            f"{_clip(r.first, redact, 30)}"
-        )
-        out.append(
-            f"                         {_n(r.prompts, 'prompt')}, {_n(r.calls, 'model call')}, "
-            f"context up to {_k(r.peak)}"
-        )
-    out += ["", f"  See one session: {surface.current().doctor} --session {rows[0].short}", ""]
-    return out
-
-
-def _bold(color: bool, text: str) -> str:
-    return f"\033[1m{text}\033[0m" if color else text
 
 
 def structure_fixes(d: Diagnosis) -> list[str]:
@@ -279,15 +250,28 @@ def render(
     color: bool = False,
     ascii_only: bool = False,
     in_plugin: bool = True,
+    fmt: str = "text",
+    width: int = 88,
 ) -> str:
+    """The report: ``fmt`` "text" for a terminal (with ANSI colour if ``color``), "markdown" for
+    an agent's chat panel. ``layout`` writes both from the same ``Report``."""
+    r = report(d, redact, in_plugin)
+    if r is None:
+        return f"No {surface.current().name} usage found in the last {d.days} days."
+    if fmt == "markdown":
+        return layout.markdown(r)
+    if fmt == "plain":
+        return layout.plain(r, ascii_only)
+    return layout.text(r, color, ascii_only, width)
+
+
+def report(d: Diagnosis, redact: bool = False, in_plugin: bool = True) -> layout.Report | None:
+    """What the report says, in the order it says it, or None when there is no usage."""
     s = surface.current()
     c = d.cost
     total = c["cost_usd"]
     if total <= 0:
-        return f"No {s.name} usage found in the last {d.days} days."
-
-    def paint(code: str, text: str) -> str:
-        return f"\033[{code}m{text}\033[0m" if color else text
+        return None
 
     def pct(x: float) -> str:
         return f"{100 * x / total:.0f}%"
@@ -305,117 +289,145 @@ def render(
         f"session {d.focus.short} from "
         f"{dt.datetime.fromtimestamp(d.focus.start).strftime('%a %H:%M')}"
         if d.focus
-        else f"last {d.days} days, {d.sessions} sessions"
+        else f"last {d.days} days, {_n(d.sessions, 'session')}"
     )
     unit, rate = s.credit
     billed = c.get("billed_usd", 0.0) if unit else 0.0
     if billed and billed >= 0.995 * total:
         priced = f"{spend(total)} as {s.model} billed it"
+        figure = layout.Figure("Usage", spend(total), f"as {s.model} billed it")
     elif billed:
         priced = f"{spend(total)}, {pct(total - billed)} of it at API list prices"
+        figure = layout.Figure("Usage", spend(total), f"{pct(total - billed)} at API list prices")
     else:
-        priced = f"${total:,.{0 if total >= 10 else 2}f} at API list prices"
-    out = [
-        "",
-        paint("1", "  Why am I hitting my limit?")
-        + paint("2", f"   ({scope}, {_n(len(d.prompts), 'prompt')}, {priced})"),
-        "",
-    ]
-    lead = d.rebuy_usd / total >= LEAD_SHARE
-    if lead:
-        out += [
-            "  "
-            + paint("1;31", pct(d.rebuy_usd))
-            + paint("1", f" of your {s.model} usage went to the first message after a break."),
-            f"  {d.rebuys} time{'s' if d.rebuys != 1 else ''} the cache had expired, so {s.model} reloaded the whole"
-            " conversation.",
-            "  " + paint("1;32", break_fix),
-            "",
-        ]
-    if d.top:
-        share = sum(p.cost for p in d.top) / total
-        out += [
-            paint(
-                "1",
-                "  Your most expensive prompt"
-                if len(d.top) == 1
-                else f"  Your {len(d.top)} most expensive prompts",
-            )
-            + paint("2", f"  ({pct(share * total)} of usage)"),
-            "",
-        ]
-        out += prompt_lines(d.top, redact, color, ascii_only)
-    out += session_lines(d, redact, color)
+        money = f"${total:,.{0 if total >= 10 else 2}f}"
+        priced = f"{money} at API list prices"
+        figure = layout.Figure("Usage", money, "at API list prices")
+    scope += f", {_n(len(d.prompts), 'prompt')}, {priced}"
 
     if s.cache_writes:
         growth = max(0.0, c["cost_cache_write"] - d.rebuy_usd)
         rows = [
-            ("First message after a break (cache reloaded)", d.rebuy_usd),
-            ("Re-reading context every call", c["cost_cache_read"]),
-            ("Caching new context", growth),
-            (f"{s.model}'s output", c["cost_output"]),
-            ("Uncached input", c["cost_input"]),
+            ("First message after a break (cache reloaded)", d.rebuy_usd, "breaks"),
+            ("Re-reading context every call", c["cost_cache_read"], "re-reading"),
+            ("Caching new context", growth, "new context"),
+            (f"{s.model}'s output", c["cost_output"], "output"),
+            ("Uncached input", c["cost_input"], "uncached input"),
         ]
     else:
         fresh = max(0.0, c["cost_input"] + c["cost_cache_write"] - d.rebuy_usd)
         rows = [
-            ("First message after a break (cache expired)", d.rebuy_usd),
-            ("Re-reading context every call", c["cost_cache_read"]),
-            ("New input (not cached yet)", fresh),
-            (f"{s.model}'s output", c["cost_output"]),
+            ("First message after a break (cache expired)", d.rebuy_usd, "breaks"),
+            ("Re-reading context every call", c["cost_cache_read"], "re-reading"),
+            ("New input (not cached yet)", fresh, "new input"),
+            (f"{s.model}'s output", c["cost_output"], "output"),
         ]
-    out.append(paint("1", "  Where your usage goes"))
-    out += [f"    {pct(v):>4}  {name}" for name, v in sorted(rows, key=lambda x: -x[1])]
-    sub = c["subagent_responses"]
-    if sub:
-        out.append(
-            paint("2", f"          ({sub:,} of {c['responses']:,} model calls were subagents)")
-        )
+    rows.sort(key=lambda x: -x[1])
+    _, big, short = rows[0]
+    second = f"then {pct(rows[1][1])} {rows[1][2]}" if len(rows) > 1 and rows[1][1] else ""
+    figures = [figure, layout.Figure("Biggest cause", f"{pct(big)} {short}", second,
+                                     layout.level(big / total))]  # fmt: skip
+    if d.top:
+        p = d.top[0]
+        times = f"{p.times_median:,.0f}x your typical prompt"
+        figures.append(layout.Figure("Most expensive prompt", spend(p.cost), times))
 
-    fixes = []
+    # "your Claude usage"; a surface whose model is generic ("your model") goes by its own name
+    yours = f"your {s.model if s.model[:1].isupper() else s.name} usage"
+    lead = d.rebuy_usd / total >= LEAD_SHARE
+    fixes: list[layout.Fix] = []
+    if lead:
+        headline = f"{pct(d.rebuy_usd)} of {yours} went to the first message after a break."
+        more = (
+            f"{d.rebuys} time{'s' if d.rebuys != 1 else ''} the cache had expired, so {s.model} "
+            "reloaded the whole conversation."
+        )
+        fixes.append(layout.Fix(break_fix, layout.level(d.rebuy_usd / total)))
+        level = layout.level(d.rebuy_usd / total)
+    else:
+        what = {
+            "re-reading": "re-reading the conversation on every call",
+            "new context": "caching new context",
+            "new input": "new input it had not cached yet",
+            "output": f"{s.model}'s output",
+            "uncached input": "uncached input",
+            "breaks": "the first message after a break",
+        }[short]
+        headline = f"{pct(big)} of {yours} went to {what}."
+        more = ""
+        level = layout.level(big / total)
     if not lead and d.rebuy_usd / total >= 0.05:  # when breaks lead, the headline says this
         fixes.append(
-            f"Breaks cost you {pct(d.rebuy_usd)}: {d.rebuys} times the first message after a "
-            f"break found an expired cache (worst: ${d.worst_rebuy_usd:.2f} for one call). "
-            f"{break_fix}"
+            layout.Fix(
+                f"Breaks cost you {pct(d.rebuy_usd)}: {d.rebuys} times the first message after a "
+                f"break found an expired cache (worst: ${d.worst_rebuy_usd:.2f} for one call). "
+                f"{break_fix}",
+                layout.level(d.rebuy_usd / total),
+            )
         )
     if c["cost_cache_read"] / total >= 0.3:
         fixes.append(
-            f"Re-reading is {pct(c['cost_cache_read'])}: every call reads the whole conversation "
-            f"again, so long sessions cost more per message. Use {s.clear} when you switch to an "
-            "unrelated task."
+            layout.Fix(
+                f"Re-reading is {pct(c['cost_cache_read'])}: every call reads the whole "
+                "conversation again, so long sessions cost more per message. Use "
+                f"{s.clear} when you switch to an unrelated task.",
+                layout.level(c["cost_cache_read"] / total),
+            )
         )
-    fixes += structure_fixes(d)
+    fixes += [layout.Fix(t) for t in structure_fixes(d)]
     out_share = c["cost_output"] / total
     caveman = "caveman" in d.active_savers
     fixes.append(
-        f"Output is {100 * out_share:.0f}% of your usage, so a terse-output tool like caveman can "
-        f"save at most that{' (and about 8.5% of it in practice)' if out_share else ''}. "
-        + (
-            "Keep it for readability, not for your limit."
-            if caveman and out_share < 0.2
-            else "Not worth installing for your limit."
-            if out_share < 0.2
-            else "Worth a test."
+        layout.Fix(
+            f"Output is {100 * out_share:.0f}% of your usage, so a terse-output tool like caveman "
+            f"can save at most that{' (and about 8.5% of it in practice)' if out_share else ''}. "
+            + (
+                "Keep it for readability, not for your limit."
+                if caveman and out_share < 0.2
+                else "Not worth installing for your limit."
+                if out_share < 0.2
+                else "Worth a test."
+            ),
+            layout.LOW if out_share < 0.2 else layout.MID,
         )
     )
     if d.tool_chars:
         share = d.rtk_chars / d.tool_chars
         rtk = "rtk" in d.active_savers
         fixes.append(
-            f"{100 * share:.0f}% of the tool output {s.model} read came from shell commands RTK "
-            "can compact (file reads and searches bypass it). "
-            + (
-                "Small: RTK can't move your limit much."
-                if share < 0.2
-                else "Large enough that RTK may help: test it."
-                if not rtk
-                else "RTK fits your work."
+            layout.Fix(
+                f"{100 * share:.0f}% of the tool output {s.model} read came from shell commands "
+                "RTK can compact (file reads and searches bypass it). "
+                + (
+                    "Small: RTK can't move your limit much."
+                    if share < 0.2
+                    else "Large enough that RTK may help: test it."
+                    if not rtk
+                    else "RTK fits your work."
+                ),
+                layout.LOW if share < 0.2 or rtk else layout.MID,
             )
         )
-    out += ["", paint("1", "  What to change")]
-    for i, f in enumerate(fixes, 1):
-        out += textwrap.wrap(f, 98, initial_indent=f"    {i}. ", subsequent_indent="       ")
+
+    if all(f.level == layout.LOW for f in fixes) and big / total >= 0.3:
+        # the headline names a large cause that no check above has advice for: give its own
+        advice = {
+            "new context": "big files and tool output entering the context. Ask it to read only "
+            "the lines it needs (head, grep) and keep command output short.",
+            "new input": "big files and tool output entering the context. Ask it to read only "
+            "the lines it needs (head, grep) and keep command output short.",
+            "uncached input": "input sent without the cache. Keep long sessions going rather than "
+            "restarting them, so the conversation is read from the cache.",
+            "output": f"{s.model}'s replies. Ask for shorter answers, or test a terse-output tool "
+            "like caveman.",
+            "re-reading": f"re-reading the conversation. Use {s.clear} when you switch to an "
+            "unrelated task.",
+        }.get(short)
+        if advice:
+            fixes.insert(0, layout.Fix(f"{pct(big)} is {advice}", layout.level(big / total)))
+    # "Do this first" is the weightiest finding; findings of equal weight keep their order
+    rank = {layout.HIGH: 0, layout.MID: 1, layout.LOW: 2}
+    fixes.sort(key=lambda f: rank[f.level])
     warn = [f"  Warn me before the next one: {s.saver}"] if in_plugin else list(s.install)
     notes = [s.plan_note] if s.plan_note and not billed else []
     if billed:
@@ -433,8 +445,25 @@ def render(
         f"  {s.window[0].upper()}{s.window[1:]}s are estimated from your first prompt in each, "
         f"not read from {s.provider}."
     )
-    if not d.focus:  # the share line speaks for the whole period, not one session
-        out += ["", paint("1", "  Share yours"), "  " + share_line(d)]
-    out += ["", *(paint("2", n if n.startswith("  ") else f"  {n}") for n in notes)]
-    out += [*(paint("2", w) for w in warn), ""]
-    return "\n".join(out)
+    sub = c["subagent_responses"]
+    from . import diagnostics  # late: diagnostics builds on this module
+
+    return layout.Report(
+        scope=scope,
+        headline=headline,
+        headline_level=level,
+        headline_more=more,
+        figures=figures,
+        fixes=fixes,
+        prompts=d.top,
+        prompts_share=sum(p.cost for p in d.top) / total,
+        sessions=[] if d.focus else d.sessions_by_cost,
+        total=total,
+        usage=[(name, v / total) for name, v, _ in rows],
+        usage_note=f"({sub:,} of {c['responses']:,} model calls were subagents)" if sub else "",
+        share="" if d.focus else share_line(d),  # the share line speaks for the whole period
+        warn=warn,
+        notes=notes,
+        issue=layout.issue_url(diagnostics.version()),
+        redact=redact,
+    )

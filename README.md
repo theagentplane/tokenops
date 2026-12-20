@@ -174,6 +174,11 @@ of system prompt and tools re-sent on every call, long runs of small steps on a 
 compaction that still leaves a large context, and a cache lifetime that costs more than it saves.
 `/tokenops:doctor --session last` (or an ID from the sessions table) reports one session on its own.
 
+The report starts with the answer (the headline, three key figures and the change to make first) and
+puts the details below. Agents with a chat panel show it as Markdown; a terminal shows it in colour, or
+plain ASCII where the console needs it. `--format ansi|text|plain|markdown` picks one yourself. Every report
+ends with a link to report an issue, filled in with only your agent, plugin version and OS.
+
 ### Share what it found
 
 The doctor ends with a one-line summary you can paste as it is. Add `--card` to also save it as a

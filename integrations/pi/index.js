@@ -110,7 +110,7 @@ export default function tokenops(pi) {
   command(
     "doctor",
     "Why am I hitting my limit? Where your Pi tokens go and what to change. Optional: days (default 7).",
-    ["--color", "never"],
+    ["--format", "text"],
   );
   command("saver", "Saver mode: make your limit last longer (on | off | status | set <saver> on|off|ab | cap <$> [day|session] | trim <tokens>).");
   command("saver-eval", "What each saver saved or cost you, and which to turn off.");

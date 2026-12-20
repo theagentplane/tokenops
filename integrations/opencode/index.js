@@ -122,7 +122,7 @@ export const TokenOps = async ({ client }) => {
     "command.execute.before": async (input, output) => {
       if (!(input.command in COMMANDS)) return;
       const sub = input.command.replace(/^tokenops-/, "");
-      const args = [sub, ...splitArgs(input.arguments), ...(sub === "doctor" ? ["--color", "never"] : [])];
+      const args = [sub, ...splitArgs(input.arguments), ...(sub === "doctor" ? ["--format", "markdown"] : [])];
       const { code, out } = await runPython(CLI, args, "", 120000);
       const body = code === 9009
         ? "TokenOps needs Python 3.9 or newer: https://www.python.org/downloads/"
@@ -135,7 +135,7 @@ export const TokenOps = async ({ client }) => {
       } catch (e) {
         debug("show failed", String(e));
         // Could not show it on its own: let the model repeat it instead (one cheap call).
-        output.parts.push({ type: "text", text: `Show this TokenOps report to the user exactly as written, in a code block, then say in one sentence which change to make first.\n\n${body}` });
+        output.parts.push({ type: "text", text: `Show this TokenOps report to the user exactly as written. It is Markdown: do not put it in a code block, and add nothing after it.\n\n${body}` });
       }
     },
 

@@ -1,0 +1,55 @@
+name: Doctor report looks wrong
+description: The TokenOps doctor (/tokenops:doctor or uvx tokenops) shows something wrong, confusing or missing.
+title: "doctor: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The link in the report filled in your agent, plugin version and OS.
+        Nothing else was sent. Please don't paste prompts, project names or paths: run the doctor
+        with `--redact` if you want to share part of the report.
+  - type: input
+    id: agent
+    attributes:
+      label: Agent
+      placeholder: Claude Code, Codex, Copilot, Cursor, Antigravity, Gemini CLI, Qwen Code, opencode, Pi
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: TokenOps plugin version
+    validations:
+      required: false
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+    validations:
+      required: false
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where you ran it
+      options:
+        - Terminal / CLI
+        - Desktop app
+        - IDE (VS Code, JetBrains, ...)
+        - Other
+    validations:
+      required: false
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What looks wrong?
+      description: A number that seems off, advice that didn't help, a layout that doesn't render, ...
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The part of the report (optional, run with --redact)
+      render: markdown
+    validations:
+      required: false

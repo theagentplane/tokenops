@@ -127,11 +127,11 @@ def test_cli_runs_the_doctor_by_default(tmp_path, monkeypatch, capsys):
     [([], 7, None), (["30"], 30, None), (["--card"], 7, ""), (["30", "--card"], 30, "")],
 )
 def test_what_the_slash_command_passes_on_is_understood(monkeypatch, typed, days, card):
-    """doctor.md runs ``tokenops doctor $ARGUMENTS --color never``."""
+    """doctor.md runs ``tokenops doctor $ARGUMENTS --format markdown``."""
     text = (ROOT / "integrations" / "claude-code" / "commands" / "doctor.md").read_text(
         encoding="utf-8"
     )
-    assert "tokenops doctor $ARGUMENTS --color never" in text
+    assert "tokenops doctor $ARGUMENTS --format markdown" in text
     from tokenops_core import card as cards
     from tokenops_core import cli, doctor
 
@@ -192,6 +192,6 @@ def test_cli_shows_one_session(tmp_path, monkeypatch, capsys):
     assert "Your most expensive sessions" in out and "--session" in out
     tokenops_cli.main(["--session", "last", "--color", "never"])
     out = capsys.readouterr().out
-    assert "(session bbb-0002 from" in out  # the last 8 characters of the log's name
+    assert "session bbb-0002 from" in out  # the last 8 characters of the log's name
     tokenops_cli.main(["--session", "zzz", "--color", "never"])
     assert "No single session matches 'zzz'" in capsys.readouterr().out
