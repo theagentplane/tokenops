@@ -199,23 +199,24 @@ TokenOps runs inside nine coding agents. Each plugin reads only local logs, need
 PATH and nothing from `pip`, and sends nothing but [diagnostics you review and send yourself](TELEMETRY.md).
 Saver mode is off until you turn it on, and every hook fails open. Click an agent for its install and run steps.
 
-| | <a href="#claude-code"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/claude-code.svg" width="36" height="36" alt="" /></a><br><a href="#claude-code"><sub>Claude&nbsp;Code</sub></a> | <a href="#codex"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/codex.svg" width="36" height="36" alt="" /></a><br><a href="#codex"><sub>Codex</sub></a> | <a href="#gemini-cli"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/gemini-cli.svg" width="36" height="36" alt="" /></a><br><a href="#gemini-cli"><sub>Gemini&nbsp;CLI</sub></a> | <a href="#antigravity"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/antigravity.svg" width="36" height="36" alt="" /></a><br><a href="#antigravity"><sub>Antigravity</sub></a> | <a href="#github-copilot"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/copilot.svg" width="36" height="36" alt="" /></a><br><a href="#github-copilot"><sub>GitHub&nbsp;Copilot</sub></a> | <a href="#cursor"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/cursor.svg" width="36" height="36" alt="" /></a><br><a href="#cursor"><sub>Cursor</sub></a> | <a href="#qwen-code"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/qwen-code.svg" width="36" height="36" alt="" /></a><br><a href="#qwen-code"><sub>Qwen&nbsp;Code</sub></a> | <a href="#opencode"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/opencode.svg" width="36" height="36" alt="" /></a><br><a href="#opencode"><sub>opencode</sub></a> | <a href="#pi"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/pi.svg" width="36" height="36" alt="" /></a><br><a href="#pi"><sub>Pi</sub></a> |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Doctor** | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️³ | ✅ | ✅ | ✅ |
-| **Share&nbsp;card** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Resume&nbsp;guard** | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ |
-| **Smart&nbsp;RTK** | ✅ | ⚠️¹ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Output&nbsp;trim** | ✅ | ⚠️² | ✅ | — | ✅ | ⚠️⁴ | ✅ | ✅ | ✅ |
-| **Loop&nbsp;guard** | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Spend&nbsp;cap** | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ |
-| **Saver&nbsp;A/B** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Agent | Doctor | Share<br>card | Resume<br>guard | Smart<br>RTK | Output<br>trim | Loop<br>guard | Spend<br>cap | Saver<br>A/B |
+|:---:|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| <a href="#claude-code"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/claude-code.svg" width="28" height="28" alt="" /></a> | [**Claude&nbsp;Code**](#claude-code) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#codex"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/codex.svg" width="28" height="28" alt="" /></a> | [**Codex**](#codex) | ✅ | ✅ | ✅ | ⚠️¹ | ⚠️² | ✅ | ✅ | ✅ |
+| <a href="#gemini-cli"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/gemini-cli.svg" width="28" height="28" alt="" /></a> | [**Gemini&nbsp;CLI**](#gemini-cli) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#antigravity"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/antigravity.svg" width="28" height="28" alt="" /></a> | [**Antigravity**](#antigravity) | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ |
+| <a href="#github-copilot"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/copilot.svg" width="28" height="28" alt="" /></a> | [**GitHub&nbsp;Copilot**](#github-copilot) | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ |
+| <a href="#cursor"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/cursor.svg" width="28" height="28" alt="" /></a> | [**Cursor**](#cursor) | ⚠️³ | ✅ | ✅ | ✅ | ⚠️⁴ | ✅ | ✅ | ✅ |
+| <a href="#qwen-code"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/qwen-code.svg" width="28" height="28" alt="" /></a> | [**Qwen&nbsp;Code**](#qwen-code) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#opencode"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/opencode.svg" width="28" height="28" alt="" /></a> | [**opencode**](#opencode) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#pi"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/pi.svg" width="28" height="28" alt="" /></a> | [**Pi**](#pi) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ✅ works · ⚠️ partly · — the agent gives plugins no way to do it
 
-<sub>¹ Off on Windows, where Codex runs commands as a separate user and RTK stops with an error.<br>
-² Output of a command Codex runs from a script is left whole; Codex is told to read less next time.<br>
-³ Counts usage from the day you install it, main agent only: Cursor keeps no token counts in its logs.<br>
-⁴ Trims MCP results only; for Cursor's own tools the agent is told to read a narrower part.</sub>
+- ¹ Off on Windows, where Codex runs commands as a separate user and RTK stops with an error.
+- ² Output of a command Codex runs from a script is left whole; Codex is told to read less next time.
+- ³ Counts usage from the day you install it, main agent only: Cursor keeps no token counts in its logs.
+- ⁴ Trims MCP results only; for Cursor's own tools the agent is told to read a narrower part.
 
 In every agent you also get `send-diagnostics`, price refresh (`prices refresh`, `prices auto on`) and
 the opt-in `prune` saver, which hides code comments and docstrings the agent reads.
