@@ -29,7 +29,7 @@
 
 <br>
 
-[Core features](#-core-features) · [Quickstart](#-quickstart) · [Quickdeploy](#-quickdeploy) · [How it compares](#-how-tokenops-compares) · [Policies](docs/policies/) · [Support](#-support) · [Contributing](#-open-to-contribution)
+[Core features](#-core-features) · [Quickstart](#-quickstart) · [Supported agents](#-supported-agents) · [Quickdeploy](#-quickdeploy) · [How it compares](#-how-tokenops-compares) · [Policies](docs/policies/) · [Support](#-support) · [Contributing](#-open-to-contribution)
 
 </div>
 
@@ -191,27 +191,240 @@ picture (SVG), in any agent with the plugin:
 
 Commands are typed `$tokenops:doctor` in Codex, and `/tokenops-doctor` in opencode, Copilot CLI, Pi and Cursor.
 
-### Set it up in your agent
+Install it in any of the nine supported agents: see [Supported agents](#-supported-agents) below.
 
-Run the install in a terminal and restart the agent. Every plugin needs Python 3.9+ on PATH, reads
-only local logs, and sends nothing but [diagnostics you review and send yourself](TELEMETRY.md). Where
-the install starts with *clone*, first run
-`git clone https://github.com/theagentplane/tokenops`.
+## 🤖 Supported agents
 
-| Agent | Install | Doctor | Saver mode | On Windows |
-|---|---|---|---|---|
-| [Claude Code](integrations/claude-code/README.md) | `claude plugin marketplace add theagentplane/tokenops`<br>`claude plugin install tokenops@tokenops` | `/tokenops:doctor` | Everything | Nothing special |
-| [Codex](integrations/codex/README.md) | `codex plugin marketplace add theagentplane/tokenops`<br>`codex plugin add tokenops@tokenops` | `$tokenops:doctor` | Everything, after you trust the hooks (Settings > Hooks in VS Code or the Codex app, `/hooks` in the terminal) | Type `codex.cmd` if PowerShell blocks `codex.ps1` |
-| [Gemini CLI](integrations/gemini-cli/README.md) | *clone*<br>`gemini extensions install tokenops/integrations/gemini-cli` | `/tokenops:doctor` | Everything | Nothing special |
-| [Qwen Code](integrations/qwen-code/README.md) | *clone*<br>`qwen extensions install tokenops/integrations/qwen-code` | `/tokenops:doctor` | Everything | Nothing special |
-| [opencode](integrations/opencode/README.md) | *clone*<br>`opencode plugin "$PWD/tokenops/integrations/opencode" -g` | `/tokenops-doctor` | Everything | Works in PowerShell; keep the full path |
-| [Antigravity](integrations/antigravity/README.md) | `agy plugin install https://github.com/theagentplane/tokenops/tree/main/integrations/antigravity` | `/tokenops:doctor` | Resume guard, RTK, spend cap; no output trim | Nothing special |
-| [Copilot CLI and VS Code](integrations/copilot-cli/README.md) | `copilot plugin marketplace add theagentplane/tokenops`<br>`copilot plugin install tokenops@tokenops` | `/tokenops-doctor` | RTK, output trim; no resume guard or spend cap | Allow `bin\tokenops.cmd` when asked |
-| [Pi](integrations/pi/README.md) | *clone*<br>`pi install ./tokenops/integrations/pi` | `/tokenops-doctor` | Everything | Nothing special |
-| [Cursor](integrations/cursor/README.md) | *clone*, then copy `tokenops/integrations/cursor` to `~/.cursor/plugins/local/tokenops` | `/tokenops-doctor` | Resume guard, RTK, spend cap, loop guard; output trim for MCP tools only | Nothing special |
+TokenOps runs inside nine coding agents. Each plugin reads only local logs, needs Python 3.9+ on
+PATH and nothing from `pip`, and sends nothing but [diagnostics you review and send yourself](TELEMETRY.md).
+Saver mode is off until you turn it on, and every hook fails open. Click an agent for its install and run steps.
 
-*Everything* is the resume guard, smart RTK, the output trim and loop guard, and a spend cap you
-can set. In PowerShell agents, RTK only rewrites plain program calls such as `git status`.
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Agent | Doctor | Share<br>card | Resume<br>guard | Smart<br>RTK | Output<br>trim | Loop<br>guard | Spend<br>cap | Saver<br>A/B |
+|:---:|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| <a href="#-claude-code"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/claude-code.svg" width="28" height="28" alt="" /></a> | [**Claude&nbsp;Code**](#-claude-code) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#-codex"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/codex.svg" width="28" height="28" alt="" /></a> | [**Codex**](#-codex) | ✅ | ✅ | ✅ | ⚠️¹ | ⚠️² | ✅ | ✅ | ✅ |
+| <a href="#-gemini-cli"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/gemini-cli.svg" width="28" height="28" alt="" /></a> | [**Gemini&nbsp;CLI**](#-gemini-cli) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#-antigravity"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/antigravity.svg" width="28" height="28" alt="" /></a> | [**Antigravity**](#-antigravity) | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ |
+| <a href="#-github-copilot"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/copilot.svg" width="28" height="28" alt="" /></a> | [**GitHub&nbsp;Copilot**](#-github-copilot) | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ |
+| <a href="#-cursor"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/cursor.svg" width="28" height="28" alt="" /></a> | [**Cursor**](#-cursor) | ⚠️³ | ✅ | ✅ | ✅ | ⚠️⁴ | ✅ | ✅ | ✅ |
+| <a href="#-qwen-code"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/qwen-code.svg" width="28" height="28" alt="" /></a> | [**Qwen&nbsp;Code**](#-qwen-code) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#-opencode"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/opencode.svg" width="28" height="28" alt="" /></a> | [**opencode**](#-opencode) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#-pi"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/pi.svg" width="28" height="28" alt="" /></a> | [**Pi**](#-pi) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+✅ works · ⚠️ partly · — the agent gives plugins no way to do it
+
+- ¹ Off on Windows, where Codex runs commands as a separate user and RTK stops with an error.
+- ² Output of a command Codex runs from a script is left whole; Codex is told to read less next time.
+- ³ Counts usage from the day you install it, main agent only: Cursor keeps no token counts in its logs.
+- ⁴ Trims MCP results only; for Cursor's own tools the agent is told to read a narrower part.
+
+In every agent you also get `send-diagnostics`, price refresh (`prices refresh`, `prices auto on`) and
+the opt-in `prune` saver, which hides code comments and docstrings the agent reads.
+
+<details>
+<summary><b>What each capability does</b></summary>
+
+| Capability | What it does |
+|---|---|
+| **Doctor** | Names the prompts that used your limit, why each cost so much, and the cheaper move. Reads local logs only. |
+| **Share card** | `doctor --card` saves a summary picture (SVG) with no prompts, paths or project names. |
+| **Resume guard** | After a break longer than the prompt cache lasts, holds your next message once and says what sending it will cost. Send it again to go on. |
+| **Smart RTK** | With [RTK](https://github.com/rtk-ai/rtk) installed, rewrites shell commands to their compact form, except file reads, diffs and the test run after a failing one. |
+| **Output trim** | Cuts a tool result over about 8,000 tokens to its start and end, with a note on how to read the rest. |
+| **Loop guard** | When the agent repeats a call that keeps returning the same thing, tells it so, then stops the turn. |
+| **Spend cap** | `saver cap 5 day` (or `session`) holds your next message once spend reaches $5 at API list prices. |
+| **Saver A/B** | Set a saver to `ab` and it runs in a random half of your sessions; `saver-eval` shows what it saved or cost you. |
+
+</details>
+
+Install from a terminal, not inside the agent, then restart the agent. Where an install starts with
+`git clone`, keep the folder: the agent loads the plugin from it.
+
+### <img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/claude-code.svg" width="28" height="28" alt="" align="center" /> Claude Code
+
+**Works in** the Claude Code CLI, the Claude desktop app (Code tab) and the VS Code extension.
+
+```
+claude plugin marketplace add theagentplane/tokenops
+claude plugin install tokenops@tokenops
+```
+
+Or inside Claude Code: `/plugin marketplace add theagentplane/tokenops`, then `/plugin install tokenops@tokenops`.
+
+| Run | Command |
+|---|---|
+| Doctor (last 7 days, or `30`) | `/tokenops:doctor` |
+| Turn saver mode on | `/tokenops:saver on` |
+| What each saver saved | `/tokenops:saver-eval` |
+
+**Update:** `claude plugin marketplace update tokenops`, then `claude plugin update tokenops@tokenops`.
+Every saver works here, plus [caveman](https://github.com/JuliusBrussee/caveman) if you have it.
+[Full guide](integrations/claude-code/README.md)
+
+### <img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/codex.svg" width="28" height="28" alt="" align="center" /> Codex
+
+**Works in** the Codex CLI and the Codex VS Code extension.
+
+```
+codex plugin marketplace add theagentplane/tokenops
+codex plugin add tokenops@tokenops
+```
+
+On Windows, type `codex.cmd` if PowerShell blocks `codex.ps1`.
+
+| Run | Command |
+|---|---|
+| Doctor | `$tokenops:doctor` |
+| Turn saver mode on | `$tokenops:saver on` |
+| What each saver saved | `$tokenops:saver-eval` |
+
+**Before saver mode works, trust the hooks:** Settings > Hooks in VS Code or the Codex app, or
+`/hooks` in the terminal, then start a new chat. Codex asks again after every plugin update. Skills
+that change settings ask to run outside Codex's sandbox: approve it.
+**Update:** `codex plugin marketplace upgrade tokenops`. [Full guide](integrations/codex/README.md)
+
+### <img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/gemini-cli.svg" width="28" height="28" alt="" align="center" /> Gemini CLI
+
+**Works in** the Gemini CLI, in a terminal.
+
+```
+git clone https://github.com/theagentplane/tokenops
+gemini extensions install tokenops/integrations/gemini-cli
+```
+
+Answer yes when it asks to trust the folder and the extension's hooks.
+
+| Run | Command |
+|---|---|
+| Doctor | `/tokenops:doctor` |
+| Turn saver mode on | `/tokenops:saver on` |
+| What each saver saved | `/tokenops:saver-eval` |
+
+The commands are answered by a hook and never reach the model, so they use none of your quota.
+**Update:** `git -C tokenops pull`, then `gemini extensions update tokenops`.
+[Full guide](integrations/gemini-cli/README.md)
+
+### <img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/antigravity.svg" width="28" height="28" alt="" align="center" /> Antigravity
+
+**Works in** the Antigravity CLI (`agy`), the Antigravity App and the Antigravity IDE. One install covers all three.
+
+```
+agy plugin install https://github.com/theagentplane/tokenops/tree/main/integrations/antigravity
+```
+
+Close the App and IDE first, or the install fails with "Access is denied".
+
+| Run | Command |
+|---|---|
+| Doctor | `/tokenops:doctor` (or pick `/doctor` from the menu in the App or IDE) |
+| Turn saver mode on | `/tokenops:saver on` |
+| What each saver saved | `/tokenops:saver-eval` |
+
+Antigravity's hooks do not see a tool's output, so the output trim and loop guard do not run here.
+**Update:** run the install again. [Full guide](integrations/antigravity/README.md)
+
+### <img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/copilot.svg" width="28" height="28" alt="" align="center" /> GitHub Copilot
+
+**Works in** the GitHub Copilot CLI and Copilot Chat in VS Code. One install covers both, and the
+doctor adds up sessions from both.
+
+```
+copilot plugin marketplace add theagentplane/tokenops
+copilot plugin install tokenops@tokenops
+```
+
+On Windows, allow `bin\tokenops.cmd` the first time Copilot asks.
+
+| Run | Command |
+|---|---|
+| Doctor | `/tokenops-doctor` |
+| Turn saver mode on | `/tokenops-saver on` |
+| What each saver saved | `/tokenops-saver-eval` |
+
+The doctor shows the AI credits Copilot billed for each call. Copilot ignores hooks that try to hold a
+prompt, so the resume guard and spend cap do not run here.
+**Update:** `copilot plugin update tokenops`. [Full guide](integrations/copilot-cli/README.md)
+
+### <img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/cursor.svg" width="28" height="28" alt="" align="center" /> Cursor
+
+**Works in** Cursor, also sold as Grok Build.
+
+```
+git clone https://github.com/theagentplane/tokenops
+cp -R tokenops/integrations/cursor ~/.cursor/plugins/local/tokenops
+```
+
+On Windows (PowerShell): `Copy-Item -Recurse tokenops\integrations\cursor $HOME\.cursor\plugins\local\tokenops`.
+Then run **Developer: Reload Window** and check that TokenOps is listed under **Customize**.
+
+| Run | Command |
+|---|---|
+| Doctor | `/tokenops-doctor` |
+| Turn saver mode on | `/tokenops-saver on` |
+| What each saver saved | `/tokenops-saver-eval` |
+
+Cursor keeps no token counts in its logs, so the plugin's hooks record each turn from the day you
+install it. **Update:** `git -C tokenops pull` and copy again. [Full guide](integrations/cursor/README.md)
+
+### <img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/qwen-code.svg" width="28" height="28" alt="" align="center" /> Qwen Code
+
+**Works in** the Qwen Code CLI, in a terminal.
+
+```
+git clone https://github.com/theagentplane/tokenops
+qwen extensions install tokenops/integrations/qwen-code
+```
+
+| Run | Command |
+|---|---|
+| Doctor | `/tokenops:doctor` |
+| Turn saver mode on | `/tokenops:saver on` |
+| What each saver saved | `/tokenops:saver-eval` |
+
+Qwen Code cuts shell output at about 25,000 characters, so set a smaller trim for shell output:
+`/tokenops:saver trim 3000`. **Update:** `git -C tokenops pull`, then `qwen extensions update tokenops`.
+[Full guide](integrations/qwen-code/README.md)
+
+### <img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/opencode.svg" width="28" height="28" alt="" align="center" /> opencode
+
+**Works in** the opencode 1.x CLI. Not yet in opencode 2 or its desktop app.
+
+```
+git clone https://github.com/theagentplane/tokenops
+opencode plugin "$PWD/tokenops/integrations/opencode" -g
+```
+
+Keep the full path: opencode stores it as you give it. This works in PowerShell too.
+
+| Run | Command |
+|---|---|
+| Doctor | `/tokenops-doctor` |
+| Turn saver mode on | `/tokenops-saver on` |
+| What each saver saved | `/tokenops-saver-eval` |
+
+The report costs no model call; opencode shows the stopped call as "aborted".
+**Update:** `git -C tokenops pull` and restart. [Full guide](integrations/opencode/README.md)
+
+### <img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/pi.svg" width="28" height="28" alt="" align="center" /> Pi
+
+**Works in** the Pi CLI, in a terminal.
+
+```
+git clone https://github.com/theagentplane/tokenops
+pi install ./tokenops/integrations/pi
+```
+
+| Run | Command |
+|---|---|
+| Doctor | `/tokenops-doctor` |
+| Turn saver mode on | `/tokenops-saver on` |
+| What each saver saved | `/tokenops-saver-eval` |
+
+The report is a session entry Pi does not send to the model. **Update:** `git -C tokenops pull` and
+restart. [Full guide](integrations/pi/README.md)
+
+<sub>Agent logos are trademarks of their owners, shown only to name the agent. Icons from
+[LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT).</sub>
 
 ## 🐳 Quickdeploy
 
