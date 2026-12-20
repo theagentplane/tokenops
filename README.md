@@ -12,6 +12,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/theagentplane/tokenops?style=social)](https://github.com/theagentplane/tokenops/stargazers)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/company/the-agent-plane/)
 [![GitHub Discussions](https://img.shields.io/badge/Discussions-24292f?logo=github&logoColor=white)](https://github.com/theagentplane/tokenops/discussions)
+[![Slack](https://img.shields.io/badge/Slack-Join%20us-4A154B?logo=slack&logoColor=white)](https://app.slack.com/t/theagentplane/join/NVLPRTN29bj)
 
 [![Featured by Microsoft Developer](https://img.shields.io/badge/Featured-Microsoft%20Developer-5E5E5E)](https://www.linkedin.com/posts/microsoft-developers_who-spent-all-the-tokens-tokenops-gives-activity-7499191980715982848-224b)
 [![Featured by Command Line](https://img.shields.io/badge/Featured-Command%20Line-5E5E5E)](https://commandline.microsoft.com/tokenops-real-time-run-scoped-cost-control-ai-agents/)
@@ -39,6 +40,9 @@
 > we are growing the community working on that. Policies, actuators, and the
 > shared ledger are all open to extension. See
 > **[CONTRIBUTING.md](CONTRIBUTING.md)** to get started.
+>
+> 💬 **Have feedback?** [Join us on Slack](https://app.slack.com/t/theagentplane/join/NVLPRTN29bj) to share what works, what
+> doesn't, and what you'd like TokenOps to do next.
 
 ## ✨ Core features
 
@@ -571,7 +575,7 @@ tests/                     # unit, contract and end-to-end (real control plane)
 |---|---|
 | Bug | [Open an issue](https://github.com/theagentplane/tokenops/issues) |
 | Security issue | [SECURITY.md](SECURITY.md) |
-| Real-time help | [Slack](https://join.slack.com/t/theagentplane/shared_invite/zt-47lqx2xtc-0idr1cuLNJ_JDTgqxDiUsg) |
+| Feedback and real-time help | [Join us on Slack](https://app.slack.com/t/theagentplane/join/NVLPRTN29bj) |
 | Longer-form discussion | [GitHub Discussions](https://github.com/theagentplane/tokenops/discussions) |
 | Talk it through | [Office hours](https://calendly.com/theagentplane/theagentplane) |
 | Talks & writing | [theagentplane.github.io/media](https://theagentplane.github.io/media.html) |

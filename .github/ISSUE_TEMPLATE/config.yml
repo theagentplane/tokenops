@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: TokenOps Slack
+    url: https://app.slack.com/t/theagentplane/join/NVLPRTN29bj
+    about: Share feedback and chat with the maintainers.
   - name: TokenOps Discussions
     url: https://github.com/theagentplane/tokenops/discussions
     about: Questions, ideas, and show-and-tell. Use Q&A for integration help.

@@ -6,6 +6,7 @@ We help teams wire TokenOps into agent pipelines — registration, boundary inst
 
 | Channel | Use for |
 |---|---|
+| **[Slack](https://app.slack.com/t/theagentplane/join/NVLPRTN29bj)** | Feedback, quick questions, and chatting with the maintainers |
 | **[GitHub Discussions](https://github.com/theagentplane/tokenops/discussions)** | Onboarding questions, integration help, ideas, and show-and-tell |
 | **[GitHub Issues](https://github.com/theagentplane/tokenops/issues)** | Bug reports and ready-to-implement feature work |
 | **[tishachawla5@gmail.com](mailto:tishachawla5@gmail.com)** | Direct email — onboarding and partnerships |
