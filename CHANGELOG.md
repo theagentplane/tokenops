@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Compatible: a fix.
+
+### Fixed
+
+- Codex: `$tokenops:saver` and the doctor still warn that Codex skipped the TokenOps hooks after you change
+  a saver setting, or turn saver mode off and on, in that chat. They went by the last settings save, so any
+  change hid the warning. They now go by when saver mode was first turned on, kept as `saver_on_at`.
+
 ## [2.11.0] - 2026-12-19
 
 Compatible: additive, plus fixes. Almost every change is in the coding-agent plugins; the SDK's only change

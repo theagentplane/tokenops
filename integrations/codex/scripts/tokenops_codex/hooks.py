@@ -64,16 +64,14 @@ def silent_note(now: float | None = None) -> str:
 
     Codex runs a plugin's hooks only once the user has trusted them, and asks again whenever the
     plugin's files change (each update), recording the hooks as run either way. So a session that
-    began after saver mode was set, but has no state from our SessionStart hook, means Codex
-    skipped the hooks.
+    began after saver mode was first turned on, but has no state from our SessionStart hook, means
+    Codex skipped the hooks. Later settings changes, even off and on again, do not matter:
+    SessionStart leaves its mark while saver mode is off too.
     """
     latest = rollout.latest_session()
-    try:
-        since = settings.config_path().stat().st_mtime
-    except OSError:
-        return ""
+    since = settings.saver_since(settings.load_config())
     now = time.time() if now is None else now
-    if latest is None or not since < latest[1] < now - GRACE:
+    if latest is None or since is None or not since < latest[1] < now - GRACE:
         return ""
     if settings.load_session(latest[0]):
         return ""
@@ -89,6 +87,8 @@ def session_start(payload: dict) -> dict | None:
     sid = payload.get("session_id") or ""
     ready = {"rtk": rtk_status().startswith("on")}
     modes.start_session(sid, payload.get("transcript_path") or "", ready)
+    if sid and settings.load_config().get("saver_on_at") and not settings.load_session(sid):
+        settings.save_session(sid, {"hooks_ran": True})  # for ``silent_note``: saver mode is off
     note = diagnostics.ready_note()
     return {"systemMessage": note} if note else None
 

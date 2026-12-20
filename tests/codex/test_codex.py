@@ -214,7 +214,7 @@ def _saver_on(at: float):
 
     from tokenops_core import settings
 
-    settings.save_config({"saver": True})
+    settings.save_config({"saver": True, "saver_on_at": at})
     os.utime(settings.config_path(), (at, at))
 
 
@@ -252,6 +252,68 @@ def test_no_hook_warning_without_a_fair_chance(tmp_path):
     assert hooks.silent_note(now=T0 + 600 + 30) == ""  # too young: SessionStart may be running
     _rollout(tmp_path, [_session_meta("s-sub", LATER, parent="s-old")], name="rollout-sub.jsonl")
     assert hooks.silent_note(now=T0 + 3600) == ""  # a subagent's rollout has no SessionStart
+
+
+@pytest.mark.parametrize(
+    "commands",
+    [["set rtk off"], ["trim 4000"], ["on"], ["off", "on"]],
+    ids=["set", "trim", "on again", "off and on"],
+)
+def test_a_settings_change_in_the_chat_does_not_hide_the_hook_warning(tmp_path, commands):
+    import tokenops_cli
+    from tokenops_codex import hooks
+
+    _saver_on(T0)
+    _rollout(tmp_path, [_session_meta("s-new", LATER)])
+    for command in commands:  # saved now, after the session began
+        tokenops_cli.main(["saver", *command.split()])
+    assert "did not run the TokenOps hooks" in hooks.silent_note()
+
+
+def test_settings_from_an_older_version_count_from_their_last_save(tmp_path):
+    import os
+
+    from tokenops_codex import hooks
+    from tokenops_core import settings
+
+    settings.data_dir()
+    settings.config_path().write_text('{"saver": true}', encoding="utf-8")
+    os.utime(settings.config_path(), (T0, T0))
+    _rollout(tmp_path, [_session_meta("s-new", LATER)])
+    assert "did not run the TokenOps hooks" in hooks.silent_note()
+    settings.save_config({**settings.load_config(), "saver": False})
+    settings.save_config({**settings.load_config(), "saver": True})
+    assert abs(settings.load_config()["saver_on_at"] - T0) < 2  # kept, not the time of this save
+    assert "did not run the TokenOps hooks" in hooks.silent_note()
+
+
+def test_no_hook_warning_for_a_session_whose_hooks_ran_while_saver_mode_was_off(tmp_path):
+    import tokenops_cli
+    from tokenops_codex import hooks
+
+    _saver_on(T0)
+    tokenops_cli.main(["saver", "off"])
+    _rollout(tmp_path, [_session_meta("s-new", LATER)])
+    hooks.session_start({"session_id": "s-new", "transcript_path": ""})
+    tokenops_cli.main(["saver", "on"])
+    assert hooks.silent_note() == ""
+
+
+def test_sessions_leave_nothing_behind_if_saver_mode_was_never_on():
+    from tokenops_codex import hooks
+    from tokenops_core import settings
+
+    hooks.session_start({"session_id": "s1", "transcript_path": ""})
+    assert settings.load_session("s1") == {}
+
+
+def test_turning_saver_mode_on_does_not_warn_about_an_earlier_session(tmp_path):
+    import tokenops_cli
+    from tokenops_codex import hooks
+
+    _rollout(tmp_path, [_session_meta("s-old", LATER)])
+    tokenops_cli.main(["saver", "on"])
+    assert hooks.silent_note() == ""
 
 
 def test_saver_status_and_doctor_show_the_hook_warning(tmp_path, capsys):

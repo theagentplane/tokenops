@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 from . import surface
@@ -92,7 +93,26 @@ def config_error() -> str:
     return "" if isinstance(data, dict) else f"{config_path()} must hold a JSON object."
 
 
+def saver_since(config: dict) -> float | None:
+    """When saver mode was first turned on, or None if it never was.
+
+    A file from a version that did not record it only has its last save to go by.
+    """
+    at = config.get("saver_on_at")
+    if isinstance(at, (int, float)) and not isinstance(at, bool):
+        return float(at)
+    try:
+        return config_path().stat().st_mtime if config.get("saver") else None
+    except OSError:
+        return None
+
+
 def save_config(config: dict) -> None:
+    """Save the settings, keeping when saver mode was first turned on (``saver_on_at``)."""
+    if "saver_on_at" not in config:
+        since = saver_since(load_config()) or (time.time() if config.get("saver") else None)
+        if since:
+            config["saver_on_at"] = since
     _write(config_path(), config)
 
 
