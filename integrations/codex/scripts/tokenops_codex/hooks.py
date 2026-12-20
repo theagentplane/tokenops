@@ -6,7 +6,8 @@ Codex sends ``session_id``, ``transcript_path`` (the rollout file), ``cwd`` and,
 "allow"`` with ``updatedInput`` (Codex accepts ``updatedInput`` only with an allow). On
 ``PostToolUse``, ``decision: "block"`` replaces the result the model reads with the ``reason``,
 ``additionalContext`` is added to it and ``continue: false`` stops the turn, so Codex can do
-everything the governor asks for (``CAN``).
+everything the governor asks for (``CAN``). Not for a command run by a script, though, where only
+``additionalContext`` works as meant (``CAN_IN_SCRIPT``).
 """
 
 from __future__ import annotations
@@ -94,6 +95,14 @@ def session_start(payload: dict) -> dict | None:
 
 
 CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.OUTPUT, Can.STOP})
+#: Codex often runs commands from a small script (its ``exec`` tool). There ``decision: "block"``
+#: throws in the script, so its later commands never run, and ``continue: false`` is ignored.
+CAN_IN_SCRIPT = CAN - {Can.OUTPUT, Can.STOP}
+
+
+def _in_script(payload: dict) -> bool:
+    """Whether a script ran this command: Codex then makes the call's id itself, ``exec-<uuid>``."""
+    return str(payload.get("tool_use_id") or "").startswith("exec-")
 
 
 def _event(kind: str, payload: dict, **fields) -> Event:
@@ -150,7 +159,7 @@ def post_tool_use(payload: dict) -> dict | None:
             command=_command(payload),
             tool_output=text,
         ),
-        CAN,
+        CAN_IN_SCRIPT if _in_script(payload) else CAN,
     )
     answer: dict = {}
     if d.output is not None:

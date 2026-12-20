@@ -72,9 +72,12 @@ install Python from python.org if Codex says Python is missing.
   removes it.
 - **Output trim.** A command's output over about 8,000 tokens is cut to its start and end, with a
   note on how to read the rest. `$tokenops:saver trim 4000` sets the size (2,500 tokens or more),
-  `$tokenops:saver trim off` turns it off.
+  `$tokenops:saver trim off` turns it off. When Codex runs the command from a script, as it often
+  does, the output is left whole: replacing it would stop the script. Codex gets a note to read less
+  next time instead, and no saving is counted.
 - **Loop guard.** When Codex repeats a call that keeps returning the same thing it is told so, then
-  its turn is stopped.
+  its turn is stopped. Codex ignores that stop for a command in a script, so there it is told to stop
+  and ask you.
 
 **Codex asks you to trust plugin hooks.** Installing the plugin does not run its hooks until
 you trust all four:
