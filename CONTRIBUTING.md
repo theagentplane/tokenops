@@ -102,6 +102,8 @@ pull request otherwise. Architecture decisions go in [`docs/adr/`](docs/adr/READ
 
 ## Discussions vs issues
 
+Want to share feedback or ask something quick? [Join us on Slack](https://app.slack.com/t/theagentplane/join/NVLPRTN29bj).
+
 Use **[GitHub Discussions](https://github.com/theagentplane/tokenops/discussions)** for conversation:
 
 | Category | Use for |
