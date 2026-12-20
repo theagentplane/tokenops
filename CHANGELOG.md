@@ -7,10 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Compatible: a fix.
+Compatible: fixes.
 
 ### Fixed
 
+- Codex: a large output no longer stops a script halfway. Codex often runs commands from a small script,
+  and there the output trim made the script fail, so its later commands never ran. TokenOps now leaves
+  such an output whole, tells Codex to read less next time and counts no saving. The loop guard's stop,
+  which Codex ignores in a script, is now a note to stop and ask you. Other commands are handled as before.
 - Codex: `$tokenops:saver` and the doctor still warn that Codex skipped the TokenOps hooks after you change
   a saver setting, or turn saver mode off and on, in that chat. They went by the last settings save, so any
   change hid the warning. They now go by when saver mode was first turned on, kept as `saver_on_at`.

@@ -368,3 +368,72 @@ def test_saver_on_says_one_line_when_settings_cannot_be_written(tmp_path, monkey
     assert "could not write" in out.err and "config.tmp" in out.err
     assert "Permission denied" in out.err and "outside the sandbox" in out.err
     assert not os.path.exists(settings.config_path())
+
+
+#: The id Codex 0.179 gave a command run by a script, and one for a command the model ran directly.
+IN_SCRIPT = "exec-233ca6ab-fd8a-4f68-b4c7-3a7298ce744f"
+DIRECT = "call_86eace44c1a14fc9a471da6bba8d49ca"
+
+
+def _ran(tool_use_id, output, command="git log --stat"):
+    from tokenops_codex import hooks
+
+    return hooks.post_tool_use(
+        {
+            "session_id": "s1",
+            "tool_name": "Bash",
+            "tool_use_id": tool_use_id,
+            "tool_input": {"command": command},
+            "tool_response": output,
+        }
+    )
+
+
+def test_a_large_output_in_a_script_is_left_whole_with_a_note():
+    """Card b17: replacing it throws in the script, and its later commands never run."""
+    from tokenops_core import governor, settings
+
+    settings.save_config({"saver": True})
+    answer = _ran(IN_SCRIPT, "a line of output\n" * 4000)
+    assert set(answer) == {"hookSpecificOutput"}  # no decision, no continue
+    assert "very large" in answer["hookSpecificOutput"]["additionalContext"]
+    assert governor.saved()["tokens"] == 0
+    assert not any(row.get("removed") or row.get("cut") for row in governor.recent(1))
+
+
+@pytest.mark.parametrize("tool_use_id", [DIRECT, None], ids=["direct", "no id"])
+def test_a_large_output_outside_a_script_is_still_trimmed(tool_use_id):
+    from tokenops_core import governor, settings
+
+    settings.save_config({"saver": True})
+    answer = _ran(tool_use_id, "a line of output\n" * 4000)
+    assert answer["decision"] == "block" and "TokenOps trimmed this output" in answer["reason"]
+    assert governor.saved()["tokens"] > 0
+
+
+def test_the_loop_guard_asks_codex_to_stop_in_a_script_and_stops_it_elsewhere():
+    from tokenops_core import settings
+
+    policies = {"progress_guard": {"repeats": 2, "max_corrections": 0}}
+    settings.save_config({"saver": True, "policies": policies})
+    _ran(IN_SCRIPT, "same", "echo same")
+    answer = _ran(IN_SCRIPT, "same", "echo same")
+    assert set(answer) == {"hookSpecificOutput"}
+    assert "Stop and ask the user" in answer["hookSpecificOutput"]["additionalContext"]
+
+    _ran(DIRECT, "same", "echo same")
+    answer = _ran(DIRECT, "same", "echo same")
+    assert answer["continue"] is False and "TokenOps stopped this turn" in answer["stopReason"]
+
+
+def test_code_read_in_a_script_is_not_pruned():
+    from tokenops_core import settings
+
+    settings.save_config({"saver": True, "savers": {"prune": "on"}})
+    code = "".join(
+        f'def f{n}(a, b):\n    """Add two numbers, number {n}."""\n    # a comment\n'
+        "    total = a + b\n    return total\n\n\n"
+        for n in range(20)
+    )
+    assert _ran(DIRECT, code, "cat a.py")["decision"] == "block"
+    assert "decision" not in (_ran(IN_SCRIPT, code, "cat b.py") or {})
