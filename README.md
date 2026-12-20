@@ -201,15 +201,15 @@ Saver mode is off until you turn it on, and every hook fails open. Click an agen
 
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Agent | Doctor | Share<br>card | Resume<br>guard | Smart<br>RTK | Output<br>trim | Loop<br>guard | Spend<br>cap | Saver<br>A/B |
 |:---:|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| <a href="#claude-code"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/claude-code.svg" width="28" height="28" alt="" /></a> | [**Claude&nbsp;Code**](#claude-code) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| <a href="#codex"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/codex.svg" width="28" height="28" alt="" /></a> | [**Codex**](#codex) | ✅ | ✅ | ✅ | ⚠️¹ | ⚠️² | ✅ | ✅ | ✅ |
-| <a href="#gemini-cli"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/gemini-cli.svg" width="28" height="28" alt="" /></a> | [**Gemini&nbsp;CLI**](#gemini-cli) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| <a href="#antigravity"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/antigravity.svg" width="28" height="28" alt="" /></a> | [**Antigravity**](#antigravity) | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ |
-| <a href="#github-copilot"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/copilot.svg" width="28" height="28" alt="" /></a> | [**GitHub&nbsp;Copilot**](#github-copilot) | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ |
-| <a href="#cursor"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/cursor.svg" width="28" height="28" alt="" /></a> | [**Cursor**](#cursor) | ⚠️³ | ✅ | ✅ | ✅ | ⚠️⁴ | ✅ | ✅ | ✅ |
-| <a href="#qwen-code"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/qwen-code.svg" width="28" height="28" alt="" /></a> | [**Qwen&nbsp;Code**](#qwen-code) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| <a href="#opencode"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/opencode.svg" width="28" height="28" alt="" /></a> | [**opencode**](#opencode) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| <a href="#pi"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/pi.svg" width="28" height="28" alt="" /></a> | [**Pi**](#pi) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#-claude-code"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/claude-code.svg" width="28" height="28" alt="" /></a> | [**Claude&nbsp;Code**](#-claude-code) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#-codex"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/codex.svg" width="28" height="28" alt="" /></a> | [**Codex**](#-codex) | ✅ | ✅ | ✅ | ⚠️¹ | ⚠️² | ✅ | ✅ | ✅ |
+| <a href="#-gemini-cli"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/gemini-cli.svg" width="28" height="28" alt="" /></a> | [**Gemini&nbsp;CLI**](#-gemini-cli) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#-antigravity"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/antigravity.svg" width="28" height="28" alt="" /></a> | [**Antigravity**](#-antigravity) | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ |
+| <a href="#-github-copilot"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/copilot.svg" width="28" height="28" alt="" /></a> | [**GitHub&nbsp;Copilot**](#-github-copilot) | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ |
+| <a href="#-cursor"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/cursor.svg" width="28" height="28" alt="" /></a> | [**Cursor**](#-cursor) | ⚠️³ | ✅ | ✅ | ✅ | ⚠️⁴ | ✅ | ✅ | ✅ |
+| <a href="#-qwen-code"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/qwen-code.svg" width="28" height="28" alt="" /></a> | [**Qwen&nbsp;Code**](#-qwen-code) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#-opencode"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/opencode.svg" width="28" height="28" alt="" /></a> | [**opencode**](#-opencode) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#-pi"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/pi.svg" width="28" height="28" alt="" /></a> | [**Pi**](#-pi) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ✅ works · ⚠️ partly · — the agent gives plugins no way to do it
 
