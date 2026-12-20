@@ -8,9 +8,9 @@ Run the TokenOps CLI once, with the number of days the user gave, or 7.
 SKILL_DIR is the absolute folder that holds this SKILL.md. Write it out in full, with forward
 slashes, so the command works from any folder and outside the sandbox:
 
-- Windows (PowerShell): `SKILL_DIR/../../bin/tokenops.cmd doctor 7 --color never`
-  (only if the path has a space: `& "SKILL_DIR/../../bin/tokenops.cmd" doctor 7 --color never`)
-- macOS and Linux: `python3 "SKILL_DIR/../../scripts/tokenops_cli.py" doctor 7 --color never`
+- Windows (PowerShell): `SKILL_DIR/../../bin/tokenops.cmd doctor 7 --format markdown`
+  (only if the path has a space: `& "SKILL_DIR/../../bin/tokenops.cmd" doctor 7 --format markdown`)
+- macOS and Linux: `python3 "SKILL_DIR/../../scripts/tokenops_cli.py" doctor 7 --format markdown`
 
 Do not look for other paths or try other commands. On Windows the launcher finds a real
 `python.exe`, since Codex's sandbox cannot start the Microsoft Store `python` alias. If it says
@@ -23,5 +23,6 @@ If the user asks for the card or types `--card`, add `--card` at the end of the 
 If the user asks about one session or types `--session`, add `--session last` (their latest
 session) or `--session <ID>` with an ID from the report's sessions table.
 
-Show the output to the user exactly as printed, inside a code block. Do not recompute numbers or
-promise savings it does not show. Then say in one sentence which change to make first.
+Show the output to the user exactly as printed. It is Markdown: do not put it in a code
+block. Do not recompute numbers or promise savings it does not show, and add nothing after it:
+it already says which change to make first.

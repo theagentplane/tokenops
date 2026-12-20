@@ -31,6 +31,10 @@ class Surface:
     #: What the agent bills in, when its log records it per call: (unit, USD per unit), e.g.
     #: ("AI credits", 0.01). The report then shows that unit beside the dollars.
     credit: tuple[str, float] = ("", 0.0)
+    #: How the doctor report is shown when not printed to a terminal: "markdown" where the model
+    #: repeats it in a chat panel, "text" where a hook shows it as it is in a terminal, "plain"
+    #: where it may land in a proportional font (``layout.FORMATS``).
+    report: str = "markdown"
     provider: str = "Anthropic"  # who meters the plan's windows
     idle_compaction: tuple[int, ...] | None = None  # agent version that compacts idle sessions
     #: Savers this agent cannot run (``modes.SAVERS``), and why.

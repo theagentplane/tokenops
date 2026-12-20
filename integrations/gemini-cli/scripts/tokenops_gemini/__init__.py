@@ -20,6 +20,7 @@ GEMINI_CLI = surface.Surface(
     ),
     share="github.com/theagentplane/tokenops",
     plan_note="Dollars are Gemini API list prices; on a free or plan quota they are usage, not a bill.",
+    report="text",  # a hook shows the report as it is, with no model call
     provider="Google",
 )
 

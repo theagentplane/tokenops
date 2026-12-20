@@ -66,6 +66,7 @@ Do not write one for routine changes: a bug fix, a rename, a small refactor.
 | [0023](0023-doctor-checks-across-calls.md) | The doctor checks patterns across calls (sessions, fixed overhead, round trips, compaction, cache lifetime) in the shared core | Proposed |
 | [0024](0024-cursor.md) | TokenOps for Cursor: hooks record each turn's tokens in a local ledger the doctor reads | Proposed |
 | [0025](0025-copilot-billed-ai-credits.md) | The Copilot doctor reports the AI credits each call was billed, from the session log | Proposed |
+| [0026](0026-doctor-report-per-surface.md) | The doctor report puts the answer first and is written as ANSI text or Markdown, per surface | Proposed |
 
 Decisions taken in the suite for the 1.0 rework (trace as run, governance pulled from the
 database, halt as a trace attribute, no deduplication of ledger events, ledger counters) are

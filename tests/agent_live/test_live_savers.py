@@ -365,7 +365,7 @@ def test_the_doctor_skill_reaches_the_model_and_its_command_works(agent):
     agent.model.plan = []
     agent.prompt("hello")  # installs the plugin
     launcher = agent.launcher().as_posix()
-    agent.model.plan = [f"{launcher} doctor 7 --color never"]
+    agent.model.plan = [f"{launcher} doctor 7 --format markdown"]
     name = "$tokenops:doctor"
     if agent.exe == "copilot":  # the model loads the skill itself
         name = "/tokenops-doctor"

@@ -24,6 +24,7 @@ ANTIGRAVITY = surface.Surface(
     ),
     share="github.com/theagentplane/tokenops",
     plan_note="Dollars are Gemini API list prices; on a free or plan quota they are usage, not a bill.",
+    report="plain",  # when the surface is unknown; see hooks.report_format
     provider="Google",
     cannot={
         **{

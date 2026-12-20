@@ -1,6 +1,7 @@
 """The command line every plugin shares: doctor, saver and prices.
 
 tokenops [doctor] [--days N] [--redact]    Why am I hitting my limit? (doctor is the default)
+tokenops doctor --format ansi|text|plain|markdown  Terminal colour, plain text, or Markdown for a chat
 tokenops doctor --card [FILE.svg]          Also write a picture of the summary, to share
 tokenops doctor --session last|ID          One session on its own (IDs are in the sessions table)
 tokenops saver [on|off|status]             Saver mode
@@ -19,10 +20,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import sys
 from collections.abc import Callable
 
-from . import card, diagnostics, evaluate, modes, pricebook, settings
+from . import card, diagnostics, evaluate, layout, modes, pricebook, settings, surface
 from .doctor import Diagnosis, focus, render
 
 
@@ -121,7 +123,17 @@ def main(
     doctor.add_argument(
         "--redact", action="store_true", help="hide prompts and project names (for screenshots)"
     )
-    doctor.add_argument("--color", choices=["auto", "always", "never"], default="auto")
+    doctor.add_argument(
+        "--format",
+        choices=["auto", *layout.FORMATS],
+        default="auto",
+        help="ansi (terminal, coloured), text (no colour), plain (no box or columns, for "
+        "proportional fonts) or markdown (an agent's chat panel); "
+        "auto: ansi in a terminal, else what this agent shows best",
+    )
+    doctor.add_argument(
+        "--color", choices=["auto", "always", "never"], default="auto", help="same as --format"
+    )
     doctor.add_argument(
         "--card",
         nargs="?",
@@ -149,6 +161,32 @@ def main(
     except OSError as e:  # a sandbox (Codex) or a read-only home: one line, not a traceback
         print(not_saved(e), file=sys.stderr)
         sys.exit(1)
+
+
+def report_format(fmt: str = "auto", color: str = "auto", in_plugin: bool = True) -> str:
+    """ansi, text or markdown. ``--color always|never`` (the older flag) picks ansi or text.
+
+    auto: ansi when printing to a terminal (unless NO_COLOR is set), else the agent's own
+    ``Surface.report``: markdown where the model shows the report in a chat panel, text where a
+    hook shows it as it is. Run on its own (``uvx tokenops``) into a pipe or file: text.
+    """
+    if fmt != "auto":
+        return fmt
+    if color != "auto":
+        return "ansi" if color == "always" else "text"
+    if sys.stdout.isatty():
+        return "text" if os.environ.get("NO_COLOR") else "ansi"
+    return surface.current().report if in_plugin else "text"
+
+
+def utf8_stdout() -> None:
+    """Write UTF-8 when stdout is a real stream with another encoding (a Windows pipe)."""
+    enc = (getattr(sys.stdout, "encoding", "") or "").lower().replace("-", "")
+    if enc and enc != "utf8" and hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
 
 
 def not_saved(e: OSError) -> str:
@@ -186,10 +224,13 @@ def _run(
     if a.cmd == "prices":
         print(pricebook.command(" ".join(a.action)))
         return
-    color = a.color == "always" or (
-        a.color == "auto" and sys.stdout.isatty() and not os.environ.get("NO_COLOR")
-    )
-    ascii_only = "utf" not in (getattr(sys.stdout, "encoding", "") or "").lower()
+    fmt = report_format(a.format, a.color, in_plugin)
+    if fmt == "markdown":
+        utf8_stdout()  # the agent reads Markdown as UTF-8; Windows pipes default to cp1252
+    # a hook that captures the report in memory (StringIO) has no encoding and can take Unicode
+    encoding = getattr(sys.stdout, "encoding", None)
+    ascii_only = encoding is not None and "utf" not in encoding.lower()
+    width = shutil.get_terminal_size((88, 24)).columns if sys.stdout.isatty() else 88
     nudge = pricebook.before_report()
     days = a.since or a.days
     d = diagnose(days, a.top)
@@ -201,7 +242,8 @@ def _run(
             print(f"No single session matches {a.session!r} in the last {days} days. Try: {ids}")
             return
         d = one
-    print(render(d, a.redact, color, ascii_only, in_plugin))
+    text = "text" if fmt == "ansi" else fmt
+    print(render(d, a.redact, fmt == "ansi", ascii_only, in_plugin, text, width))
     note = hooks_note() if settings.load_config().get("saver") else ""
     if note:
         print("\n" + note)

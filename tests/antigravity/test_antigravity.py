@@ -135,6 +135,33 @@ def test_commands_end_the_turn_without_a_model_call(tmp_path):
     assert hooks.pre_invocation({"invocationNum": 1, "lastUserInput": "/tokenops-doctor"}) is None
 
 
+def test_app_and_ide_get_the_doctor_as_markdown_the_model_never_reads(tmp_path, monkeypatch):
+    from tokenops_agy import hooks
+
+    _transcript(
+        tmp_path, [_typed("2026-12-16T10:00:00Z", "hi"), _reply("2026-12-16T10:00:05Z", 1, 9000, 0)]
+    )
+
+    def step(path: str, command: str = "/tokenops:doctor 36500") -> dict:
+        payload = {"invocationNum": 0, "lastUserInput": command, "transcriptPath": path}
+        out = hooks.pre_invocation(payload)
+        assert out["terminationBehavior"] == "terminate" and len(out["injectSteps"]) == 1
+        return out["injectSteps"][0]
+
+    app = "C:\\Users\\u\\.gemini\\antigravity\\brain\\x\\transcript.jsonl"
+    cli = "/home/u/.gemini/antigravity-cli/brain/x/transcript.jsonl"
+    message = step(app)["systemMessage"]
+    assert message["systemMessage"] == ""  # nothing for the model
+    assert "**Do this first" in message["metadata"]["user_markdown"].replace("✅ ", "")
+    assert "╭─ TokenOps doctor" in step(cli)["userMessage"]  # the CLI screen is monospace
+    assert "╭" not in step("")["userMessage"]  # unknown surface: no box to break
+    assert "userMessage" in step(app, "/tokenops:saver status")  # other commands are not Markdown
+    monkeypatch.setenv("TOKENOPS_AGY_REPORT", "plain")
+    assert "userMessage" in step(app)
+    monkeypatch.setenv("TOKENOPS_AGY_REPORT", "markdown")
+    assert "systemMessage" in step(cli)
+
+
 def test_guard_stops_the_turn_once_after_the_cache_expired(tmp_path):
     from tokenops_agy import hooks
     from tokenops_core import settings

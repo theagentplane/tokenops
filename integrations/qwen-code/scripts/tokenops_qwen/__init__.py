@@ -23,6 +23,7 @@ QWEN_CODE = surface.Surface(
         "Dollars are API list prices; models not in TokenOps' price book (Qwen's own among them) are"
         " priced as Claude Sonnet 5.5, so read them as where usage goes, not a bill."
     ),
+    report="text",  # a hook shows the report as it is, with no model call
     provider="your provider",
 )
 

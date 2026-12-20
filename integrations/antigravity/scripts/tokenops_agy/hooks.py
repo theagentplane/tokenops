@@ -17,7 +17,7 @@ import os
 import re
 import shlex
 
-from tokenops_core import governor, modes, rtk
+from tokenops_core import governor, layout, modes, rtk
 from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
@@ -41,17 +41,34 @@ def rtk_status() -> str:
     return "on (compacts shell output, keeps file reads, diffs and failing tests verbatim)"
 
 
-def _show(text: str) -> dict:
+def _show(text: str, markdown: bool = False) -> dict:
     """Show the report and end the turn before any model call.
 
-    Injected as a ``userMessage``: agy 1.6's terminal screen renders it in full. It does not render
-    ``systemMessage.metadata.user_markdown``, and an ``errorMessage`` shows in red as an error. The
-    report stays in the conversation, so a later prompt in the same session carries it as context.
+    Text is injected as a ``userMessage``: agy's terminal screen renders it in full, and it stays in
+    the conversation, so a later prompt carries it as context. Markdown goes in a system message's
+    ``user_markdown``, which the App and IDE render and the model never reads (agy's hook docs). An
+    ``errorMessage`` shows in red as an error.
     """
-    return {"injectSteps": [{"userMessage": text}], "terminationBehavior": "terminate"}
+    step: dict = {"userMessage": text}
+    if markdown:
+        step = {"systemMessage": {"systemMessage": "", "metadata": {"user_markdown": text}}}
+    return {"injectSteps": [step], "terminationBehavior": "terminate"}
 
 
-def run_command(text: str) -> dict | None:
+def report_format(transcript: str) -> str:
+    """Markdown in the App and IDE; boxed text in the CLI, whose screen is monospace and shows nothing
+    for ``user_markdown`` (agy 1.6.1). They differ by where the transcript is; plain when that is
+    unknown. ``TOKENOPS_AGY_REPORT=markdown|text|plain|ansi`` overrides it."""
+    forced = os.environ.get("TOKENOPS_AGY_REPORT", "").lower()
+    if forced in layout.FORMATS:
+        return forced
+    parts = re.split(r"[\\/]", transcript)
+    if "antigravity" in parts or "antigravity-ide" in parts:
+        return "markdown"
+    return "text" if "antigravity-cli" in parts else "plain"
+
+
+def run_command(text: str, transcript: str = "") -> dict | None:
     """Answer /tokenops:doctor, :saver and :prices here, so they cost no model call.
 
     agy names a plugin's skill ``<plugin>:<skill>``, so the menu shows ``/tokenops:doctor``. The older
@@ -69,13 +86,19 @@ def run_command(text: str) -> dict | None:
         return None
     import tokenops_cli
 
+    args = shlex.split(words[1] if len(words) > 1 else "")
+    markdown = False
+    if name == "doctor" and not any(a.startswith(("--format", "--color")) for a in args):
+        fmt = report_format(transcript)
+        markdown = fmt == "markdown"
+        args += ["--format", fmt]
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            tokenops_cli.main([name, *shlex.split(words[1] if len(words) > 1 else "")])
+            tokenops_cli.main([name, *args])
     except SystemExit:
         pass
-    return _show(out.getvalue().rstrip() or "TokenOps: no output.")
+    return _show(out.getvalue().rstrip() or "TokenOps: no output.", markdown)
 
 
 def ours(name: str, text: str) -> bool:
@@ -120,7 +143,7 @@ def _event(kind: str, payload: dict, **fields) -> Event:
 def pre_invocation(payload: dict, now: float | None = None) -> dict | None:
     if payload.get("invocationNum"):
         return None  # a follow-up call inside the turn
-    answered = run_command(payload.get("lastUserInput") or "")
+    answered = run_command(payload.get("lastUserInput") or "", payload.get("transcriptPath") or "")
     if answered:
         return answered
     prompt = payload.get("lastUserInput") or ""
