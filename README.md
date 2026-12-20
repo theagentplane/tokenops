@@ -263,7 +263,7 @@ Every saver works here, plus [caveman](https://github.com/JuliusBrussee/caveman)
 
 ### <img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/codex.svg" width="28" height="28" alt="" align="center" /> Codex
 
-**Works in** the Codex CLI and, for the doctor, the Codex VS Code extension.
+**Works in** the Codex CLI and the Codex VS Code extension.
 
 ```
 codex plugin marketplace add theagentplane/tokenops
