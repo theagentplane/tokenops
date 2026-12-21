@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Compatible: additive. Every change is in the coding-agent plugins; the SDK is unchanged.
+## [2.13.0] - 2026-12-21
+
+Compatible: additive. Every change is in the coding-agent plugins; the SDK is unchanged. Update your
+plugin to get these changes; its README says how. Plugin versions: Claude Code 0.10.0; Codex, Gemini CLI
+and Antigravity 0.8.0; opencode, Copilot CLI and Pi 0.7.0; Qwen Code 0.6.0; Cursor 0.3.0.
 
 ### Added
 

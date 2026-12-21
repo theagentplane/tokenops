@@ -75,7 +75,8 @@ We will do Option C (Susheem, 2026-12-21). The saver is `mcp`, off until `saver 
 
 - **Good:** one switch in seven agents, every change recorded, backed up and undone exactly.
 - **Bad or risky:** a server used less than once in 7 days goes off until restored. A server denied in
-  Claude Code leaves `/mcp`, with no sign there of why. The desktop app hands connectors to its own
+  Claude Code leaves `/mcp`, with no sign there of why, and `claude -p` warns that a denied claude.ai connector is "blocked by
+  enterprise policy", so `saver mcp` explains that wording. The desktop app hands connectors to its own
   sessions another way, and the docs do not say the deny list covers them. Copilot CLI and
   Antigravity show nothing from a session-start hook, so the next TokenOps command tells the user. A
   tool cut from a Gemini CLI server is unknown to the model until restored.
