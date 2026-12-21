@@ -16,7 +16,7 @@ import json
 import os
 import time
 
-from tokenops_core import diagnostics, governor, modes, rtk, settings
+from tokenops_core import diagnostics, governor, mcp_auto, modes, rtk, settings
 from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
@@ -90,7 +90,8 @@ def session_start(payload: dict) -> dict | None:
     modes.start_session(sid, payload.get("transcript_path") or "", ready)
     if sid and settings.load_config().get("saver_on_at") and not settings.load_session(sid):
         settings.save_session(sid, {"hooks_ran": True})  # for ``silent_note``: saver mode is off
-    note = diagnostics.ready_note()
+    mcp = mcp_auto.at_start(payload.get("cwd") or os.getcwd(), rollout.mcp_logs)
+    note = "\n".join(n for n in (diagnostics.ready_note(), mcp) if n)
     return {"systemMessage": note} if note else None
 
 

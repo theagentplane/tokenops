@@ -17,7 +17,7 @@ import os
 import re
 import shlex
 
-from tokenops_core import governor, layout, modes, rtk
+from tokenops_core import governor, layout, mcp_auto, modes, rtk
 from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
@@ -122,6 +122,9 @@ def session_start(payload: dict) -> dict | None:
     sid = payload.get("conversationId") or ""
     ready = {"rtk": rtk_status().startswith("on")}
     modes.start_session(sid, payload.get("transcriptPath") or "", ready)
+    # agy shows nothing from this hook, so the next TokenOps command says it; its switch covers
+    # every project and the payload names none, hence the home folder
+    mcp_auto.at_start(os.path.expanduser("~"), transcripts.mcp_logs, shown=False)
     return None
 
 

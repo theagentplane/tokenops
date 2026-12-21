@@ -9,7 +9,7 @@ a model call. Same engine as [TokenOps for Claude Code](../claude-code/README.md
 ## Install
 
 ```
-git clone https://github.com/theagentplane/tokenops
+git clone -b stable https://github.com/theagentplane/tokenops
 qwen extensions install tokenops/integrations/qwen-code
 ```
 
@@ -50,10 +50,18 @@ terminal, `node bin/run.js doctor` in this folder runs the same report.
 - **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this
   session's or today's spend reaches $5, at API list prices. Sending it again goes through. Off
   unless you set it; `/tokenops:saver cap off` removes it.
+- **Unused MCP servers.** `/tokenops:saver set mcp on` (off until you ask) switches off, at a
+  session's start, the MCP servers you have set up for 7 days and not called in them. It uses
+  `mcp.excluded` in the project's `.qwen/settings.json` (your own `settings.json` when git tracks
+  that file). Its logs do not say when a server fails to start, so only unused servers are found. It
+  takes effect from the next session and tells you what it did. `/tokenops:saver mcp` shows what it
+  did and would do, changing nothing; `/tokenops:saver mcp restore <name>` (or `all`) turns a server
+  back on, and TokenOps then leaves it alone for 14 days. Set another period with `{"mcp":
+  {"unused_days": 14}}` in the settings file.
 
 ### Settings, per saver
 
-Savers here: `resume_guard`, `rtk`, `trim`, `loop_guard`, `cap`, `prune`. Each is on unless you turn it off, except that `prune` (hides comments and docstrings in code the agent reads) is off until you ask; `cap` acts once you set an amount.
+Savers here: `resume_guard`, `rtk`, `trim`, `loop_guard`, `cap`, `prune`, `mcp`. Each is on unless you turn it off, except that `prune` (hides comments and docstrings in code the agent reads) and `mcp` are off until you ask; `cap` acts once you set an amount.
 
 `/tokenops:saver status` lists them, and `/tokenops:saver set <saver> on|off|ab` changes one, for example
 `/tokenops:saver set rtk off`. The settings file is `~/.tokenops/qwen-code/config.json`; edit it by hand if you prefer:

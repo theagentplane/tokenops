@@ -198,7 +198,9 @@ def report(session_usage: Callable[[str], Session | None]) -> str:
         lines.append(
             "  No saver has been shown to cost you extra, so there is nothing to turn off."
         )
-    unmeasured = [n for n in modes.SAVERS if n != "cap" and modes.mode(n) == "on" and n not in rows]
+    unmeasured = [
+        n for n in modes.SAVERS if n not in modes.NO_AB and modes.mode(n) == "on" and n not in rows
+    ]
     if unmeasured:
         lines.append(
             f"  Not measured: {', '.join(unmeasured)}. To measure one: {command} set <saver> ab"

@@ -31,7 +31,7 @@ import math
 import os
 import time
 
-from tokenops_core import prices
+from tokenops_core import overhead, prices
 from tokenops_core.calls import Prompt, rank
 from tokenops_core.rtk import RTK_CMD
 from tokenops_core.sessions import Typed, Used, epoch, project_name, prompts
@@ -164,6 +164,12 @@ def session_log(session_id: str) -> str:
 
 def files() -> list[str]:
     return glob.glob(os.path.join(home(), "session-state", "*", "events.jsonl"))
+
+
+def mcp_logs(since: float, project: str) -> list[str]:
+    """Session logs written since ``since``, for the ``mcp`` saver. Every project's: the agent's own
+    switch covers them all."""
+    return overhead.written_since(files(), since)
 
 
 def find(days: int = 7, top: int = 3) -> tuple[list[Prompt], list[Prompt], int, int]:

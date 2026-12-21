@@ -25,6 +25,10 @@ QWEN_CODE = surface.Surface(
     ),
     report="text",  # a hook shows the report as it is, with no model call
     provider="your provider",
+    mcp_files=("~/.qwen/settings.json#mcpServers", "{cwd}/.qwen/settings.json#mcpServers"),
+    mcp_off="run /mcp in Qwen Code, pick it and choose Disable",
+    mcp_deferred=True,  # Qwen Code 0.30 defers MCP tool definitions (DiscoveredMCPTool)
+    mcp_switch="qwen",  # mcp.excluded in settings.json
 )
 
 surface.use(QWEN_CODE)

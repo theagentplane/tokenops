@@ -13,10 +13,12 @@ event). Shell output comes from ``CommandExecution`` items.
 from __future__ import annotations
 
 import glob
+import itertools
 import json
 import os
 import time
 
+from tokenops_core import overhead
 from tokenops_core.calls import Prompt
 from tokenops_core.rtk import RTK_CMD
 from tokenops_core.sessions import Typed, Used, epoch, project_name, prompts
@@ -119,17 +121,42 @@ def latest_session() -> tuple[str, float] | None:
     return None
 
 
+def files() -> list[str]:
+    """Every rollout, archived ones included."""
+    out = glob.glob(os.path.join(home(), "sessions", "*", "*", "*", "rollout-*.jsonl"))
+    return out + glob.glob(os.path.join(home(), "archived_sessions", "rollout-*.jsonl"))
+
+
+def _folder(path: str) -> str:
+    """Where a session ran, from the first records of its log, or ''."""
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            for raw in itertools.islice(f, 5):
+                o = json.loads(raw)
+                cwd = (o.get("payload") or {}).get("cwd")
+                if cwd:
+                    return str(cwd)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return ""
+
+
+def mcp_logs(since: float, project: str) -> list[str]:
+    """Session logs written since ``since`` that ran in ``project`` ('' for all), for the ``mcp``
+    saver."""
+    return overhead.in_project(overhead.written_since(files(), since), project, _folder)
+
+
 def find(days: int = 7, top: int = 3) -> tuple[list[Prompt], list[Prompt], int, int]:
     """(top prompts, all prompts, tool chars, RTK chars) for the last ``days`` days."""
     from tokenops_core.calls import rank
 
     cutoff = time.time() - days * 86400
-    files = glob.glob(os.path.join(home(), "sessions", "*", "*", "*", "rollout-*.jsonl"))
-    files += glob.glob(os.path.join(home(), "archived_sessions", "rollout-*.jsonl"))
+    paths = files()
     seen: set[str] = set()
     out: list[Prompt] = []
     tool = rtk = 0
-    for path in sorted((p for p in files if os.path.getmtime(p) >= cutoff), key=os.path.getmtime):
+    for path in sorted((p for p in paths if os.path.getmtime(p) >= cutoff), key=os.path.getmtime):
         events, cwd, (t, r) = read(path)
         tool += t
         rtk += r

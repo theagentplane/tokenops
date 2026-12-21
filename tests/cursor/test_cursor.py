@@ -368,3 +368,20 @@ def test_sh_launcher_runs_a_hook_and_always_exits_0(tmp_path):
         ["./bin/tokenops", "hook", "preToolUse"], cwd=EXT, input=b"{", capture_output=True, env=env
     )
     assert (r.returncode, r.stdout) == (0, b"")
+
+
+def test_mcp_servers_set_up_are_unused_until_any_mcp_tool_is_called(tmp_path, monkeypatch):
+    import tokenops_cli
+    from tokenops_cursor import hooks
+
+    cfg = tmp_path / ".cursor" / "mcp.json"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text(json.dumps({"mcpServers": {"linear": {"url": "x"}}}), encoding="utf-8")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    now = time.time()
+    _turn(hooks, monkeypatch, now - 60, "g1", "fix it", 40_000, tools=1)
+    assert tokenops_cli.diagnose(7, 3).unused_config == ["linear"]
+    mcp = json.dumps({"content": [{"type": "text", "text": "ok"}]})
+    hooks.post_tool_use(_base("g1", tool_name="MCP:list_issues", tool_input={}, tool_output=mcp))
+    assert tokenops_cli.diagnose(7, 3).unused_config == []  # Cursor's log can't say which server

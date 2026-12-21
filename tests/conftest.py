@@ -131,3 +131,12 @@ def chronicle_envelopes():
     default_hooks.register(hook)
     yield envelopes
     default_hooks.unregister(hook)
+
+
+@pytest.fixture(autouse=True)
+def _empty_home(tmp_path_factory, monkeypatch):
+    """Give every test an empty home, so the developer's own agent settings can't change a result."""
+    home = str(tmp_path_factory.mktemp("home"))
+    monkeypatch.setenv("HOME", home)
+    monkeypatch.setenv("USERPROFILE", home)
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)

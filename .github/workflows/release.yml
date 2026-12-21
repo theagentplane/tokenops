@@ -75,6 +75,10 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      - name: Every changed plugin has a new version
+        # Agents only update a plugin whose version moved (Claude Code says "already latest").
+        run: python scripts/check-plugin-versions.py
+
       - name: Build sdist and wheel
         run: |
           pip install "build>=1.2"
@@ -140,6 +144,10 @@ jobs:
             --title "agent-tokenops ${VERSION}" \
             --generate-notes \
             --target "$GITHUB_SHA"
+
+          # Plugin installs follow the `stable` branch (README.md, "Install"), so they change only on a
+          # release, not on every merge to main. Fast-forward only: never rewrite it.
+          git push origin "${GITHUB_SHA}:refs/heads/stable"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

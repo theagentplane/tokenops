@@ -15,13 +15,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from tokenops_codex import hooks, rollout  # noqa: E402
-from tokenops_core import cli, doctor, evaluate  # noqa: E402
+from tokenops_core import cli, doctor, evaluate, overhead  # noqa: E402
 
 
 def diagnose(days: int, top: int) -> doctor.Diagnosis:
     worst, prompts, tool, rtk = rollout.find(days, top)
     active = hooks.active_savers()
-    return doctor.build(days, worst, prompts, tool, rtk, None, active)
+    logs = overhead.recent(rollout.files(), days)
+    return doctor.build(days, worst, prompts, tool, rtk, None, active, logs=logs, cwd=os.getcwd())
 
 
 def session_usage(path: str) -> evaluate.Session | None:
@@ -36,6 +37,7 @@ def main(argv: list[str] | None = None) -> None:
         diagnose=diagnose,
         tools=lambda: {"rtk": hooks.rtk_status()},
         session_usage=session_usage,
+        mcp_logs=rollout.mcp_logs,
         hooks_note=hooks.silent_note,
     )
 

@@ -14,13 +14,16 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from tokenops_core import cli, doctor, evaluate  # noqa: E402
+from tokenops_core import cli, doctor, evaluate, overhead  # noqa: E402
 from tokenops_opencode import hooks, store  # noqa: E402
 
 
 def diagnose(days: int, top: int) -> doctor.Diagnosis:
     worst, prompts, tool, rtk = store.find(days, top)
-    return doctor.build(days, worst, prompts, tool, rtk, None, hooks.active_savers())
+    logs = overhead.recent([store.path()], days)
+    return doctor.build(
+        days, worst, prompts, tool, rtk, None, hooks.active_savers(), logs=logs, cwd=os.getcwd()
+    )
 
 
 def session_usage(session_id: str) -> evaluate.Session | None:
@@ -34,6 +37,7 @@ def main(argv: list[str] | None = None) -> None:
         diagnose=diagnose,
         tools=lambda: {"rtk": hooks.rtk_status()},
         session_usage=session_usage,
+        mcp_logs=store.mcp_logs,
     )
 
 

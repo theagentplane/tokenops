@@ -24,6 +24,11 @@ CODEX = surface.Surface(
     plan_note="Dollars are API list prices; on a ChatGPT plan they are usage against your limit.",
     provider="OpenAI",
     md_headings=False,  # the Codex CLI prints "### " and "<br>" as they are (card b34)
+    mcp_files=("~/.codex/config.toml#toml", "{cwd}/.codex/config.toml#toml"),
+    mcp_off="add enabled = false under [mcp_servers.{name}] in ~/.codex/config.toml",
+    mcp_deferred=True,  # tool search is on by default since Codex 0.142.2
+    mcp_keep="enabled_tools",
+    mcp_switch="codex",
 )
 
 surface.use(CODEX)

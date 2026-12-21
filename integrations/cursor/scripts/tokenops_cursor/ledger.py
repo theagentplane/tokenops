@@ -6,7 +6,8 @@ per line, keyed by Cursor's ``conversation_id`` (``c``) and ``generation_id`` (`
 * ``{"k": "p", ...}`` a prompt the user sent (``beforeSubmitPrompt``): ``text`` (first 300
   characters) and ``cwd``;
 * ``{"k": "t", ...}`` a tool call (``postToolUse``): ``n`` characters of output, ``rtk`` whether
-  the command was one RTK compacts. Each tool call means one more model call in the turn;
+  the command was one RTK compacts, ``mcp`` true for an MCP tool (Cursor's tool names do not say
+  which server). Each tool call means one more model call in the turn;
 * ``{"k": "u", ...}`` the turn's tokens (``afterAgentResponse`` or ``stop``): ``m`` model,
   ``in`` input (cache reads and writes included, as Cursor reports it), ``cr``, ``cw``, ``out``.
 
@@ -23,7 +24,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from tokenops_core import settings
+from tokenops_core import overhead, settings
 from tokenops_core.calls import Call, Prompt, new_call, rank
 from tokenops_core.rtk import RTK_CMD
 from tokenops_core.sessions import project_name
@@ -45,6 +46,11 @@ _CLAUDE_OLD = re.compile(r"^claude-(\d+)(?:[.-](\d+))?-(opus|sonnet|haiku|fable|
 
 def path() -> str:
     return str(settings.data_dir() / FILE)
+
+
+def mcp_logs(since: float, project: str) -> list[str]:
+    """The ledger, when written since ``since``, for the ``mcp`` saver."""
+    return overhead.written_since([path()], since)
 
 
 def append(row: dict) -> None:

@@ -1,5 +1,5 @@
 {
   "name": "tokenops",
-  "version": "0.6.0",
+  "version": "0.8.0",
   "description": "Why am I hitting my limit? Where your Gemini CLI tokens go, and a saver mode that makes them last longer."
 }

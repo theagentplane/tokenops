@@ -24,13 +24,20 @@ $tokenops:doctor
 ## Install
 
 ```
-codex plugin marketplace add theagentplane/tokenops
+codex plugin marketplace add theagentplane/tokenops --ref stable
 codex plugin add tokenops@tokenops
 ```
 
 Run these in a terminal, not inside a Codex session: Codex's sandbox cannot reach your Codex home
 folder. On Windows, if PowerShell refuses to run `codex.ps1`, type `codex.cmd` instead of `codex`.
-To update, `codex plugin marketplace upgrade tokenops`. Restart Codex after either; then, in Codex:
+To update, `codex plugin marketplace upgrade tokenops`. Restart Codex after either.
+
+`--ref stable` pins the install to releases: the `stable` branch moves only when TokenOps is released,
+so Codex does not re-pull the plugin, and ask you to trust its hooks again, on every change to `main`.
+Installed before 2.12.0 without it? Run `codex plugin marketplace remove tokenops`, then the two
+commands above.
+
+Then, in Codex:
 
 | Skill | What it does |
 |---|---|
@@ -85,9 +92,18 @@ the same, and until then skips them without an error. `$tokenops:saver status` a
 when your last Codex session ran without them. Plugins with hooks are not listed in the public
 Codex plugin directory, which is why the install uses this repository's marketplace.
 
+- **Unused MCP servers.** `$tokenops:saver set mcp on` (off until you ask) switches off, at a
+  session's start, the MCP servers you have set up for 7 days and not called in them. It uses
+  `enabled = false` in the `config.toml` that sets the server up, so it covers every project.
+  Codex's logs do not say when a server fails to start, so only unused servers are found. It takes
+  effect from the next session and tells you what it did. `$tokenops:saver mcp` shows what it did
+  and would do, changing nothing; `$tokenops:saver mcp restore <name>` (or `all`) turns a server
+  back on, and TokenOps then leaves it alone for 14 days. Set another period with `{"mcp":
+  {"unused_days": 14}}` in the settings file.
+
 ### Settings, per saver
 
-Savers here: `resume_guard`, `rtk`, `trim`, `loop_guard`, `cap`, `prune`. Each is on unless you turn it off, except that `prune` (hides comments and docstrings in code the agent reads) is off until you ask; `cap` acts once you set an amount.
+Savers here: `resume_guard`, `rtk`, `trim`, `loop_guard`, `cap`, `prune`, `mcp`. Each is on unless you turn it off, except that `prune` (hides comments and docstrings in code the agent reads) and `mcp` are off until you ask; `cap` acts once you set an amount.
 
 `$tokenops:saver status` lists them, and `$tokenops:saver set <saver> on|off|ab` changes one, for example
 `$tokenops:saver set rtk off`. The settings file is `~/.tokenops/codex/config.json`; edit it by hand if you prefer:

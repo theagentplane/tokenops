@@ -15,7 +15,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from tokenops_cc import ab  # noqa: E402
-from tokenops_cc.doctor import diagnose  # noqa: E402
+from tokenops_cc.doctor import diagnose, mcp_logs  # noqa: E402
 from tokenops_core import cli  # noqa: E402
 
 
@@ -32,6 +32,7 @@ def main(argv: list[str] | None = None) -> None:
         diagnose=lambda days, top: diagnose(projects_dir(), days, os.getcwd(), top),
         tools=ab.tools,
         session_usage=ab.session_usage,
+        mcp_logs=mcp_logs,
         in_plugin=os.path.isdir(os.path.join(here, "commands")),
     )
 

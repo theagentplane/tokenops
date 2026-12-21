@@ -40,7 +40,7 @@ JetBrains is not tested yet.
 In Claude Code:
 
 ```
-/plugin marketplace add theagentplane/tokenops
+/plugin marketplace add theagentplane/tokenops#stable
 /plugin install tokenops@tokenops
 ```
 
@@ -125,9 +125,20 @@ fails open.
 
 `/tokenops:saver off` turns it all off.
 
+- **Unused MCP servers.** `/tokenops:saver set mcp on` (off until you ask) switches off, at a
+  session's start, the MCP servers you have set up for 7 days and not called in them. It uses
+  `deniedMcpServers` in `~/.claude/settings.json`, so it covers every project and the server no
+  longer shows in `/mcp`. It also switches off a server whose last 10 starts all failed, and says
+  why. Plugin servers, and connectors the desktop app adds to its own sessions, are not covered. Claude
+  Code may then say a server is "blocked by enterprise policy": that is its wording for this list. It
+  takes effect from the next session and tells you what it did. `/tokenops:saver mcp` shows what it
+  did and would do, changing nothing; `/tokenops:saver mcp restore <name>` (or `all`) turns a server
+  back on, and TokenOps then leaves it alone for 14 days. Set another period with `{"mcp":
+  {"unused_days": 14}}` in the settings file.
+
 ### Settings, per saver
 
-Savers here: `resume_guard`, `rtk`, `trim`, `loop_guard`, `cap`, `prune`, `caveman`. Each is on unless you turn it off, except that `prune` and `caveman` are off until you ask; `cap` acts once you set an amount.
+Savers here: `resume_guard`, `rtk`, `trim`, `loop_guard`, `cap`, `prune`, `caveman`, `mcp`. Each is on unless you turn it off, except that `prune`, `caveman` and `mcp` are off until you ask; `cap` acts once you set an amount.
 
 `/tokenops:saver status` lists them, and `/tokenops:saver set <saver> on|off|ab` changes one, for example
 `/tokenops:saver set rtk off`. The settings file is `~/.tokenops/claude-code/config.json`; edit it by hand if you prefer:

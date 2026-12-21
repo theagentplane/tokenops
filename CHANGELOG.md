@@ -7,7 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Compatible: additive, plus fixes.
+### Fixed
+
+- Copilot: a pause is judged against the cache lifetime Copilot logs for each call (`cacheExpiresAt`, or
+  the checkpoint's `modelCacheState`), 30 minutes in current logs, not a 5-minute guess. A 10-minute
+  pause is no longer called a cache break. The resume guard waits for the same lifetime.
+- Every agent: where the log does not give the cache lifetime, the doctor and the resume guard use the
+  provider's documented default for the model before the agent's fixed one: 5 minutes for Claude,
+  30 minutes for GPT-5.6 and later, 10 minutes for older OpenAI models. Codex on GPT-5.6 and later
+  moves from 10 to 30 minutes.
+
+## [2.13.0] - 2026-12-21
+
+Compatible: additive. Every change is in the coding-agent plugins; the SDK is unchanged. Update your
+plugin to get these changes; its README says how. Plugin versions: Claude Code 0.10.0; Codex, Gemini CLI
+and Antigravity 0.8.0; opencode, Copilot CLI and Pi 0.7.0; Qwen Code 0.6.0; Cursor 0.3.0.
+
+### Added
+
+- The doctor says what every call starts with, and what in it you never use (ADR 0027). In Claude Code
+  the fixed-overhead finding now splits the start into its parts (system prompt, skill list, MCP tool
+  names and instructions, subagent list, and the rest), and two new findings name the MCP servers and the
+  skills that loaded in your sessions but were never used, with their tokens per call, what they cost
+  and how to turn them off. Codex, Gemini CLI, Copilot CLI, Cursor and opencode read their MCP config and
+  name the servers set up there that no session called. Cursor's ledger now marks MCP tool calls.
+- A new saver, `mcp`, switches off the MCP servers you never call or that never start (ADR 0028). It is
+  off until you run `saver set mcp on`. At a session's start it then switches off every server set up
+  for 7 days and not called in them (`"mcp": {"unused_days": 14}` in `config.json` changes that), and in
+  Claude Code every server whose last 10 starts failed, with the reason. The first time in a project it
+  names each server, why, and how to undo it; after that, one line each. It takes effect from the next
+  session. `saver mcp` shows what it did and would do, changing nothing. `saver mcp restore <name>|all`
+  turns a server back on; TokenOps then leaves it alone for 14 days, also when you turn it back on in the
+  agent itself. It only uses settings and commands the agents document: this project's settings in Gemini
+  CLI, Qwen Code and opencode, every project's in Claude Code, Codex, Copilot CLI and Antigravity. Cursor
+  gets a report only. In Gemini CLI, which sends every tool definition with every call, it also cuts a
+  server you use to the tools you called. The doctor counts calls per MCP tool, names servers that never
+  start, and points at the saver. Qwen Code and Antigravity now get the "set up but never called" finding too.
+
+## [2.12.0] - 2026-12-21
+
+Compatible: additive, plus fixes. Every change is in the coding-agent plugins and the release process;
+the SDK is unchanged. Update your plugin to get these changes; its README says how. Plugin versions:
+Claude Code 0.9.0; Codex, Gemini CLI and Antigravity 0.7.0; opencode, Copilot CLI and Pi 0.6.0; Qwen
+Code 0.5.0; Cursor 0.2.0.
 
 ### Added
 
@@ -21,11 +63,20 @@ Compatible: additive, plus fixes.
 - Every report ends with a "Report an issue" link to a new doctor issue form, filled in with only your
   agent, plugin version and OS. A second link joins the Slack feedback group.
 
+### Changed
+
+- Plugin installs now follow the `stable` branch, which moves only on a release: Claude Code and Copilot
+  add the marketplace as `theagentplane/tokenops#stable`, Codex with `--ref stable`, clone installs use
+  `git clone -b stable`, and Antigravity installs from `tree/stable`. Codex no longer re-pulls the plugin
+  from `main` on every merge, which dropped your hook approval each time. Installed before? Codex: remove
+  the marketplace and add it again; clones: `git -C tokenops switch stable` once.
+- Every release bumps the version of each plugin that changed, and a new check fails the release
+  otherwise, so `claude plugin update` and the other agents' updates always see the new version.
+
 ### Fixed
 
 - Codex: the doctor report no longer shows `###`, `####` and `<br>` in the Codex CLI. In Codex only, its
   headings are bold lines and ` · ` separates a key figure from its note; other agents are unchanged.
-
 - Codex: a large output no longer stops a script halfway. Codex often runs commands from a small script,
   and there the output trim made the script fail, so its later commands never ran. TokenOps now leaves
   such an output whole, tells Codex to read less next time and counts no saving. The loop guard's stop,
@@ -35,13 +86,6 @@ Compatible: additive, plus fixes.
   change hid the warning. They now go by when saver mode was first turned on, kept as `saver_on_at`.
 - Copilot: the doctor's sessions table now shows each session's own id. Every Copilot log is named
   `events.jsonl`, so every row read "events" and `--session` could not pick one.
-- Copilot: a pause is judged against the cache lifetime Copilot logs for each call (`cacheExpiresAt`, or
-  the checkpoint's `modelCacheState`), 30 minutes in current logs, not a 5-minute guess. A 10-minute
-  pause is no longer called a cache break. The resume guard waits for the same lifetime.
-- Every agent: where the log does not give the cache lifetime, the doctor and the resume guard use the
-  provider's documented default for the model before the agent's fixed one: 5 minutes for Claude,
-  30 minutes for GPT-5.6 and later, 10 minutes for older OpenAI models. Codex on GPT-5.6 and later
-  moves from 10 to 30 minutes.
 
 ## [2.11.0] - 2026-12-19
 

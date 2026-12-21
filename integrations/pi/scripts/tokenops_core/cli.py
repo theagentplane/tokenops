@@ -8,6 +8,10 @@ tokenops saver [on|off|status]             Saver mode
 tokenops saver set <saver> on|off|ab       One saver's setting; ab = on in half of sessions, to measure
 tokenops saver cap <dollars> [day|session] | cap off      Hold the next prompt at a spend cap
 tokenops saver trim <tokens> | trim off     Trim tool results over this size (default 8000)
+tokenops saver set mcp on|off              Switch off MCP servers you never call or that never start,
+                                           at the start of a session
+tokenops saver mcp                         What that did, and what it would do next (changes nothing)
+tokenops saver mcp restore <name>|all      Turn a server back on; it is then left alone for 14 days
 tokenops saver-eval                        What each saver saved or cost, and which to turn off
 tokenops prices [status|refresh|auto on|auto off]
 tokenops send-diagnostics start <days>d | stop | review | send | discard
@@ -24,7 +28,7 @@ import shutil
 import sys
 from collections.abc import Callable
 
-from . import card, diagnostics, evaluate, layout, modes, pricebook, settings, surface
+from . import card, diagnostics, evaluate, layout, mcp_auto, modes, pricebook, settings, surface
 from .doctor import Diagnosis, focus, render
 
 
@@ -59,7 +63,7 @@ def _set(words: list[str], config: dict) -> str:
         return modes.set_mode(config, ["trim", "ab" if was == "ab" else "on"])
     return (
         "Use: saver on | off | status | set <saver> on|off|ab | cap <dollars> [day|session] | "
-        "trim <tokens>"
+        "trim <tokens> | mcp [restore <name>|all]"
     )
 
 
@@ -98,6 +102,9 @@ def saver_mode(
         )
     if on:
         lines.append(f"Turn it all off with {command} off")
+    if not on or modes.mode("mcp", config) == "off":
+        left = mcp_auto.still_off(os.getcwd())
+        lines += [left] if left else []
     return "\n".join(lines)
 
 
@@ -108,8 +115,9 @@ def main(
     session_usage: Callable[[str], evaluate.Session | None] = lambda _log: None,
     in_plugin: bool = True,
     hooks_note: Callable[[], str] = lambda: "",
+    mcp_logs: mcp_auto.Logs = lambda _since, _project: [],
 ) -> None:
-    """``hooks_note``: why the agent did not run the saver's hooks lately, or '' (saver and doctor
+    """``mcp_logs``: the agent's logs written since a time, for the ``mcp`` saver. ``hooks_note``: why the agent did not run the saver's hooks lately, or '' (saver and doctor
     show it, so saver mode never looks on while nothing runs)."""
     argv = sys.argv[1:] if argv is None else list(argv)
     if not argv or argv[0].isdigit() or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
@@ -148,7 +156,10 @@ def main(
     )
     saver = sub.add_parser("saver", help="on, off or status")
     saver.add_argument(
-        "action", nargs="*", default=["status"], help="on, off, status, set, cap, trim"
+        "action",
+        nargs="*",
+        default=["status"],
+        help="on, off, status, set, cap, trim, mcp",
     )
     sub.add_parser("saver-eval", help="what each saver saved or cost")
     prices = sub.add_parser("prices", help="status, refresh, auto on, auto off")
@@ -157,7 +168,7 @@ def main(
     send.add_argument("action", nargs="*", default=["status"])
     a = ap.parse_args(argv)
     try:
-        _run(a, diagnose, tools, session_usage, in_plugin, hooks_note)
+        _run(a, diagnose, tools, session_usage, in_plugin, hooks_note, mcp_logs)
     except OSError as e:  # a sandbox (Codex) or a read-only home: one line, not a traceback
         print(not_saved(e), file=sys.stderr)
         sys.exit(1)
@@ -206,17 +217,31 @@ def _run(
     session_usage: Callable[[str], evaluate.Session | None],
     in_plugin: bool,
     hooks_note: Callable[[], str],
+    mcp_logs: mcp_auto.Logs,
 ) -> None:
     from . import governor
 
     if a.cmd == "send-diagnostics":
         print(diagnostics.command(a.action, diagnose, session_usage, tools))
         return
+    if a.cmd == "saver" and a.action == ["mcp", "scan"]:  # in the background: prints nothing
+        mcp_auto.command(["scan"], diagnose, mcp_logs)
+        return
     ready = diagnostics.ready_note()
     if ready:
         print(ready + "\n")
+    waiting = mcp_auto.waiting_note()
+    if waiting:
+        print(waiting + "\n")
+    if a.cmd == "saver" and a.action and a.action[0] == "mcp":
+        print(mcp_auto.command(a.action[1:], diagnose, mcp_logs))
+        return
     if a.cmd == "saver":
+        was = modes.mode("mcp")
         print(saver_mode(a.action, tools, hooks_note))
+        if was != "on" and modes.mode("mcp") == "on":  # say now what the next session start does
+            mcp_auto.command(["scan"], diagnose, mcp_logs)
+            print("\n" + mcp_auto.command([], diagnose, mcp_logs))
         return
     if a.cmd == "saver-eval":
         print(evaluate.report(session_usage))

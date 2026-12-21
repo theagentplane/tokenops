@@ -1,7 +1,7 @@
 {
   "name": "tokenops",
   "displayName": "TokenOps",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Why am I hitting my Cursor limit? See where your usage goes, prompt by prompt, and what to change, plus a saver mode that makes it last longer. Local only.",
   "author": {
     "name": "TokenOps",

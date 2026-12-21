@@ -15,7 +15,10 @@ CURSOR = surface.Surface(
     default_model="claude-sonnet-5-5",  # Cursor routes to many models; unknown ones are flagged
     # No data_env: the skills run in the agent's shell, which lacks the hooks' variables, so hooks
     # and skills share ~/.tokenops/cursor.
-    cannot={"caveman": "TokenOps can only load it in Claude Code"},
+    cannot={
+        "caveman": "TokenOps can only load it in Claude Code",
+        "mcp": "Cursor has no setting or command that switches a server off",
+    },
     # Cursor's models mix providers; Grok and OpenAI bill no cache write, so uncached input is
     # what a break re-buys
     cache_writes=False,
@@ -38,6 +41,9 @@ CURSOR = surface.Surface(
         " against your plan, so read them as where usage goes. Subagents are not counted."
     ),
     provider="Cursor",
+    mcp_files=("~/.cursor/mcp.json#mcpServers", "{cwd}/.cursor/mcp.json#mcpServers"),
+    mcp_off="switch it off in Cursor Settings, Tools & MCP",
+    mcp_any=r'"mcp": true',  # the ledger marks MCP calls; Cursor's tool names omit the server
 )
 
 surface.use(CURSOR)
