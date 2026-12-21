@@ -27,7 +27,7 @@ import datetime as dt
 import statistics
 from dataclasses import dataclass, field
 
-from . import card, checks, layout, overhead, surface
+from . import card, checks, layout, mcp_switch, overhead, surface
 from .calls import Prompt, _k, _n, rebuy_usd, spend
 from .cost import breakdown
 from .prices import write_tokens
@@ -70,6 +70,7 @@ class Diagnosis:
     unused: list[overhead.Unused] = field(default_factory=list)  # loaded, never called
     skills_listed: int = 0  # skills listed in a session, median
     unused_config: list[str] = field(default_factory=list)  # set up, never called (no sizes)
+    unused_files: dict[str, str] = field(default_factory=dict)  # ... and the file that sets each up
 
 
 def build(
@@ -107,9 +108,14 @@ def build(
     starts = starts or []
     s = surface.current()
     unused_config: list[str] = []
+    servers: dict[str, str] = {}
     if logs is not None and s.mcp_files:
         servers = overhead.configured(s.mcp_files, cwd)
-        unused_config = overhead.never_called(servers, logs, s.mcp_any)
+        unused_config = [
+            name
+            for name in overhead.never_called(servers, logs, s.mcp_any)
+            if not mcp_switch.already_off(name, servers[name])
+        ]
     d = Diagnosis(
         days=days,
         sessions=len({p.session for p in prompts}),
@@ -141,6 +147,7 @@ def build(
         unused=overhead.unused(starts, prompts, *called),
         skills_listed=round(statistics.median(len(x.skills) for x in starts)) if starts else 0,
         unused_config=unused_config,
+        unused_files={name: servers[name] for name in unused_config},
     )
     return d
 
@@ -283,6 +290,14 @@ def _tok(tokens: int) -> str:
     return f"{tokens / 1000:,.0f}k"
 
 
+def _switch_hint() -> str:
+    """Where TokenOps can switch servers off itself (``mcp_switch``): the command for it."""
+    s = surface.current()
+    if not s.mcp_switch:
+        return ""
+    return f" Or let TokenOps do it, with a dry run first: {s.saver.rsplit(' ', 1)[0]} mcp-off."
+
+
 def _unused_fixes(d: Diagnosis, total: float) -> list[tuple[float, str]]:
     """Fixes for MCP servers and skills you pay for and never use, weighted by their cost."""
     s = surface.current()
@@ -300,7 +315,7 @@ def _unused_fixes(d: Diagnosis, total: float) -> list[tuple[float, str]]:
                 f"In the sessions that load {'them' if n > 1 else 'it'}, "
                 f"{'they add' if n > 1 else 'it adds'} up to ~{_tok(per_call)} tokens to every call "
                 f"({spend(usd)}, {100 * usd / total:.1f}% of usage). To turn {'one' if n > 1 else 'it'} off, "
-                f"{s.mcp_off.format(name=servers[0].name)}.",
+                f"{s.mcp_off.format(name=servers[0].name)}.{_switch_hint()}",
             )
         )
     skills = [u for u in d.unused if u.kind == "skill"]
@@ -329,6 +344,7 @@ def _unused_fixes(d: Diagnosis, total: float) -> list[tuple[float, str]]:
         )
         off = s.mcp_off.format(name=d.unused_config[0])
         how = f" To turn {'one' if n > 1 else 'it'} off, {off}." if off else ""
+        how += _switch_hint()
         out.append(
             (
                 total * 0.02,  # no size in the log: after the measured findings

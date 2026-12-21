@@ -29,6 +29,13 @@ Code 0.5.0; Cursor 0.2.0.
   skills that loaded in your sessions but were never used, with their tokens per call, what they cost
   and how to turn them off. Codex, Gemini CLI, Copilot CLI, Cursor and opencode read their MCP config and
   name the servers set up there that no session called. Cursor's ledger now marks MCP tool calls.
+- Saver mode turns off the MCP servers you never call, when you ask, and turns them back on (ADR 0028).
+  `saver mcp-off` lists the servers not called in the last 30 days (`mcp-off 7` for 7) and the exact
+  change for each, without changing anything; `saver mcp-off apply <name> ...` (or `all`) turns them
+  off the way the agent's own toggle does, with a backup and a record; `saver mcp-on all` turns them back
+  on. In Claude Code, Codex, Gemini CLI, Qwen Code, Copilot CLI, Antigravity and opencode; Cursor gets
+  the step to do by hand. Claude Code's `~/.claude.json` is only changed while Claude Code is closed.
+  Qwen Code and Antigravity now get the "set up but never called" finding too.
 - Every report ends with a "Report an issue" link to a new doctor issue form, filled in with only your
   agent, plugin version and OS. A second link joins the Slack feedback group.
 

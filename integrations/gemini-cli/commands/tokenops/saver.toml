@@ -1,4 +1,4 @@
-description = "Saver mode: make your Gemini CLI quota last longer (on | off | status | cap <$> [day|session] | set <saver> on|off|ab | trim <tokens>)."
+description = "Saver mode: make your Gemini CLI quota last longer (on | off | status | cap <$> [day|session] | set <saver> on|off|ab | trim <tokens> | mcp-off [days] [apply <name>|all] | mcp-on [all])."
 prompt = """
 TokenOps command: saver {{args}}
 

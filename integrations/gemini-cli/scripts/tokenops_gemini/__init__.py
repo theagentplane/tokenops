@@ -23,7 +23,8 @@ GEMINI_CLI = surface.Surface(
     report="text",  # a hook shows the report as it is, with no model call
     provider="Google",
     mcp_files=("~/.gemini/settings.json#mcpServers", "{cwd}/.gemini/settings.json#mcpServers"),
-    mcp_off="run gemini mcp disable {name}",
+    mcp_off="run /mcp disable {name} in Gemini CLI",
+    mcp_switch="gemini",  # writes ~/.gemini/mcp-server-enablement.json, as /mcp disable does
 )
 
 surface.use(GEMINI_CLI)

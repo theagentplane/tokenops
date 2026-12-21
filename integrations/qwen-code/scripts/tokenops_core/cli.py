@@ -8,6 +8,9 @@ tokenops saver [on|off|status]             Saver mode
 tokenops saver set <saver> on|off|ab       One saver's setting; ab = on in half of sessions, to measure
 tokenops saver cap <dollars> [day|session] | cap off      Hold the next prompt at a spend cap
 tokenops saver trim <tokens> | trim off     Trim tool results over this size (default 8000)
+tokenops saver mcp-off [days] [apply <name>...|all]  MCP servers not called in N days (default 30):
+                                           a dry run, then turn the ones you pick off
+tokenops saver mcp-on [<name>...|all]      Turn back on what mcp-off turned off
 tokenops saver-eval                        What each saver saved or cost, and which to turn off
 tokenops prices [status|refresh|auto on|auto off]
 tokenops send-diagnostics start <days>d | stop | review | send | discard
@@ -24,7 +27,7 @@ import shutil
 import sys
 from collections.abc import Callable
 
-from . import card, diagnostics, evaluate, layout, modes, pricebook, settings, surface
+from . import card, diagnostics, evaluate, layout, mcp_switch, modes, pricebook, settings, surface
 from .doctor import Diagnosis, focus, render
 
 
@@ -148,7 +151,10 @@ def main(
     )
     saver = sub.add_parser("saver", help="on, off or status")
     saver.add_argument(
-        "action", nargs="*", default=["status"], help="on, off, status, set, cap, trim"
+        "action",
+        nargs="*",
+        default=["status"],
+        help="on, off, status, set, cap, trim, mcp-off, mcp-on",
     )
     sub.add_parser("saver-eval", help="what each saver saved or cost")
     prices = sub.add_parser("prices", help="status, refresh, auto on, auto off")
@@ -215,6 +221,9 @@ def _run(
     ready = diagnostics.ready_note()
     if ready:
         print(ready + "\n")
+    if a.cmd == "saver" and a.action and a.action[0] in ("mcp-off", "mcp-on"):
+        print(mcp_switch.command(a.action, diagnose))
+        return
     if a.cmd == "saver":
         print(saver_mode(a.action, tools, hooks_note))
         return

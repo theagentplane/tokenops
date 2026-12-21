@@ -1,10 +1,10 @@
 ---
 name: saver
-description: Saver mode: make your Antigravity quota last longer (on | off | status | cap <$> [day|session] | set <saver> on|off|ab).
+description: Saver mode: make your Antigravity quota last longer (on | off | status | cap <$> [day|session] | set <saver> on|off|ab | mcp-off | mcp-on).
 disable-model-invocation: true
 ---
 
-Usage: `/tokenops:saver on|off|status`, `/tokenops:saver cap <dollars> [day|session]`, `/tokenops:saver cap off`, `/tokenops:saver set <saver> on|off|ab`
+Usage: `/tokenops:saver on|off|status`, `/tokenops:saver cap <dollars> [day|session]`, `/tokenops:saver cap off`, `/tokenops:saver set <saver> on|off|ab`, `/tokenops:saver mcp-off [days] [apply <name>|all]`, `/tokenops:saver mcp-on [<name>|all]`
 
 TokenOps answers this command in its PreInvocation hook, so it normally never reaches you. If you
 are reading it, the hook did not answer it. Do not run any tools. Tell the user in two sentences

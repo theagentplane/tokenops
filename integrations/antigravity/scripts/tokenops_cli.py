@@ -15,13 +15,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from tokenops_agy import hooks, transcripts  # noqa: E402
-from tokenops_core import cli, doctor, evaluate  # noqa: E402
+from tokenops_core import cli, doctor, evaluate, overhead  # noqa: E402
 
 
 def diagnose(days: int, top: int) -> doctor.Diagnosis:
     worst, prompts, tool, rtk = transcripts.find(days, top)
     active = hooks.active_savers()
-    return doctor.build(days, worst, prompts, tool, rtk, None, active)
+    logs = overhead.recent(transcripts.files(), days)
+    return doctor.build(days, worst, prompts, tool, rtk, None, active, logs=logs, cwd=os.getcwd())
 
 
 def session_usage(path: str) -> evaluate.Session | None:

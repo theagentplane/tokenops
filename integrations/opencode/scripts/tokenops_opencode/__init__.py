@@ -37,7 +37,8 @@ OPENCODE = surface.Surface(
         "{cwd}/opencode.jsonc#mcp.servers",
         "{cwd}/opencode.jsonc#mcp",
     ),
-    mcp_off='set "disabled": true for it in opencode.json',
+    mcp_off='set "enabled": false for it in opencode.json',
+    mcp_switch="opencode",
 )
 
 surface.use(OPENCODE)

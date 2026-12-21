@@ -52,6 +52,9 @@ class Surface:
     #: A server then counts as unused only when no MCP tool was called at all. ``{name}`` in it
     #: stands for the server's name: any mention of the server then counts as a call.
     mcp_any: str = ""
+    #: How ``mcp_switch`` turns a server off in this agent: claude, codex, gemini, qwen, copilot,
+    #: antigravity or opencode; '' where TokenOps can only say how (``mcp_off``).
+    mcp_switch: str = ""
     #: Savers this agent cannot run (``modes.SAVERS``), and why.
     cannot: dict[str, str] = field(
         default_factory=lambda: {"caveman": "TokenOps can only load it in Claude Code"}
@@ -73,6 +76,7 @@ CLAUDE_CODE = Surface(
     idle_compaction=(2, 1, 299),
     mcp_off="run /mcp, pick it and choose Disable (per project)",
     mcp_deferred=True,
+    mcp_switch="claude",
     cannot={},
 )
 

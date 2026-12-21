@@ -1,5 +1,5 @@
 ---
-description: "Saver mode: make your limit last longer (on | off | status | set <saver> on|off|ab | cap | trim)."
+description: "Saver mode: make your limit last longer (on | off | status | set <saver> on|off|ab | cap | trim | mcp-off | mcp-on)."
 ---
 
 TokenOps command: saver {{args}}

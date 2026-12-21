@@ -26,6 +26,11 @@ ANTIGRAVITY = surface.Surface(
     plan_note="Dollars are Gemini API list prices; on a free or plan quota they are usage, not a bill.",
     report="plain",  # when the surface is unknown; see hooks.report_format
     provider="Google",
+    mcp_files=("~/.gemini/config/mcp_config.json#mcpServers",),
+    mcp_off='set "disabled": true for it in ~/.gemini/config/mcp_config.json',
+    mcp_deferred=True,  # Antigravity loads MCP tools lazily by default
+    mcp_any="{name}",  # how its transcripts name MCP tools is not known yet: any mention counts
+    mcp_switch="antigravity",
     cannot={
         **{
             s: "Antigravity's hooks do not see tool output" for s in ("trim", "loop_guard", "prune")
