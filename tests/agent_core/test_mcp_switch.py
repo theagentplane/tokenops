@@ -218,6 +218,17 @@ def test_claude_code_turns_servers_off_in_every_project(home):
     assert data["numStartups"] == 4
 
 
+def test_claude_code_mcp_on_leaves_no_empty_list_behind(home):
+    _agent("claude", "Claude Code")
+    before = {"projects": {"/a": {"allowedTools": []}, "/b": {"disabledMcpServers": []}}}
+    f = _write(home / ".claude.json", before)
+    d = _diagnose(unused=["one", "two"])
+    mcp_switch.command(["mcp-off", "apply", "all"], d)
+    assert _read(f)["projects"]["/a"]["disabledMcpServers"] == ["one", "two"]
+    mcp_switch.command(["mcp-on", "all"], d)
+    assert _read(f) == before
+
+
 def test_claude_code_is_never_changed_while_it_runs(home, monkeypatch):
     _agent("claude", "Claude Code")
     f = _write(home / ".claude.json", {"projects": {"/a": {}}})

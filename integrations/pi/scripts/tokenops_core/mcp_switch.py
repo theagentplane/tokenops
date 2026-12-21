@@ -332,8 +332,10 @@ def _claude_off(name: str) -> list[dict] | str:
         off = entry.get("disabledMcpServers")
         off = off if isinstance(off, list) else []
         if name not in off:
+            keys = ["projects", project, "disabledMcpServers"]
+            created = _new_keys(data, keys)  # so mcp-on takes the list out again
             entry["disabledMcpServers"] = [*off, name]
-            out.append({"path": ["projects", project, "disabledMcpServers"], "op": "add"})
+            out.append({"path": keys, "op": "add", "created": created})
     if not out:
         return "already off"
     _write_json(path, data)
