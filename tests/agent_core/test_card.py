@@ -11,7 +11,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "integrations" / "claude-code" / "scripts"
 MODS = ("tokenops_core", "tokenops_engine", "tokenops_cc", "tokenops_cli")
-SECRET = "SECRET-prompt C:/Users/me/acme"
+PRIVATE_TEXT = "SECRET-prompt C:/Users/me/acme"
 
 
 def _purge() -> None:
@@ -35,9 +35,9 @@ def _trim_one(chars: int = 400_000):
     settings.save_config({"saver": True})
     event = governor.Event(
         governor.AFTER_TOOL,
-        SECRET,
+        PRIVATE_TEXT,
         tool="Bash",
-        tool_input={"command": SECRET},
+        tool_input={"command": PRIVATE_TEXT},
         tool_output="x" * chars,
         last=lambda: {"model": "claude-sonnet-4-5"},
     )
@@ -50,7 +50,9 @@ def _diagnosis():
 
     usage = {"input_tokens": 1000, "cache_creation_input_tokens": 400_000, "output_tokens": 10}
     call = Call(ts=1e9, cost=2.5, model="claude-sonnet-4-5", usage=usage, gap=7200.0)
-    prompt = Prompt(session=SECRET, project=SECRET, ts=1e9, text=SECRET, calls=[call])
+    prompt = Prompt(
+        session=PRIVATE_TEXT, project=PRIVATE_TEXT, ts=1e9, text=PRIVATE_TEXT, calls=[call]
+    )
     prompt.cause = "CACHE EXPIRED"
     return doctor.build(7, [prompt], [prompt], 0, 0, None, [])
 
