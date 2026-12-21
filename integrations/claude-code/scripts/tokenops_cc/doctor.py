@@ -54,7 +54,7 @@ _MCP = re.compile(r"mcp__(.+?)__")
 #: MCP servers the Claude apps add to every session, which /mcp cannot turn off.
 APP_SERVERS = re.compile(
     r"^(ccd_.*|ide|claude_vscode|claude_code_remote|hearthbot|mcp_registry|scheduled_tasks|"
-    r"terminal|visualize|6f616b42_0ed8_571e_823f_ee4aca6b7ce9)$"  # as ``overhead.key`` spells
+    r"terminal|visualize|claude_browser|6f616b42_0ed8_571e_823f_ee4aca6b7ce9)$"  # as ``overhead.key`` spells
     # them; the id is visualize, which some sessions list by it
 )
 
@@ -195,6 +195,13 @@ def _scan_tools(path: str, seen: set[str], scan: ToolScan) -> None:
         scan.version = version
 
 
+def mcp_logs(since: float, project: str) -> list[str]:
+    """Transcripts written since ``since``, for the ``mcp`` saver. Every project's: the deny list
+    covers them all."""
+    home = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    return overhead.written_since(glob.glob(os.path.join(home, "projects", "*", "*.jsonl")), since)
+
+
 def diagnose(projects_dir: str, days: int = 7, cwd: str | None = None, top: int = 3) -> Diagnosis:
     worst, prompts = find(projects_dir, days, top)
     cutoff = time.time() - days * 86400
@@ -218,4 +225,5 @@ def diagnose(projects_dir: str, days: int = 7, cwd: str | None = None, top: int 
         rereads=(scan.rereads, scan.reread_chars),
         starts=scan.starts,
         called=(scan.servers, scan.skills),
+        cwd=cwd,
     )

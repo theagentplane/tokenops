@@ -40,6 +40,7 @@ def main(argv: list[str] | None = None) -> None:
         diagnose=diagnose,
         tools=lambda: {"rtk": hooks.rtk_status()},
         session_usage=session_usage,
+        mcp_logs=ledger.mcp_logs,
     )
 
 

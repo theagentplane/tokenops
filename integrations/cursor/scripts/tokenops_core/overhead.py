@@ -26,7 +26,8 @@ import os
 import re
 import statistics
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 from .calls import Prompt
@@ -77,7 +78,7 @@ def key(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "_", name.lower())
 
 
-def _same(name: str) -> str:
+def same(name: str) -> str:
     """What names one connector however it shows: ``claude.ai Gmail`` and a connector the agent
     names ``Gmail`` by its id are the same server."""
     return re.sub(r"^claude_ai_", "", key(name))
@@ -88,7 +89,7 @@ ID = re.compile(r"[0-9a-f]{8}-[0-9a-f-]{27}")  # a connector added by id
 
 def _rank(name: str) -> tuple[bool, bool, str]:
     """Which of one server's names to show: a real name, then ``claude.ai X``, then an id."""
-    return (bool(ID.fullmatch(name)), _same(name) != key(name), name)
+    return (bool(ID.fullmatch(name)), same(name) != key(name), name)
 
 
 def parts(starts: list[Start]) -> list[tuple[str, int]]:
@@ -136,8 +137,8 @@ def unused(
     raw: dict[str, set[str]] = defaultdict(set)  # every name one server was logged under
     for s in starts:
         for k, logged in s.raw.items():
-            raw[_same(best.get(k, k))] |= logged
-    called = {_same(best.get(k, k)) for k in called_servers} | {_same(k) for k in called_servers}
+            raw[same(best.get(k, k))] |= logged
+    called = {same(best.get(k, k)) for k in called_servers} | {same(k) for k in called_servers}
     used = {s.lower() for s in used_skills}
     used |= {s.split(":")[-1] for s in used}
     # one server under several names (an id and ``claude.ai X``) is one entry, by its best name
@@ -146,9 +147,9 @@ def unused(
     for s in starts:
         for k, chars in s.servers.items():
             name = best[k]
-            if k not in called_servers and _same(name) not in called:
-                seen[("server", _same(name))][s.session] += chars
-                names[("server", _same(name))].add(name)
+            if k not in called_servers and same(name) not in called:
+                seen[("server", same(name))][s.session] += chars
+                names[("server", same(name))].add(name)
         for name, chars in s.skills.items():
             if chars and name.lower() not in used and name.lower().split(":")[-1] not in used:
                 seen[("skill", name)][s.session] += chars
@@ -247,15 +248,44 @@ def configured(files: tuple[str, ...], cwd: str | None = None) -> dict[str, str]
 
 def recent(paths: list[str], days: int) -> list[str]:
     """The log files written to in the last ``days`` days."""
-    cutoff = time.time() - days * 86400
+    return written_since(paths, time.time() - days * 86400)
+
+
+def written_since(paths: list[str], since: float) -> list[str]:
+    """The log files written to after ``since``."""
     out = []
     for path in paths:
         try:
-            if os.path.getmtime(path) >= cutoff:
+            if os.path.getmtime(path) >= since:
                 out.append(path)
         except OSError:
             continue
     return out
+
+
+class Text(str):
+    """A log already read (opencode keeps its sessions in a database), in place of its path."""
+
+
+def _read(log: str) -> str:
+    if isinstance(log, Text):
+        return log
+    with open(log, encoding="utf-8", errors="ignore") as f:
+        return f.read()
+
+
+def in_project(paths: list[str], project: str, folder: Callable[[str], str]) -> list[str]:
+    """The logs of sessions that ran in ``project`` or a folder below it (all for ''). ``folder``
+    reads where a log's session ran; a log that does not say is kept, so a call in it counts."""
+    if not project:
+        return paths
+    top = os.path.normcase(os.path.abspath(project)).rstrip(os.sep) + os.sep
+
+    def inside(path: str) -> bool:
+        at = folder(path)
+        return not at or (os.path.normcase(os.path.abspath(at)) + os.sep).startswith(top)
+
+    return [p for p in paths if inside(p)]
 
 
 def _patterns(name: str) -> re.Pattern:
@@ -289,9 +319,114 @@ def never_called(servers: dict[str, str], logs: list[str], any_mcp: str = "") ->
         if not left:
             break
         try:
-            with open(path, encoding="utf-8", errors="ignore") as f:
-                text = f.read()
+            text = _read(path)
         except OSError:
             return []
         left = {n: p for n, p in left.items() if not p.search(text)}
     return sorted(left)
+
+
+# ---- calls per MCP tool --------------------------------------------------------------------- #
+
+
+def tool_of(name: str, servers: list[str]) -> tuple[str, str] | None:
+    """(server, tool) from a tool's name as an agent logs it (``_patterns``), or None. The longest
+    server name that fits wins: ``git_hub`` before ``git``."""
+    for server in sorted(servers, key=len, reverse=True):
+        s = "|".join(sorted({re.escape(server), re.escape(key(server))}))
+        m = re.match(
+            rf"(?:mcp__(?:{s})__|mcp_(?:{s})_|(?:{s})(?:__|_|-))(.+)$", name, re.IGNORECASE
+        )
+        if m:
+            return server, m[1]
+    return None
+
+
+def tool_counts(calls: dict[str, int], most: int = 4) -> str:
+    """``create_issue 12, list_issues 3 and 2 more tools``, most called first."""
+    top = sorted(calls.items(), key=lambda x: (-x[1], x[0]))
+    shown = ", ".join(f"{tool} {n:,}" for tool, n in top[:most])
+    rest = len(top) - most
+    return shown + (f" and {rest} more tool{'s' if rest > 1 else ''}" if rest > 0 else "")
+
+
+def by_server(tool_calls: dict[str, int]) -> dict[str, dict[str, int]]:
+    """Claude Code's calls per tool (``mcp__server__tool``) as {server: {tool: calls}}."""
+    out: dict[str, dict[str, int]] = defaultdict(dict)
+    for name, n in tool_calls.items():
+        m = re.match(r"mcp__(.+?)__(.+)$", name)
+        if m:
+            out[m[1]][m[2]] = n
+    return dict(out)
+
+
+def called_in(log: str, servers: set[str]) -> bool:
+    """Whether a Claude Code transcript has a call to one of ``servers`` (``key``s). Unlike a tool
+    the session only listed, a call has the tool's ``name``. A file that cannot be read counts."""
+    try:
+        text = _read(log)
+    except OSError:
+        return True
+    return any(key(m[1]) in servers for m in re.finditer(r'"name":\s*"mcp__(.+?)__', text))
+
+
+def _calls(o: object) -> Iterator[tuple[str, str, str]]:
+    """(call id, server or '', tool) for every tool call in one log record: Gemini CLI's
+    ``toolCalls``, Qwen Code's ``functionCall``, Codex's ``function_call`` and
+    ``mcp_tool_call_end``, and opencode's ``tool`` parts."""
+    if isinstance(o, list):
+        for x in o:
+            yield from _calls(x)
+        return
+    if not isinstance(o, dict):
+        return
+    kind = o.get("type")
+    call = o.get("invocation")
+    if kind == "mcp_tool_call_end" and isinstance(call, dict):
+        yield str(o.get("call_id") or ""), str(call.get("server")), str(call.get("tool"))
+        return
+    if kind == "function_call" and o.get("name"):
+        space = str(o.get("namespace") or "")
+        yield str(o.get("call_id") or ""), "", space + str(o["name"])
+        return
+    if kind == "tool" and isinstance(o.get("tool"), str):
+        yield str(o.get("callID") or ""), "", o["tool"]
+        return
+    for x in o.get("toolCalls") or []:
+        if isinstance(x, dict) and x.get("name"):
+            yield str(x.get("id") or ""), "", str(x["name"])
+    call = o.get("functionCall")
+    if isinstance(call, dict) and call.get("name"):
+        yield str(call.get("id") or ""), "", str(call["name"])
+    for k, v in o.items():
+        if k not in ("toolCalls", "functionCall") and isinstance(v, (dict, list)):
+            yield from _calls(v)
+
+
+def mcp_calls(servers: list[str], logs: list[str]) -> dict[str, dict[str, int]]:
+    """Calls per tool of each MCP server, as the logs name them: {server: {tool: calls}}."""
+    out: dict[str, Counter] = defaultdict(Counter)
+    by_key = {key(s): s for s in servers}
+    seen: set[str] = set()
+    for log in logs if servers else []:
+        try:
+            text = _read(log)
+        except OSError:
+            continue
+        for raw in [text] if log.endswith(".json") else text.splitlines():
+            if not any(k in raw for k in ('"toolCalls"', "functionCall", "_call", '"tool"')):
+                continue
+            try:
+                record = json.loads(raw)
+            except ValueError:
+                continue
+            for call_id, server, name in _calls(record):
+                if server:
+                    found = (by_key[key(server)], name) if key(server) in by_key else None
+                else:
+                    found = tool_of(name, servers)
+                if found is None or (call_id and call_id in seen):
+                    continue
+                seen.add(call_id)
+                out[found[0]][found[1]] += 1
+    return {s: dict(c.most_common()) for s, c in out.items()}

@@ -1,24 +1,23 @@
-"""Turn off the MCP servers you never call, and turn them back on (``saver mcp-off``, ``mcp-on``).
+"""How each agent's MCP servers are switched off and back on (the ``mcp`` saver, ``mcp_auto``).
 
-The doctor names MCP servers that are set up but were not called in the period (``overhead``).
-This module acts on that list, never on its own:
+TokenOps only uses controls the agent documents: a setting in a settings file, or its own
+``mcp disable`` command. It never writes a file the agent keeps for itself (Claude Code's
+``~/.claude.json``, Gemini CLI's ``mcp-server-enablement.json``). Per agent (``Surface.mcp_switch``):
 
-* ``saver mcp-off [days]`` shows the servers and exactly what would change (a dry run).
-* ``saver mcp-off [days] apply <name>... | all`` turns the ones you pick off.
-* ``saver mcp-on [<name>... | all]`` lists what TokenOps turned off, or turns it back on.
+* ``claude``: ``deniedMcpServers`` in the user's ``settings.json``. Every project: the docs name
+  no project scope for it.
+* ``codex``: ``enabled = false`` in the ``config.toml`` that sets the server up. Not an override in
+  the project's file: Codex refuses to start ("invalid transport") when an override outlives the
+  server it switches off.
+* ``gemini``, ``qwen``: ``mcp.excluded`` in the project's ``settings.json``.
+* ``opencode``: ``"enabled": false`` in the project's ``opencode.json``, or ``"disabled": true`` on the
+  server itself in the newer ``mcp.servers`` layout.
+* ``copilot``, ``antigravity``: ``copilot mcp disable``, ``agy mcp disable``. Every project.
 
-Each agent but Claude Code is switched the way its own ``/mcp`` toggle or ``mcp disable`` command does it
-(``Surface.mcp_switch``), so the agent shows the server as disabled and its own toggle turns it
-back on. Every change is written to ``mcp-off.json`` in the data folder, with the value it
-replaced, and a copy of each file is kept before its first change. ``mcp-on`` undoes only what
-TokenOps changed, so later edits of yours stay. Changes apply from the next session: tools an agent
-already loaded stay in the running one.
-
-Claude Code's ``/mcp`` toggle writes ``~/.claude.json``, which a running Claude Code rewrites from
-memory, and per project. TokenOps uses ``deniedMcpServers`` in the user's ``settings.json`` instead:
-it works from inside Claude Code and covers every project, but ``/mcp`` no longer shows the server.
-A JSON file with comments is not rewritten (its comments would be lost): the server is listed with
-the step to do by hand.
+A project's file is used only when git does not track it: a tracked one is shared with your team,
+so TokenOps then changes the user's file, or says how to do it by hand. Each file is copied before
+its first change, and a record holds what to undo, so later edits of yours stay. A JSON file with
+comments is never rewritten, since they would be lost.
 """
 
 from __future__ import annotations
@@ -27,30 +26,31 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import time
-from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from . import overhead, settings, surface
+from .mcp_store import git_root, same_path
 
-DAYS = 30  # the default period: a server you have not called in a month
-CLAUDE_NOTE = (
-    "It applies to every project. A server that is off no longer shows in /mcp; {on} brings it "
-    "back. Connectors the Claude desktop app adds to its own sessions may still load there."
-)
+PROJECT, EVERYWHERE = "project", "global"
 _MISSING = {"__missing__": True}  # a value that was not there before TokenOps set it
+_COMMENTS = "has comments or is not plain JSON"
+_ODD = "is not laid out as expected"
+ON_ALREADY = "already on"
 
 
 @dataclass
 class Target:
-    """One server and how it would be turned off."""
+    """One server and how it would be switched off."""
 
     name: str  # as the doctor names it, and as the user types it
-    file: str = ""  # the file TokenOps changes ('' when it cannot)
+    file: str = ""  # the file that changes ('' when TokenOps cannot)
     change: str = ""  # what changes in it, for the dry run
     manual: str = ""  # when TokenOps cannot: the step to do by hand
     aliases: tuple[str, ...] = ()  # its other names in the logs (``overhead.Unused.aliases``)
-    writes: list[str] = field(default_factory=list)  # Claude Code: the names TokenOps writes
+    scope: str = EVERYWHERE  # ``PROJECT`` when only this project changes
+    edit: dict = field(default_factory=dict)  # the edit ``off`` makes, as its record starts out
 
     @property
     def pick(self) -> str:
@@ -78,8 +78,85 @@ def claude_settings() -> str:
     return os.path.join(base, "settings.json") if base else _home(".claude", "settings.json")
 
 
-def gemini_dir() -> str:
-    return os.path.join(os.environ.get("GEMINI_CLI_HOME") or os.path.expanduser("~"), ".gemini")
+def _user_settings(how: str) -> str:
+    """The user's settings file of an agent that has one ``settings.json`` for every project."""
+    if how == "gemini":
+        base = os.environ.get("GEMINI_CLI_HOME") or os.path.expanduser("~")
+        return os.path.join(base, ".gemini", "settings.json")
+    if how == "copilot":
+        return os.path.join(os.environ.get("COPILOT_HOME") or _home(".copilot"), "settings.json")
+    return _home(".qwen", "settings.json")
+
+
+def _tracked(path: str) -> bool:
+    """Whether git tracks ``path``: then it is shared with everyone who works on the project."""
+    if not os.path.exists(path):
+        return False
+    try:
+        done = subprocess.run(
+            ["git", "-C", os.path.dirname(path), "ls-files", "--error-unmatch", path],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=3,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return bool(git_root(os.path.dirname(path)))  # cannot tell: do not touch it
+    return done.returncode == 0
+
+
+def _trusted(cwd: str) -> bool:
+    """Whether Gemini CLI reads this folder's settings: with folder trust on, which is the default
+    (0.74.0), only when the folder is trusted."""
+    user = _user_settings("gemini")
+    trust = ((_read_json(user) or {}).get("security") or {}).get("folderTrust") or {}
+    if trust.get("enabled") is False:
+        return True
+    known = _read_json(os.path.join(os.path.dirname(user), "trustedFolders.json")) or {}
+    at = os.path.abspath(cwd)
+    while True:
+        for folder, level in known.items():
+            if same_path(folder, at):
+                return level != "DO_NOT_TRUST"
+            if level == "TRUST_PARENT" and same_path(os.path.dirname(folder), at):
+                return True
+        if os.path.dirname(at) == at:
+            return False
+        at = os.path.dirname(at)
+
+
+def _project_file(cwd: str, *parts: str) -> str:
+    """The project's own settings file, or '' where it must not be used: no project, or git
+    tracks the file."""
+    if not cwd or same_path(cwd, os.path.expanduser("~")):
+        return ""
+    path = os.path.join(cwd, *parts)
+    return "" if _tracked(path) else path
+
+
+def scope_of(file: str, cwd: str) -> str:
+    """Whether a config file belongs to this project or to every one."""
+    return PROJECT if _inside(file, cwd) else EVERYWHERE
+
+
+def claude_servers(cwd: str) -> dict[str, str]:
+    """``overhead.key``: name, of the servers in Claude Code's config. Read only."""
+    base = os.environ.get("CLAUDE_CONFIG_DIR")
+    data = _read_json(os.path.join(base, ".claude.json") if base else _home(".claude.json")) or {}
+    local = [p for p in (data.get("projects") or {}).values() if isinstance(p, dict)]
+    shared = _read_json(os.path.join(cwd, ".mcp.json")) or {}
+    out: dict[str, str] = {}
+    for entry in (data, shared, *local):
+        for name in entry.get("mcpServers") or {}:
+            out.setdefault(overhead.key(name), name)
+    return out
+
+
+def _inside(path: str, folder: str) -> bool:
+    if not folder:
+        return False
+    a, b = (os.path.normcase(os.path.abspath(p)) for p in (path, folder))
+    return a.startswith(b.rstrip(os.sep) + os.sep)
 
 
 def _read_json(path: str) -> dict | None:
@@ -132,25 +209,10 @@ def _backup(path: str) -> str:
     return str(dest)
 
 
-def _state_path() -> str:
-    return str(settings.data_dir() / "mcp-off.json")
-
-
-def _state() -> list[dict]:
-    data = _read_json(_state_path()) or {}
-    off = data.get("off")
-    return off if isinstance(off, list) else []
-
-
-def _save_state(off: list[dict]) -> None:
-    _write_json(_state_path(), {"off": off})
-
-
-# ---- the edits, one per agent ------------------------------------------------------------- #
+# ---- the edits ----------------------------------------------------------------------------- #
 #
-# Each switch takes a server and the file the doctor found it in, and returns a record of what
-# it changed (``undo`` reverses it) or a reason it cannot. A record holds ``file``, ``path`` (the
-# keys down to the value it set) and ``prev`` (what was there, or ``_MISSING``).
+# An edit is a record: ``op``, the ``file``, and what to undo. ``_do`` makes it and fills in what
+# was there; ``undo`` reverses it; ``state`` says whether it still holds.
 
 
 def _dig(data: dict, path: list[str], create: bool) -> dict | None:
@@ -162,41 +224,6 @@ def _dig(data: dict, path: list[str], create: bool) -> dict | None:
             nxt = data[part] = {}
         data = nxt
     return data
-
-
-def _set_value(path: str, keys: list[str], value: object) -> dict | str:
-    """Set ``keys`` (the last one is the field) to ``value`` in a JSON file."""
-    data = _read_json(path)
-    if data is None:
-        return "has comments or is not plain JSON"
-    parent = _dig(data, keys[:-1], create=True)
-    if parent is None:
-        return "is not laid out as expected"
-    prev = parent.get(keys[-1], _MISSING)
-    if prev == value:
-        return "already off"
-    parent[keys[-1]] = value
-    _write_json(path, data)
-    return {"file": path, "path": keys, "prev": prev, "op": "set"}
-
-
-def _list_add(path: str, keys: list[str], item: str) -> dict | str:
-    """Add ``item`` to the list at ``keys`` in a JSON file."""
-    data = _read_json(path)
-    if data is None:
-        return "has comments or is not plain JSON"
-    created = _new_keys(data, keys)
-    parent = _dig(data, keys[:-1], create=True)
-    if parent is None:
-        return "is not laid out as expected"
-    items = parent.get(keys[-1], [])
-    if not isinstance(items, list):
-        return "is not laid out as expected"
-    if item in items:
-        return "already off"
-    parent[keys[-1]] = [*items, item]
-    _write_json(path, data)
-    return {"file": path, "path": keys, "item": item, "op": "add", "created": created}
 
 
 def _new_keys(data: dict, keys: list[str]) -> int:
@@ -217,22 +244,92 @@ def _prune(data: dict, keys: list[str], created: int) -> None:
         del parent[keys[depth - 1]]
 
 
-def _list_remove(path: str, keys: list[str], item: str, created: int = 0) -> dict | str:
-    data = _read_json(path)
+def _add(rec: dict) -> str:
+    """Add ``items`` to the list at ``path`` in a JSON file."""
+    data = _read_json(rec["file"])
     if data is None:
-        return "has comments or is not plain JSON"
-    parent = _dig(data, keys[:-1], create=False)
-    items = parent.get(keys[-1]) if parent else None
-    if not isinstance(items, list) or item not in items:
+        return _COMMENTS
+    keys = rec["path"]
+    created = _new_keys(data, keys)
+    parent = _dig(data, keys[:-1], create=True)
+    old = parent.get(keys[-1], []) if parent is not None else None
+    if parent is None or not isinstance(old, list):
+        return _ODD
+    items = [i for i in rec["items"] if i not in old]
+    if not items:
         return "already off"
-    parent[keys[-1]] = [x for x in items if x != item]  # type: ignore[index]
-    _prune(data, keys, created)
-    _write_json(path, data)
-    return {"file": path, "path": keys, "item": item, "op": "remove"}
+    parent[keys[-1]] = [*old, *items]
+    _write_json(rec["file"], data)
+    rec.update(items=items, created=created)
+    return ""
+
+
+def _remove(rec: dict) -> str:
+    data = _read_json(rec["file"])
+    if data is None:
+        return _COMMENTS
+    keys = rec["path"]
+    parent = _dig(data, keys[:-1], create=False)
+    old = parent.get(keys[-1]) if parent else None
+    if not isinstance(old, list) or not any(i in old for i in rec["items"]):
+        return ON_ALREADY
+    parent[keys[-1]] = [i for i in old if i not in rec["items"]]  # type: ignore[index]
+    # an empty deny list is the same as none, and Claude Code's own settings leave none behind
+    _prune(data, keys, max(rec.get("created", 0), 1 if keys == ["deniedMcpServers"] else 0))
+    _write_or_delete(rec, data)
+    return ""
+
+
+def _set(rec: dict) -> str:
+    """Set ``path`` (the last key is the field) to ``value`` in a JSON file."""
+    data = _read_json(rec["file"])
+    if data is None:
+        return _COMMENTS
+    keys = rec["path"]
+    created = _new_keys(data, keys)
+    parent = _dig(data, keys[:-1], create=True)
+    if parent is None:
+        return _ODD
+    prev = parent.get(keys[-1], _MISSING)
+    if prev == rec["value"]:
+        return "already off"
+    parent[keys[-1]] = rec["value"]
+    _write_json(rec["file"], data)
+    rec.update(prev=prev, created=created)
+    return ""
+
+
+def _unset(rec: dict) -> str:
+    data = _read_json(rec["file"])
+    if data is None:
+        return _COMMENTS
+    keys = rec["path"]
+    parent = _dig(data, keys[:-1], create=False)
+    if parent is None or parent.get(keys[-1]) != rec["value"]:
+        return ON_ALREADY  # gone, or yours now
+    if rec["prev"] == _MISSING:
+        del parent[keys[-1]]
+        _prune(data, keys[:-1], max(rec.get("created", 1) - 1, 0))
+    else:
+        parent[keys[-1]] = rec["prev"]
+    _write_or_delete(rec, data)
+    return ""
+
+
+def _write_or_delete(rec: dict, data: dict) -> None:
+    """Write the file, or remove it (and its folder) when TokenOps made it and it is empty."""
+    path = rec["file"]
+    if data or not rec.get("new_file"):
+        _write_json(path, data)
+        return
+    os.remove(path)
+    try:
+        os.rmdir(os.path.dirname(path))
+    except OSError:
+        pass  # holds other files
 
 
 _TOML_TABLE = re.compile(r"^\s*\[mcp_servers\.(\"[^\"]+\"|[A-Za-z0-9_-]+)\]\s*(#.*)?$")
-_TOML_ENABLED = re.compile(r"^\s*enabled\s*=")
 
 
 def _toml_table(lines: list[str], name: str) -> tuple[int, int] | None:
@@ -248,80 +345,155 @@ def _toml_table(lines: list[str], name: str) -> tuple[int, int] | None:
     return (start, len(lines)) if start is not None else None
 
 
-def _codex_off(path: str, name: str) -> dict | str:
-    """``enabled = false`` in the server's ``[mcp_servers.<name>]`` table."""
+def _toml_lines(path: str) -> list[str] | None:
     try:
-        with open(path, encoding="utf-8") as f:
-            lines = f.read().splitlines(keepends=True)
+        with open(path, encoding="utf-8", newline="") as f:
+            return f.read().splitlines(keepends=True)
     except OSError:
+        return None
+
+
+def _toml_line(lines: list[str], span: tuple[int, int], key: str) -> int | None:
+    """The line that sets ``key`` in a table."""
+    for i in range(span[0] + 1, span[1]):
+        if re.match(rf"^\s*{key}\s*=", lines[i]):
+            return i
+    return None
+
+
+def _toml_set(rec: dict) -> str:
+    """``key = value`` in the server's ``[mcp_servers.<name>]`` table (Codex)."""
+    lines = _toml_lines(rec["file"])
+    if lines is None:
         return "cannot be read"
-    span = _toml_table(lines, name)
+    span = _toml_table(lines, rec["server"])
     if span is None:
-        return f"has no [mcp_servers.{name}] table"
-    start, end = span
-    nl = "\r\n" if lines[start].endswith("\r\n") else "\n"
-    for i in range(start + 1, end):
-        if _TOML_ENABLED.match(lines[i]):
-            if re.match(r"^\s*enabled\s*=\s*false\b", lines[i]):
-                return "already off"
-            prev = lines[i]
-            lines[i] = f"enabled = false{nl}"
-            break
-    else:
+        return f"has no [mcp_servers.{rec['server']}] table"
+    nl = "\r\n" if lines[span[0]].endswith("\r\n") else "\n"
+    if not lines[span[0]].endswith("\n"):
+        lines[span[0]] += nl
+    new = f"{rec['key']} = {rec['value']}{nl}"
+    at = _toml_line(lines, span, rec["key"])
+    if at is None:
         prev = None
-        lines.insert(start + 1, f"enabled = false{nl}")
-    _write_text(path, "".join(lines))
-    return {"file": path, "server": name, "prev": prev, "op": "toml"}
+        lines.insert(span[0] + 1, new)
+    else:
+        prev = lines[at]
+        if prev.split("#")[0].split("=", 1)[1].strip() == rec["value"]:
+            return "already off"
+        if prev.count("[") != prev.count("]"):
+            return _ODD  # a list over several lines
+        lines[at] = new
+    _write_text(rec["file"], "".join(lines))
+    rec["prev"] = prev
+    return ""
 
 
-def _codex_on(rec: dict) -> str:
-    path, name = rec["file"], rec["server"]
-    try:
-        with open(path, encoding="utf-8") as f:
-            lines = f.read().splitlines(keepends=True)
-    except OSError:
+def _toml_unset(rec: dict) -> str:
+    lines = _toml_lines(rec["file"])
+    if lines is None:
         return "cannot be read"
-    span = _toml_table(lines, name)
-    if span is None:
-        return "no longer has the server"
-    start, end = span
-    for i in range(start + 1, end):
-        if re.match(r"^\s*enabled\s*=\s*false\b", lines[i]):
-            if rec.get("prev"):
-                lines[i] = rec["prev"]
-            else:
-                del lines[i]
-            _write_text(path, "".join(lines))
-            return ""
-    return "already on"
+    span = _toml_table(lines, rec["server"])
+    at = _toml_line(lines, span, rec["key"]) if span else None
+    if at is None or lines[at].split("=", 1)[1].strip() != rec["value"]:
+        return ON_ALREADY
+    if rec.get("prev"):
+        lines[at] = rec["prev"]
+    else:
+        del lines[at]
+    _write_text(rec["file"], "".join(lines))
+    return ""
 
 
-def _undo(rec: dict) -> str:
-    """Reverse one record: '' when done, else why not."""
-    op = rec.get("op")
+#: Agents switched by their own command, and what it is called.
+CLI = {"copilot": "copilot", "antigravity": "agy"}
+#: Names safe to hand to a command: on Windows these commands are ``.cmd`` files, whose shell would
+#: read other characters.
+_PLAIN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
+
+
+def _cli(rec: dict, verb: str) -> str:
+    """Run ``<agent> mcp disable|enable <name>``; '' when it worked."""
+    program = shutil.which(rec["program"])
+    if program is None:
+        return f"needs the {rec['program']} command, which is not on the PATH"
+    try:
+        done = subprocess.run(
+            [program, "mcp", verb, rec["server"]],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=8,
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"was not changed: {rec['program']} mcp {verb} failed ({type(e).__name__})"
+    if done.returncode:
+        said = " ".join(done.stdout.decode("utf-8", "replace").split())[:120]
+        return f"was not changed: {rec['program']} mcp {verb} failed ({said})"
+    return ""
+
+
+def _do(rec: dict) -> str:
+    """Make the edit: '' when done, else why not."""
+    op = rec["op"]
+    if op == "cli":
+        why = _cli(rec, "disable")
+        if not why and state(rec) != "off":
+            why = f"was not changed by {rec['program']} mcp disable"
+        return why
+    rec["new_file"] = not os.path.exists(rec["file"])
+    return {"add": _add, "set": _set, "toml": _toml_set}[op](rec)
+
+
+def undo(rec: dict) -> str:
+    """Reverse one record: '' when done, ``ON_ALREADY`` when there is nothing left to undo, else
+    why it could not be."""
+    op = rec["op"]
+    if op == "cli":
+        return _cli(rec, "enable") if state(rec) == "off" else ON_ALREADY
+    if not os.path.exists(rec["file"]):
+        return ON_ALREADY
+    return {"add": _remove, "set": _unset, "toml": _toml_unset}[op](rec)
+
+
+def state(rec: dict) -> str:
+    """Whether a record still holds: ``off``; ``on`` when someone switched the server back on;
+    ``gone`` when the server or its file is; ``unknown`` when the file cannot be read."""
+    path, op = rec["file"], rec["op"]
     if op == "toml":
-        return _codex_on(rec)
-    if op == "deny":
-        return _claude_on(rec)
-    path, keys = rec["file"], rec["path"]
-    if op == "add":
-        r = _list_remove(path, keys, rec["item"], rec.get("created", 0))
-        return "" if isinstance(r, dict) else ("already on" if r == "already off" else r)
-    if op == "remove":
-        r = _list_add(path, keys, rec["item"])
-        return "" if isinstance(r, dict) else ("already on" if r == "already off" else r)
+        lines = _toml_lines(path)
+        if lines is None:
+            return "unknown" if os.path.exists(path) else "gone"
+        span = _toml_table(lines, rec["server"])
+        if span is None:
+            return "gone"
+        at = _toml_line(lines, span, rec["key"])
+        same = at is not None and lines[at].split("#")[0].split("=", 1)[1].strip() == rec["value"]
+        return "off" if same else "on"
     data = _read_json(path)
     if data is None:
-        return "has comments or is not plain JSON"
-    parent = _dig(data, keys[:-1], create=False)
+        return "unknown"
+    if op == "cli":
+        if rec["program"] == "copilot":
+            return "off" if rec["server"] in (data.get("disabledMcpServers") or []) else "on"
+        spec = (data.get("mcpServers") or {}).get(rec["server"])
+        if not isinstance(spec, dict):
+            return "gone"
+        return "off" if spec.get("disabled") else "on"
+    if op == "add":
+        parent = _dig(data, rec["path"][:-1], create=False) or {}
+        items = parent.get(rec["path"][-1])
+        # a deny list holds every name of one server; an exclude list may carry the user's own too
+        ours = rec["items"] if rec["path"] == ["deniedMcpServers"] else rec["items"][:1]
+        kept = isinstance(items, list) and all(i in items for i in ours)
+        return "off" if kept else "on"
+    parent = _dig(data, rec["path"][:-1], create=False)
     if parent is None:
-        return "no longer has the server"
-    if rec["prev"] == _MISSING:
-        parent.pop(keys[-1], None)
-    else:
-        parent[keys[-1]] = rec["prev"]
-    _write_json(path, data)
-    return ""
+        return "gone"
+    return "off" if parent.get(rec["path"][-1]) == rec["value"] else "on"
+
+
+# ---- is it off already? -------------------------------------------------------------------- #
 
 
 def _claude_name(name: str) -> str:
@@ -345,313 +517,164 @@ def _denied(data: dict) -> list | None:
     return entries if isinstance(entries, list) else None
 
 
-def _claude_off(names: list[str]) -> list[dict] | str:
-    """Add every name of the server to ``deniedMcpServers`` in the user's settings."""
-    path = claude_settings()
-    data = _read_json(path)
-    if data is None:
-        return "has comments or is not plain JSON"
-    entries = _denied(data)
-    if entries is None:
-        return "is not laid out as expected"
-    added = [n for n in names if {"serverName": n} not in entries]
-    if not added:
-        return "already off"
-    data["deniedMcpServers"] = [*entries, *({"serverName": n} for n in added)]
-    _write_json(path, data)
-    return [{"file": path, "op": "deny", "items": added}]
-
-
-def _claude_on(rec: dict) -> str:
-    """Take out the entries ``_claude_off`` added, and the list once it is empty (which is the
-    same as no list)."""
-    data = _read_json(rec["file"])
-    if data is None:
-        return "has comments or is not plain JSON"
-    entries = _denied(data)
-    if entries is None:
-        return "is not laid out as expected"
-    ours = [{"serverName": n} for n in rec["items"]]
-    kept = [e for e in entries if e not in ours]
-    if len(kept) == len(entries):
-        return "already on"
-    if kept:
-        data["deniedMcpServers"] = kept
-    else:
-        del data["deniedMcpServers"]
-    _write_json(rec["file"], data)
-    return ""
-
-
-# ---- is it already off? ------------------------------------------------------------------- #
-
-
-def already_off(name: str, file: str = "", aliases: tuple[str, ...] = ()) -> bool:
-    """True when the agent's own switch (not the server's config entry, which
+def already_off(
+    name: str, file: str = "", aliases: tuple[str, ...] = (), cwd: str | None = None
+) -> bool:
+    """True when the agent's own switch (not the server's own entry, which
     ``overhead.configured`` reads) has the server off already."""
     how = surface.current().mcp_switch
-    if how == "gemini":
-        data = _read_json(os.path.join(gemini_dir(), "mcp-server-enablement.json")) or {}
-        state = data.get(name.lower().strip())
-        return isinstance(state, dict) and state.get("enabled") is False
     if how == "copilot":
-        data = _read_json(_home(".copilot", "settings.json")) or {}
+        data = _read_json(_user_settings(how)) or {}
         return name in (data.get("disabledMcpServers") or [])
-    if how == "qwen" and file:
-        data = _read_json(file) or {}
-        return name in ((data.get("mcp") or {}).get("excluded") or [])
+    if how in ("gemini", "qwen"):
+        files = [_user_settings(how), file]
+        files += [os.path.join(cwd, f".{how}", "settings.json")] if cwd else []
+        return any(
+            name in (((_read_json(f) or {}).get("mcp") or {}).get("excluded") or [])
+            for f in files
+            if f
+        )
+    if how == "opencode" and cwd:
+        for each in ("opencode.json", "opencode.jsonc"):
+            spec = ((_read_json(os.path.join(cwd, each)) or {}).get("mcp") or {}).get(name)
+            if isinstance(spec, dict) and spec.get("enabled") is False:
+                return True
+    if how == "codex" and cwd:
+        path = os.path.join(cwd, ".codex", "config.toml")
+        lines = _toml_lines(path) or []
+        span = _toml_table(lines, name)
+        at = _toml_line(lines, span, "enabled") if span else None
+        return at is not None and lines[at].split("#")[0].split("=", 1)[1].strip() == "false"
     if how == "claude":
         entries = _denied(_read_json(claude_settings()) or {}) or []
-        return all({"serverName": n} in entries for n in _claude_names(name, aliases))
+        names = _claude_names(name, aliases)
+        # ``claude_ai_X`` is how tool names spell ``claude.ai X``, not a server's own name
+        real = [n for n in names if _claude_name(n) == n]
+        return all({"serverName": n} in entries for n in real)
     return False
 
 
-# ---- planning and applying ---------------------------------------------------------------- #
+# ---- planning and switching ---------------------------------------------------------------- #
 
 
-def plan(name: str, file: str, aliases: tuple[str, ...] = ()) -> Target:
-    """What turning ``name`` off would change, without changing it."""
+def plan(name: str, file: str, aliases: tuple[str, ...] = (), cwd: str = "") -> Target:
+    """How ``name`` would be switched off, without changing anything. ``file`` sets the server
+    up; ``cwd`` is the project the agent runs in ('' for none)."""
     s = surface.current()
     how = s.mcp_switch
-    manual = s.mcp_off.format(name=name) if s.mcp_off else ""
-    if how == "gemini":
-        p = os.path.join(gemini_dir(), "mcp-server-enablement.json")
-        return Target(name, p, f'"{name.lower().strip()}": {{"enabled": false}}')
-    if how == "qwen":
-        p = file or _home(".qwen", "settings.json")
-        return Target(name, p, f'add "{name}" to mcp.excluded')
-    if how == "copilot":
-        p = _home(".copilot", "settings.json")
-        return Target(name, p, f'add "{name}" to disabledMcpServers')
-    if how == "codex":
-        return Target(name, file, f"enabled = false under [mcp_servers.{name}]")
-    if how == "antigravity":
-        return Target(name, file, f'"disabled": true for "{name}"')
-    if how == "opencode":
-        if file.endswith(".jsonc"):
-            return Target(
-                name, manual=manual + " (opencode.jsonc keeps comments TokenOps would lose)"
-            )
-        return Target(name, file, f'"enabled": false for "{name}"')
+    by_hand = s.mcp_off.format(name=name) if s.mcp_off else f"{s.name} has no switch for it"
+
+    def manual(why: str = "") -> Target:
+        return Target(name, manual=by_hand + (f" ({why})" if why else ""), aliases=aliases)
+
+    def target(path: str, change: str, edit: dict, scope: str = EVERYWHERE) -> Target:
+        if path.endswith((".json", ".jsonc")) and edit["op"] != "cli" and _read_json(path) is None:
+            return manual(f"TokenOps would lose the comments in {path}")
+        return Target(name, path, change, "", aliases, scope, {**edit, "file": path})
+
     if how == "claude":
-        if name.startswith("plugin_"):
-            return Target(name, manual=manual + " (plugin servers are named by their plugin)")
+        if name.startswith("plugin"):
+            return manual("plugin servers are named by their plugin")
         writes = _claude_names(name, aliases)
-        quoted = ", ".join(f'"{w}"' for w in writes)
-        change = f"add {quoted} to deniedMcpServers"
-        return Target(name, claude_settings(), change, aliases=aliases, writes=writes)
-    return Target(name, manual=manual or f"{s.name} has no MCP servers to turn off")
+        return target(
+            claude_settings(),
+            f"add {', '.join(json.dumps(w) for w in writes)} to deniedMcpServers",
+            {
+                "op": "add",
+                "path": ["deniedMcpServers"],
+                "items": [{"serverName": w} for w in writes],
+            },
+        )
+    if how in ("gemini", "qwen"):
+        path = _project_file(cwd, f".{how}", "settings.json")
+        if path and how == "gemini" and not _trusted(cwd):
+            path = ""
+        scope = PROJECT if path else EVERYWHERE
+        items = [name]
+        if path and how == "qwen" and "excluded" not in ((_read_json(path) or {}).get("mcp") or {}):
+            # its docs do not say that the project's list adds to the user's, so carry it over
+            user = ((_read_json(_user_settings(how)) or {}).get("mcp") or {}).get("excluded")
+            items += [i for i in user or [] if i != name]
+        edit = {"op": "add", "path": ["mcp", "excluded"], "items": items}
+        return target(
+            path or _user_settings(how), f"add {json.dumps(name)} to mcp.excluded", edit, scope
+        )
+    if how == "opencode":
+        return _plan_opencode(name, file, cwd, target, manual)
+    if how == "codex":
+        scope = PROJECT if _inside(file, cwd) else EVERYWHERE
+        if scope == PROJECT and _tracked(file):
+            return manual("this project's config.toml is in git, so your team shares it")
+        edit = {"op": "toml", "server": name, "key": "enabled", "value": "false"}
+        return target(file, f"enabled = false under [mcp_servers.{name}]", edit, scope)
+    if how in CLI:
+        if not _PLAIN.fullmatch(name):
+            return manual()
+        program = CLI[how]
+        path = _user_settings(how) if how == "copilot" else file
+        edit = {"op": "cli", "program": program, "server": name}
+        return target(path, f"run {program} mcp disable {name}", edit)
+    return manual()
 
 
-def _off(t: Target) -> list[dict] | str:
-    s = surface.current()
-    how = s.mcp_switch
+def _plan_opencode(name: str, file: str, cwd: str, target, manual) -> Target:  # type: ignore[no-untyped-def]
+    mcp = (_read_json(file) or {}).get("mcp") or {}
+    inside = _inside(file, cwd)
+    shared = "this project's opencode.json is in git, so your team shares it"
+    if isinstance(mcp.get("servers"), dict) and name in mcp["servers"]:  # version 2's layout
+        if inside and _tracked(file):
+            return manual(shared)
+        edit = {"op": "set", "path": ["mcp", "servers", name, "disabled"], "value": True}
+        return target(
+            file, f'"disabled": true for "{name}"', edit, PROJECT if inside else EVERYWHERE
+        )
+    edit = {"op": "set", "path": ["mcp", name, "enabled"], "value": False}
+    change = f'"enabled": false for "{name}"'
+    path = _project_file(cwd, "opencode.json")
+    if path and not os.path.exists(os.path.join(cwd, "opencode.jsonc")):
+        return target(path, change, edit, PROJECT)
+    return manual(shared) if inside else target(file, change, edit)
+
+
+def plan_tools(name: str, file: str, keep: list[str], cwd: str = "") -> Target | None:
+    """How ``name`` would be cut to the tools in ``keep`` with the agent's documented allowlist
+    (Gemini CLI's ``includeTools``, Codex's ``enabled_tools``), in the file that sets the server up:
+    Gemini CLI replaces a server's whole entry when another file names it. None where the agent
+    documents no such list, you set one yourself, or the file is shared."""
+    how = surface.current().mcp_switch
+    inside = _inside(file, cwd)
+    if how not in ("gemini", "codex") or not keep or (inside and _tracked(file)):
+        return None
+    scope = PROJECT if inside else EVERYWHERE
     if how == "gemini":
-        r = _set_value(t.file, [t.name.lower().strip()], {"enabled": False})
-    elif how == "qwen":
-        r = _list_add(t.file, ["mcp", "excluded"], t.name)
-    elif how == "copilot":
-        r = _list_add(t.file, ["disabledMcpServers"], t.name)
-    elif how == "codex":
-        r = _codex_off(t.file, t.name)
-    elif how == "antigravity":
-        r = _set_value(t.file, ["mcpServers", t.name, "disabled"], True)
-    elif how == "opencode":
-        data = _read_json(t.file) or {}
-        mcp = data.get("mcp") or {}
-        nested = isinstance(mcp.get("servers"), dict) and t.name in mcp["servers"]
-        keys = ["mcp", "servers", t.name] if nested else ["mcp", t.name]
-        r = _set_value(t.file, [*keys, "enabled"], False)
-    elif how == "claude":
-        return _claude_off(t.writes)
+        spec = ((_read_json(file) or {}).get("mcpServers") or {}).get(name)
+        if not isinstance(spec, dict) or "includeTools" in spec or "excludeTools" in spec:
+            return None
+        path = ["mcpServers", name, "includeTools"]
+        change = f"includeTools {json.dumps(keep)} for {json.dumps(name)}"
+        edit = {"op": "set", "path": path, "value": keep}
     else:
-        return "cannot be changed by TokenOps"
-    return [r] if isinstance(r, dict) else r
+        lines = _toml_lines(file) or []
+        span = _toml_table(lines, name)
+        if span is None or any(
+            _toml_line(lines, span, k) is not None for k in ("enabled_tools", "disabled_tools")
+        ):
+            return None
+        change = f"enabled_tools = {json.dumps(keep)} under [mcp_servers.{name}]"
+        edit = {"op": "toml", "server": name, "key": "enabled_tools", "value": json.dumps(keep)}
+    return Target(name, file, change, "", (), scope, {**edit, "file": file})
 
 
-# ---- the commands ------------------------------------------------------------------------- #
-
-
-def candidates(
-    diagnose: Callable[[int, int], object], days: int
-) -> list[tuple[str, str, tuple[str, ...]]]:
-    """(server, the file that sets it up, its other names) for every server the doctor finds
-    unused, less those already off (old sessions still show them loaded)."""
-    d = diagnose(days, 0)
-    out: list[tuple[str, str, tuple[str, ...]]] = []
-    for u in getattr(d, "unused", []):
-        if u.kind == "server" and not already_off(u.name, "", u.aliases):
-            out.append((u.name, "", u.aliases))
-    files = getattr(d, "unused_files", {}) or {}
-    for name in getattr(d, "unused_config", []):
-        out.append((name, files.get(name, ""), ()))
-    return out
-
-
-def _parse(words: list[str]) -> tuple[int, bool, list[str]]:
-    days, apply, names = DAYS, False, []
-    for w in words:
-        if w.isdigit() and not apply:
-            days = int(w)
-        elif w.lower().rstrip("d").isdigit() and not apply:
-            days = int(w.lower().rstrip("d"))
-        elif w == "apply" and not apply:
-            apply = True
-        else:
-            names.append(w.strip(","))
-    return max(days, 1), apply, [n for n in names if n]
-
-
-def off_command(words: list[str], diagnose: Callable[[int, int], object]) -> str:
-    s = surface.current()
-    cmd = s.saver.rsplit(" ", 1)[0]
-    days, apply, picked = _parse(words)
-    if not s.mcp_switch and not s.mcp_off:
-        return f"{s.name} has no MCP servers, so there is nothing to turn off."
-    found = candidates(diagnose, days)
-    if not found:
-        return (
-            f"No MCP server is set up in {s.name} and left uncalled in the last {days} days. "
-            "Nothing to turn off."
-        )
-    targets = [plan(*c) for c in found]
-    if not apply:
-        return _dry_run(targets, days, cmd)
-    by_name = {n.lower(): t for t in targets for n in (t.name, t.pick)}
-    if picked in (["all"], ["ALL"]):
-        chosen = [t for t in targets if not t.manual]
-    else:
-        chosen, unknown = [], []
-        for n in picked:
-            t = by_name.get(n.lower())
-            (chosen.append(t) if t else unknown.append(n))
-        if unknown:
-            return (
-                f"Not in the list of servers left uncalled in {days} days: {', '.join(unknown)}. "
-                f"Run {cmd} mcp-off {days} to see the list. TokenOps only turns off servers you "
-                f"did not call; turn others off in {s.name} itself."
-            )
-    if not chosen:
-        return f"Pick the servers to turn off: {cmd} mcp-off {days} apply <name> ... (or all)."
-    return _apply(chosen, cmd)
-
-
-def _quote(name: str) -> str:
-    return f'"{name}"' if re.search(r"\s", name) else name
-
-
-def _dry_run(targets: list[Target], days: int, cmd: str) -> str:
-    s = surface.current()
-    lines = [
-        f"MCP servers set up in {s.name} and not called in the last {days} days "
-        "(dry run, nothing changed):"
-    ]
-    can = [t for t in targets if not t.manual]
-    for t in targets:
-        if t.manual:
-            lines.append(f"  - {t.label}: by hand, {t.manual}")
-        else:
-            lines.append(f"  - {t.label}: {t.change} in {t.file}")
-    if can:
-        example = " ".join(_quote(t.pick) for t in can[:2])
-        lines += [
-            "",
-            f"Turn the ones you pick off: {cmd} mcp-off {days} apply {example} (or all).",
-            f"TokenOps keeps a copy of each file and a record; {cmd} mcp-on turns them back on.",
-            "It takes effect from your next session.",
-        ]
-        if s.mcp_switch == "claude":
-            lines.append(CLAUDE_NOTE.format(on=f"{cmd} mcp-on"))
-    return "\n".join(lines)
-
-
-def _apply(chosen: list[Target], cmd: str) -> str:
-    state = _state()
-    lines: list[str] = []
-    backed: set[str] = set()
-    done = 0
-    for t in chosen:
-        if t.manual:
-            lines.append(f"  - {t.label}: by hand, {t.manual}")
-            continue
-        if t.file not in backed:
-            backup = _backup(t.file)
-            backed.add(t.file)
-        else:
-            backup = ""
-        try:
-            r = _off(t)
-        except OSError as e:
-            r = f"could not be written ({e.strerror or e})"
-        if isinstance(r, str):
-            why = "was already off" if r == "already off" else f"not changed: {t.file} {r}"
-            lines.append(f"  - {t.label}: {why}")
-            continue
-        at = time.strftime("%Y-%m-%dT%H:%M:%S")
-        about = {"server": t.pick, "label": t.label, "at": at, "backup": backup}
-        state += [{**rec, **about} for rec in r]
-        done += 1
-        lines.append(f"  - {t.label}: off ({t.change} in {t.file})")
-    _save_state(state)
-    head = (
-        f"Turned off {done} MCP server{'s' if done != 1 else ''}:"
-        if done
-        else "Nothing turned off:"
-    )
-    tail = [
-        "",
-        "They stay off from your next session. "
-        f"Turn one back on with {cmd} mcp-on <name>, or all with {cmd} mcp-on all.",
-    ]
-    if surface.current().mcp_switch == "claude":
-        tail.append(CLAUDE_NOTE.format(on=f"{cmd} mcp-on"))
-    return "\n".join([head, *lines, *(tail if done else [])])
-
-
-def on_command(words: list[str]) -> str:
-    s = surface.current()
-    cmd = s.saver.rsplit(" ", 1)[0]
-    state = _state()
-    if not state:
-        return f"TokenOps has not turned off any MCP server in {s.name}."
-    names = sorted({r["server"] for r in state})
-    if not words:
-        listed = "; ".join(sorted({r.get("label") or r["server"] for r in state}))
-        return (
-            f"MCP servers TokenOps turned off in {s.name}: {listed}.\n"
-            f"Turn one back on with {cmd} mcp-on <name>, or all with {cmd} mcp-on all."
-        )
-    want = {w.lower() for w in words}
-    if "all" not in want:
-        unknown = [w for w in words if w.lower() not in {n.lower() for n in names}]
-        if unknown:
-            return f"TokenOps did not turn off {', '.join(unknown)}. It turned off: {', '.join(names)}."
-    keep, lines, back = [], [], set()
-    for rec in reversed(state):
-        if "all" not in want and rec["server"].lower() not in want:
-            keep.append(rec)
-            continue
-        try:
-            why = _undo(rec)
-        except OSError as e:
-            why = f"could not be written ({e.strerror or e})"
-        if why and why != "already on":
-            keep.append(rec)
-            name = rec.get("label") or rec["server"]
-            lines.append(f"  - {name}: not changed, {rec['file']} {why}")
-        else:
-            back.add(rec.get("label") or rec["server"])
-    _save_state(list(reversed(keep)))
-    head = (
-        f"Turned back on: {'; '.join(sorted(back))}. They load from your next session."
-        if back
-        else "Nothing turned back on."
-    )
-    return "\n".join([head, *lines])
-
-
-def command(words: list[str], diagnose: Callable[[int, int], object]) -> str:
-    """``saver mcp-off ...`` or ``saver mcp-on ...``."""
-    if words[0] == "mcp-on":
-        return on_command(words[1:])
-    return off_command(words[1:], diagnose)
+def off(t: Target) -> dict | str:
+    """Switch it off: the record that undoes it, or why not."""
+    if t.manual:
+        return t.manual
+    rec = dict(t.edit)
+    try:
+        backup = _backup(t.file)
+        why = _do(rec)
+    except OSError as e:
+        return f"{t.file} could not be written ({e.strerror or e})"
+    if why:
+        return why if rec["op"] == "cli" else f"{t.file} {why}"
+    return {**rec, "backup": backup}

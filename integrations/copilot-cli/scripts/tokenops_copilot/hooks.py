@@ -13,7 +13,7 @@ from __future__ import annotations
 import os
 import re
 
-from tokenops_core import governor, modes, rtk, settings
+from tokenops_core import governor, mcp_auto, modes, rtk, settings
 from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
@@ -56,6 +56,8 @@ def session_start(payload: dict) -> dict | None:
     sid = payload.get("sessionId") or ""
     ready = {"rtk": rtk_status().startswith("on")}
     modes.start_session(sid, _log(payload), ready)
+    # Copilot CLI shows nothing from this hook, so the next TokenOps command says it
+    mcp_auto.at_start(payload.get("cwd") or os.getcwd(), events.mcp_logs, shown=False)
     return None
 
 

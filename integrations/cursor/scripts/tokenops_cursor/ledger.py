@@ -24,7 +24,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from tokenops_core import settings
+from tokenops_core import overhead, settings
 from tokenops_core.calls import Call, Prompt, new_call, rank
 from tokenops_core.rtk import RTK_CMD
 from tokenops_core.sessions import project_name
@@ -46,6 +46,11 @@ _CLAUDE_OLD = re.compile(r"^claude-(\d+)(?:[.-](\d+))?-(opus|sonnet|haiku|fable|
 
 def path() -> str:
     return str(settings.data_dir() / FILE)
+
+
+def mcp_logs(since: float, project: str) -> list[str]:
+    """The ledger, when written since ``since``, for the ``mcp`` saver."""
+    return overhead.written_since([path()], since)
 
 
 def append(row: dict) -> None:

@@ -24,7 +24,8 @@ GEMINI_CLI = surface.Surface(
     provider="Google",
     mcp_files=("~/.gemini/settings.json#mcpServers", "{cwd}/.gemini/settings.json#mcpServers"),
     mcp_off="run /mcp disable {name} in Gemini CLI",
-    mcp_switch="gemini",  # writes ~/.gemini/mcp-server-enablement.json, as /mcp disable does
+    mcp_keep="includeTools",
+    mcp_switch="gemini",  # mcp.excluded in settings.json
 )
 
 surface.use(GEMINI_CLI)

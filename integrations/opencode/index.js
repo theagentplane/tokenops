@@ -13,7 +13,7 @@ const CLI = path.join(HERE, "scripts", "tokenops_cli.py");
 const HOOK = path.join(HERE, "scripts", "tokenops_hook.py");
 const COMMANDS = {
   "tokenops-doctor": "Why am I hitting my limit? Where your opencode tokens go and what to change. Optional: days (default 7).",
-  "tokenops-saver": "Saver mode: hold the first message after the cache expires, compact shell output (on | off | status | set <saver> on|off|ab | cap | trim).",
+  "tokenops-saver": "Saver mode: hold the first message after the cache expires, compact shell output (on | off | status | set <saver> on|off|ab | cap | trim | mcp [restore <name>|all]).",
   "tokenops-saver-eval": "What each saver saved or cost you, and which to turn off.",
   "tokenops-send-diagnostics": "Help TokenOps find out why a policy cost more - see exactly what would be sent, then decide (start 7d | review | send | discard).",
   "tokenops-prices": "How old TokenOps' prices are, and refresh them (status | refresh | auto on | auto off).",
@@ -93,7 +93,7 @@ function splitArgs(s) {
   return (s || "").match(/"[^"]*"|\S+/g)?.map((a) => a.replace(/^"|"$/g, "")) ?? [];
 }
 
-export const TokenOps = async ({ client }) => {
+export const TokenOps = async ({ client, directory }) => {
   // Sessions whose current prompt TokenOps answered itself, so it must not reach the model:
   // session id -> whether the abort was sent yet.
   const stop = new Map();
@@ -193,7 +193,7 @@ export const TokenOps = async ({ client }) => {
         else if (event.type === "message.updated" && event.properties?.info?.role === "assistant") await abort(sid);
       }
       if (event.type === "session.created" && (saverOn() || diagnosticsReady())) {
-        const answer = await hook("SessionStart", { session_id: event.properties?.info?.id || event.properties?.sessionID });
+        const answer = await hook("SessionStart", { session_id: event.properties?.info?.id || event.properties?.sessionID, cwd: directory });
         if (answer?.message) await client.tui?.showToast({ body: { message: answer.message, variant: "info" } }).catch(() => {});
       }
     },

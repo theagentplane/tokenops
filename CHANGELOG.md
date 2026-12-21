@@ -29,14 +29,18 @@ Code 0.5.0; Cursor 0.2.0.
   skills that loaded in your sessions but were never used, with their tokens per call, what they cost
   and how to turn them off. Codex, Gemini CLI, Copilot CLI, Cursor and opencode read their MCP config and
   name the servers set up there that no session called. Cursor's ledger now marks MCP tool calls.
-- Saver mode turns off the MCP servers you never call, when you ask, and turns them back on (ADR 0028).
-  `saver mcp-off` lists the servers not called in the last 30 days (`mcp-off 7` for 7) and the exact
-  change for each, without changing anything; `saver mcp-off apply <name> ...` (or `all`) turns them
-  off the way the agent's own toggle does, with a backup and a record; `saver mcp-on all` turns them back
-  on. In Claude Code, Codex, Gemini CLI, Qwen Code, Copilot CLI, Antigravity and opencode; Cursor gets
-  the step to do by hand. In Claude Code it adds the servers to `deniedMcpServers` in your
-  `~/.claude/settings.json`, so it runs from inside Claude Code and covers every project.
-  Qwen Code and Antigravity now get the "set up but never called" finding too.
+- A new saver, `mcp`, switches off the MCP servers you never call or that never start (ADR 0028). It is
+  off until you run `saver set mcp on`. At a session's start it then switches off every server set up
+  for 7 days and not called in them (`"mcp": {"unused_days": 14}` in `config.json` changes that), and in
+  Claude Code every server whose last 10 starts failed, with the reason. The first time in a project it
+  names each server, why, and how to undo it; after that, one line each. It takes effect from the next
+  session. `saver mcp` shows what it did and would do, changing nothing. `saver mcp restore <name>|all`
+  turns a server back on; TokenOps then leaves it alone for 14 days, also when you turn it back on in the
+  agent itself. It only uses settings and commands the agents document: this project's settings in Gemini
+  CLI, Qwen Code and opencode, every project's in Claude Code, Codex, Copilot CLI and Antigravity. Cursor
+  gets a report only. In Gemini CLI, which sends every tool definition with every call, it also cuts a
+  server you use to the tools you called. The doctor counts calls per MCP tool, names servers that never
+  start, and points at the saver. Qwen Code and Antigravity now get the "set up but never called" finding too.
 - Every report ends with a "Report an issue" link to a new doctor issue form, filled in with only your
   agent, plugin version and OS. A second link joins the Slack feedback group.
 

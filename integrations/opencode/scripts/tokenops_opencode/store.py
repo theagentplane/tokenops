@@ -16,6 +16,7 @@ import sqlite3
 import time
 from contextlib import closing
 
+from tokenops_core import overhead
 from tokenops_core.calls import Prompt, rank
 from tokenops_core.rtk import RTK_CMD
 from tokenops_core.sessions import Typed, Used, project_name, prompts
@@ -114,6 +115,32 @@ def read(session_id: str, db: str | None = None) -> tuple[list, tuple[int, int]]
             return _events(con, session_id, bool(row and row[0]))
         except sqlite3.Error:
             return [], (0, 0)
+
+
+def mcp_logs(since: float, project: str) -> list[str]:
+    """The tool calls made since ``since`` in ``project`` ('' for all), one record per line, for the
+    ``mcp`` saver: opencode keeps every session in one database."""
+    con = _connect(path())
+    if con is None:
+        return []
+    with closing(con):
+        try:
+            rows = con.execute(
+                "select s.directory, p.data from part p join session s on s.id = p.session_id "
+                "where s.time_updated >= ? and p.time_created >= ?",
+                (int(since * 1000), int(since * 1000)),
+            ).fetchall()
+        except sqlite3.Error:
+            return []
+    if not rows:
+        return []
+    kept = [
+        data
+        for folder, data in rows
+        if '"tool"' in data and overhead.in_project([folder], project, str)
+    ]
+    ran = overhead.in_project([folder for folder, _ in rows], project, str)
+    return [overhead.Text("\n".join(kept))] if ran else []
 
 
 def find(days: int = 7, top: int = 3, db: str | None = None):

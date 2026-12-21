@@ -27,10 +27,10 @@ ANTIGRAVITY = surface.Surface(
     report="plain",  # when the surface is unknown; see hooks.report_format
     provider="Google",
     mcp_files=("~/.gemini/config/mcp_config.json#mcpServers",),
-    mcp_off='set "disabled": true for it in ~/.gemini/config/mcp_config.json',
+    mcp_off="run agy mcp disable {name}",
     mcp_deferred=True,  # Antigravity loads MCP tools lazily by default
     mcp_any="{name}",  # how its transcripts name MCP tools is not known yet: any mention counts
-    mcp_switch="antigravity",
+    mcp_switch="antigravity",  # runs agy mcp disable
     cannot={
         **{
             s: "Antigravity's hooks do not see tool output" for s in ("trim", "loop_guard", "prune")

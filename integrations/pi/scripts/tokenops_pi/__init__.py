@@ -28,6 +28,10 @@ PI = surface.Surface(
     ),
     report="text",  # a hook shows the report as it is, with no model call
     provider="your provider",
+    cannot={
+        "caveman": "TokenOps can only load it in Claude Code",
+        "mcp": "Pi has no MCP servers",
+    },
 )
 
 surface.use(PI)

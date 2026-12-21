@@ -24,15 +24,17 @@ share of your limit, not a bill. Where the agent's log records what each call wa
 from __future__ import annotations
 
 import datetime as dt
+import os
 import statistics
 from dataclasses import dataclass, field
 
-from . import card, checks, layout, mcp_switch, overhead, surface
+from . import card, checks, layout, mcp_auto, modes, overhead, surface
 from .calls import Prompt, _k, _n, rebuy_usd, spend
 from .cost import breakdown
 from .prices import write_tokens
 from .usage import Response
 
+BIG_START = 15_000  # tokens a session starts at, from which MCP tool definitions are worth a look
 LEAD_SHARE = 0.10  # breaks lead the report when they are at least this share of usage
 
 
@@ -71,6 +73,10 @@ class Diagnosis:
     skills_listed: int = 0  # skills listed in a session, median
     unused_config: list[str] = field(default_factory=list)  # set up, never called (no sizes)
     unused_files: dict[str, str] = field(default_factory=dict)  # ... and the file that sets each up
+    failing: list[tuple[str, str]] = field(
+        default_factory=list
+    )  # MCP servers that never start: why
+    mcp_tools: dict[str, dict[str, int]] = field(default_factory=dict)  # server: {tool: calls}
 
 
 def build(
@@ -107,6 +113,7 @@ def build(
     trips, trip_usd, trip_ctx = checks.round_trips(prompts)
     starts = starts or []
     s = surface.current()
+    here = cwd or os.getcwd()
     unused_config: list[str] = []
     servers: dict[str, str] = {}
     if logs is not None and s.mcp_files:
@@ -114,7 +121,7 @@ def build(
         unused_config = [
             name
             for name in overhead.never_called(servers, logs, s.mcp_any)
-            if not mcp_switch.already_off(name, servers[name])
+            if not mcp_auto.left_out(name, servers[name], (), here)
         ]
     d = Diagnosis(
         days=days,
@@ -144,10 +151,17 @@ def build(
         reread_files=rereads[0],
         reread_chars=rereads[1],
         start=overhead.parts(starts),
-        unused=overhead.unused(starts, prompts, *called),
+        unused=[
+            u
+            for u in overhead.unused(starts, prompts, *called)
+            if u.kind != "server" or not mcp_auto.left_out(u.name, "", u.aliases, here)
+        ],
         skills_listed=round(statistics.median(len(x.skills) for x in starts)) if starts else 0,
         unused_config=unused_config,
         unused_files={name: servers[name] for name in unused_config},
+        failing=[(f.name, f.why) for f in mcp_auto.failing(here)] if starts else [],
+        mcp_tools=overhead.by_server(tool_calls or {})
+        or overhead.mcp_calls(list(servers), logs or []),
     )
     return d
 
@@ -291,11 +305,13 @@ def _tok(tokens: int) -> str:
 
 
 def _switch_hint() -> str:
-    """Where TokenOps can switch servers off itself (``mcp_switch``): the command for it."""
-    s = surface.current()
-    if not s.mcp_switch:
+    """Where TokenOps can switch servers off itself (the ``mcp`` saver): how to let it."""
+    if modes.why_not("mcp") or not surface.current().mcp_switch:
         return ""
-    return f" Or let TokenOps do it, with a dry run first: {s.saver.rsplit(' ', 1)[0]} mcp-off."
+    if mcp_auto.is_on():
+        return " The mcp saver is on, so TokenOps does it for you at the start of a session."
+    command = surface.current().saver.rsplit(" ", 1)[0]
+    return f" Or let TokenOps do it for you: {command} set mcp on (undo any with {command} mcp restore)."
 
 
 def _unused_fixes(d: Diagnosis, total: float) -> list[tuple[float, str]]:
@@ -303,6 +319,33 @@ def _unused_fixes(d: Diagnosis, total: float) -> list[tuple[float, str]]:
     s = surface.current()
     out: list[tuple[float, str]] = []
     days = f"{d.days} day{'s' if d.days != 1 else ''}"
+    if d.failing:
+        n = len(d.failing)
+        each = "; ".join(f"{_shown(name)} ({why})" for name, why in d.failing[:4])
+        more = f" and {n - 4} more" if n > 4 else ""
+        out.append(
+            (
+                total * 0.02,  # no size in the log: after the measured findings
+                f"{_n(n, 'MCP server')} never start{'s' if n == 1 else ''}: {each}{more}. "
+                f"Fix the server, or turn it off: {s.mcp_off.format(name=d.failing[0][0])}."
+                f"{_switch_hint()}",
+            )
+        )
+    if d.mcp_tools and not s.mcp_deferred and d.overhead_tokens >= BIG_START:
+        used = "; ".join(f"{n}: {overhead.tool_counts(c)}" for n, c in d.mcp_tools.items())
+        how = (
+            f"Keep only the tools you use with {s.mcp_keep} for the server.{_switch_hint()}"
+            if s.mcp_keep
+            else "Turn off a server in the projects that do not need it."
+        )
+        out.append(
+            (
+                total * 0.02,
+                f"{s.name} sends every tool definition of each MCP server with every call, and your "
+                f"sessions start at up to ~{_k(d.overhead_tokens)} tokens. The MCP tools you called in "
+                f"{days}: {used}. {how}",
+            )
+        )
     servers = [u for u in d.unused if u.kind == "server"]
     if servers:
         n, per_call = len(servers), sum(u.tokens for u in servers)

@@ -40,7 +40,7 @@ COPILOT_CLI = surface.Surface(
         "{cwd}/.github/mcp.json#mcpServers",
     ),
     mcp_off="run copilot mcp disable {name}",
-    mcp_switch="copilot",  # ~/.copilot/settings.json disabledMcpServers, as copilot mcp disable
+    mcp_switch="copilot",  # runs copilot mcp disable
     mcp_deferred=True,  # Copilot CLI's tool search
     mcp_any="{name}",  # how its log names a server's tools is not documented: any mention counts
 )

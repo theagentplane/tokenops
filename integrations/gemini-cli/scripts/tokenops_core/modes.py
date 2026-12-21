@@ -21,8 +21,9 @@ SAVERS = {
     "cap": "holds the next message at your spend cap",
     "prune": "hides comments and docstrings in code the agent reads",
     "caveman": "asks for terse replies, with caveman's own rules",
+    "mcp": "switches off MCP servers you never call or that never start",
 }
-DEFAULTS = {"caveman": "off", "prune": "off"}  # the others are on
+DEFAULTS = {"caveman": "off", "prune": "off", "mcp": "off"}  # the others are on
 #: The SDK policy behind a saver, under its own name in the engine and the action log.
 SDK = {
     "trim": "tool_output_cap",
@@ -32,6 +33,11 @@ SDK = {
 }
 NAME_OF = {sdk: name for name, sdk in SDK.items()}
 MODES = ("on", "off", "ab")
+#: Savers that cannot run in a random half of sessions, and why.
+NO_AB = {
+    "cap": "a limit you set is never skipped at random.",
+    "mcp": "a server it switches off is off for every session.",
+}
 
 
 def saver_name(word: str) -> str | None:
@@ -55,7 +61,7 @@ def mode(name: str, config: dict | None = None) -> str:
     value = chosen.get(name) if isinstance(chosen, dict) else None
     if isinstance(value, bool):  # a file edited by hand
         value = "on" if value else "off"
-    if value in MODES and not (name == "cap" and value == "ab"):
+    if value in MODES and not (name in NO_AB and value == "ab"):
         return value
     policies = config.get("policies")
     if isinstance(policies, dict) and SDK.get(name) in policies:
@@ -111,8 +117,8 @@ def set_mode(config: dict, words: list[str]) -> str:
             return f"No saver called {word}. Savers: {', '.join(SAVERS)}"
         if value != "off" and why_not(name):
             return f"{surface.current().name} cannot run {name}: {why_not(name)}"
-        if name == "cap" and value == "ab":
-            return "cap can be on or off: a limit you set is never skipped at random."
+        if name in NO_AB and value == "ab":
+            return f"{name} can be on or off: {NO_AB[name]}"
         if name == "cap" and value == "on" and not config.get("cap"):
             return "Set an amount first: saver cap <dollars> [day|session]"
         chosen[name] = value

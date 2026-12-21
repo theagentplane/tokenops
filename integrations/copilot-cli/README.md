@@ -74,10 +74,18 @@ Checked on VS Code 1.148 on Windows.
   a call that keeps returning the same thing is told so.
 - Copilot CLI ignores what a command hook answers to `userPromptSubmitted`, so it cannot hold a
   prompt: the resume guard and the spend cap do not run here.
+- **Unused MCP servers.** `/tokenops-saver set mcp on` (off until you ask) switches off, at a
+  session's start, the MCP servers you have set up for 7 days and not called in them. It uses
+  `copilot mcp disable`, so it covers every project. Copilot CLI shows nothing at a session's start,
+  so the next TokenOps command tells you what changed. Its logs do not say when a server fails to
+  start. It takes effect from the next session and tells you what it did. `/tokenops-saver mcp`
+  shows what it did and would do, changing nothing; `/tokenops-saver mcp restore <name>` (or `all`)
+  turns a server back on, and TokenOps then leaves it alone for 14 days. Set another period with
+  `{"mcp": {"unused_days": 14}}` in the settings file.
 
 ### Settings, per saver
 
-Savers here: `rtk`, `trim`, `loop_guard`, `prune`. Each is on unless you turn it off, except that `prune` (hides comments and docstrings in code the agent reads) is off until you ask.
+Savers here: `rtk`, `trim`, `loop_guard`, `prune`, `mcp`. Each is on unless you turn it off, except that `prune` (hides comments and docstrings in code the agent reads) and `mcp` are off until you ask.
 
 `/tokenops-saver status` lists them, and `/tokenops-saver set <saver> on|off|ab` changes one, for example
 `/tokenops-saver set rtk off`. The settings file is `~/.tokenops/copilot-cli/config.json`; edit it by hand if you prefer:

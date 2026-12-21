@@ -16,6 +16,7 @@ import json
 import os
 import time
 
+from tokenops_core import overhead
 from tokenops_core.calls import Prompt, rank
 from tokenops_core.rtk import RTK_CMD
 from tokenops_core.sessions import Typed, Used, epoch, prompts
@@ -120,6 +121,22 @@ def files() -> list[str]:
     return glob.glob(os.path.join(base, "session-*.jsonl")) + glob.glob(
         os.path.join(base, "session-*.json")
     )
+
+
+def _folder(path: str) -> str:
+    """Where a session ran: Gemini CLI names it in ``.project_root`` beside its chats, or ''."""
+    root = os.path.join(os.path.dirname(os.path.dirname(path)), ".project_root")
+    try:
+        with open(root, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def mcp_logs(since: float, project: str) -> list[str]:
+    """Session logs written since ``since`` that ran in ``project`` ('' for all), for the ``mcp``
+    saver."""
+    return overhead.in_project(overhead.written_since(files(), since), project, _folder)
 
 
 def find(days: int = 7, top: int = 3) -> tuple[list[Prompt], list[Prompt], int, int]:

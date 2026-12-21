@@ -16,7 +16,7 @@ import json
 import os
 import shlex
 
-from tokenops_core import diagnostics, governor, modes, rtk, settings
+from tokenops_core import diagnostics, governor, mcp_auto, modes, rtk, settings
 from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
@@ -45,7 +45,8 @@ def session_start(payload: dict) -> dict | None:
     sid = payload.get("session_id") or ""
     ready = {"rtk": rtk_status().startswith("on")}
     modes.start_session(sid, payload.get("transcript_path") or "", ready)
-    note = diagnostics.ready_note()
+    mcp = mcp_auto.at_start(payload.get("cwd") or os.getcwd(), chats.mcp_logs)
+    note = "\n".join(n for n in (diagnostics.ready_note(), mcp) if n)
     return {"systemMessage": note} if note else None
 
 

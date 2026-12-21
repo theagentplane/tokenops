@@ -66,10 +66,18 @@ runs the same report.
   removes it.
 - agy's hooks do not see a tool's output, so the output trim and the loop guard do not run
   in Antigravity.
+- **Unused MCP servers.** `/tokenops:saver set mcp on` (off until you ask) switches off, at a
+  session's start, the MCP servers you have set up for 7 days and not called in them. It uses `agy
+  mcp disable`, so it covers every project. Antigravity shows nothing at a session's start, so the
+  next TokenOps command tells you what changed. Its logs do not say when a server fails to start. It
+  takes effect from the next session and tells you what it did. `/tokenops:saver mcp` shows what it
+  did and would do, changing nothing; `/tokenops:saver mcp restore <name>` (or `all`) turns a server
+  back on, and TokenOps then leaves it alone for 14 days. Set another period with `{"mcp":
+  {"unused_days": 14}}` in the settings file.
 
 ### Settings, per saver
 
-Savers here: `resume_guard`, `rtk`, `cap`. Each is on unless you turn it off; `cap` acts once you set an amount.
+Savers here: `resume_guard`, `rtk`, `cap`, `mcp`. Each is on unless you turn it off, except that `mcp` is off until you ask; `cap` acts once you set an amount.
 
 `/tokenops:saver status` lists them, and `/tokenops:saver set <saver> on|off|ab` changes one, for example
 `/tokenops:saver set rtk off`. The settings file is `config.json` in the plugin's data folder
