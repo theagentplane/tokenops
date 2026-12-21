@@ -368,3 +368,20 @@ def test_doctor_report_says_how_much_is_list_priced(tmp_path):
     text = render(tokenops_cli.diagnose(36500, 3))
     assert "of it at API list prices" in text
     assert "Calls the log has no AI credits for (1 of 2) are priced at API list prices." in text
+
+
+def test_sessions_are_named_by_their_folder(tmp_path):
+    """Every Copilot log is events.jsonl, so the sessions table shows the folder's id (b14)."""
+    from tokenops_core import checks
+    from tokenops_core.calls import Prompt, new_call
+
+    paths = [
+        str(tmp_path / "session-state" / sid / "events.jsonl")
+        for sid in ("0b107252-f594-4eda-8d69-da70f33e344f", "9a1c3e55-1111-4bbb-8ccc-0123abcd9999")
+    ]
+    usage = {"input_tokens": 1000, "output_tokens": 10}
+    ps = [Prompt(1.0, "hi", "shop", p, [new_call(1.0, "gpt-6-luna", usage, None)]) for p in paths]
+    rows = checks.by_session(ps)
+    assert sorted(r.short for r in rows) == ["abcd9999", "f33e344f"]
+    assert checks.pick(ps, "f33e344f") == [ps[0]]
+    assert checks.pick(ps, "events") == []
