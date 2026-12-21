@@ -35,6 +35,13 @@ Compatible: additive, plus fixes.
   change hid the warning. They now go by when saver mode was first turned on, kept as `saver_on_at`.
 - Copilot: the doctor's sessions table now shows each session's own id. Every Copilot log is named
   `events.jsonl`, so every row read "events" and `--session` could not pick one.
+- Copilot: a pause is judged against the cache lifetime Copilot logs for each call (`cacheExpiresAt`, or
+  the checkpoint's `modelCacheState`), 30 minutes in current logs, not a 5-minute guess. A 10-minute
+  pause is no longer called a cache break. The resume guard waits for the same lifetime.
+- Every agent: where the log does not give the cache lifetime, the doctor and the resume guard use the
+  provider's documented default for the model before the agent's fixed one: 5 minutes for Claude,
+  30 minutes for GPT-5.6 and later, 10 minutes for older OpenAI models. Codex on GPT-5.6 and later
+  moves from 10 to 30 minutes.
 
 ## [2.11.0] - 2026-12-19
 

@@ -121,7 +121,10 @@ def test_a_break_without_cache_writes_is_uncached_input():
     assert not calls.new_call(0, "gpt-6-luna", warm, gap=3600).expired
     assert not calls.new_call(0, "gpt-6-luna", cold, gap=60).expired  # within the cache lifetime
     c = calls.new_call(0, "gpt-6-luna", cold, gap=3600)
-    assert c.expired and c.ttl == NO_WRITES.ttl
+    assert c.expired and c.ttl == 1800  # OpenAI's default for GPT-5.6 and later (b15)
+    assert calls.new_call(0, "gpt-6-luna", cold, gap=1200).expired is False
+    assert calls.new_call(0, "gpt-6-luna", cold, gap=1200, ttl=600).expired  # the log wins
+    assert calls.new_call(0, "mai-code-2-flash", cold, gap=600).ttl == NO_WRITES.ttl
     assert calls.rebuy_usd(c) == pytest.approx(102_000 * 0.1 / 1e6)
     p = calls.Prompt(0, "go on", "shop")
     p.calls = [c]

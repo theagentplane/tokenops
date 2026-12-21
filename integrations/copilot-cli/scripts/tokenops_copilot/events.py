@@ -15,12 +15,19 @@ Each ``session.usage_record`` also records what the call was billed: ``copilotUs
 ``tokenDetails`` rates (``costPerBatch`` nano-credits per ``batchSize`` tokens). Where
 ``aiCreditsStatus`` is ``complete``, the call costs that amount and the model is priced at those
 rates (``prices.bill``); other calls fall back to API list prices.
+
+Copilot also records how long each call's prompt cache lives, which it chooses per model on its
+service: ``usage.cacheExpiresAt`` on most usage records (the call's time plus the lifetime),
+``usage.cacheTtlSeconds`` on a few, and ``modelCacheState[]`` (``modelId``, ``cacheTtlSeconds``)
+on ``session.usage_checkpoint``. ``ttl`` reads them in that order, so a break is judged against
+the lifetime Copilot used (30 minutes in logs from December 2026) rather than a guess.
 """
 
 from __future__ import annotations
 
 import glob
 import json
+import math
 import os
 import time
 
@@ -80,12 +87,33 @@ def billed(u: dict, model: str) -> float | None:
     return nano / NANO * CREDIT_USD
 
 
+def ttl(u: dict, at: float | None) -> int | None:
+    """One call's cache lifetime in seconds, from its usage record, or None."""
+    expires = epoch(u.get("cacheExpiresAt")) if isinstance(u.get("cacheExpiresAt"), str) else None
+    if expires and at and expires > at:
+        # Copilot counts from the request's start; the record is stamped at its end.
+        return int(math.ceil((expires - at) / 60) * 60)
+    t = u.get("cacheTtlSeconds")
+    return int(t) if isinstance(t, (int, float)) and t > 0 else None
+
+
+def checkpoint_ttls(data: dict) -> dict[str, int]:
+    """Cache lifetime per model from a ``session.usage_checkpoint``'s ``modelCacheState``."""
+    out: dict[str, int] = {}
+    for m in data.get("modelCacheState") or ():
+        t = m.get("cacheTtlSeconds") if isinstance(m, dict) else None
+        if isinstance(t, (int, float)) and t > 0 and m.get("modelId"):
+            out[model_id(m["modelId"])] = int(t)
+    return out
+
+
 def read(path: str) -> tuple[list, tuple[int, int], str]:
     """(events in log order, (tool output chars, chars from RTK-able commands), cwd)."""
     events: list = []
     commands: dict[str, str] = {}
     tool = rtk = 0
     cwd = ""
+    by_model: dict[str, int] = {}
     try:
         f = open(path, encoding="utf-8", errors="ignore")
     except OSError:
@@ -112,7 +140,10 @@ def read(path: str) -> tuple[list, tuple[int, int], str]:
                 cost = billed(u, model)
                 if cost is not None:
                     spent["billed_usd"] = cost
-                events.append(Used(epoch(o.get("timestamp")), uid, model, spent, sub))
+                at = epoch(o.get("timestamp"))
+                events.append(Used(at, uid, model, spent, sub, ttl(u, at)))
+            elif kind == "session.usage_checkpoint":
+                by_model.update(checkpoint_ttls(data))
             elif kind == "tool.execution_start":
                 args = data.get("arguments") or {}
                 if data.get("toolName") in SHELLS and isinstance(args, dict):
@@ -121,6 +152,9 @@ def read(path: str) -> tuple[list, tuple[int, int], str]:
                 n = len(str((data.get("result") or {}).get("content") or ""))
                 tool += n
                 rtk += n if RTK_CMD.match(commands.get(data.get("toolCallId") or "", "")) else 0
+    for e in events:  # calls whose record left the lifetime out: the checkpoint's, per model
+        if isinstance(e, Used) and e.ttl is None:
+            e.ttl = by_model.get(e.model)
     return events, (tool, rtk), cwd
 
 

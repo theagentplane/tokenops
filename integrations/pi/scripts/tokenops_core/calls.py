@@ -24,7 +24,7 @@ import re
 import statistics
 from dataclasses import dataclass, field
 
-from . import surface
+from . import lifetime, surface
 from .prices import CACHE_WRITE_1H, CACHE_WRITE_5M, price_for, usage_cost, write_tokens
 
 FRESH_TOKENS = 30_000  # context after /clear: system prompt, tools, a short note
@@ -87,12 +87,19 @@ class Prompt:
 
 
 def new_call(
-    ts: float, model: str, usage: dict, gap: float | None, sub: bool = False, n: int = 1
+    ts: float,
+    model: str,
+    usage: dict,
+    gap: float | None,
+    sub: bool = False,
+    n: int = 1,
+    ttl: int | None = None,
 ) -> Call:
-    """A priced call, with breaks marked. ``n``: model calls it stands for (``Call.n``)."""
+    """A priced call, with breaks marked. ``n``: model calls it stands for (``Call.n``);
+    ``ttl``: the cache lifetime the agent's log gives for this call, in seconds, if it does."""
     cost = usage_cost(model, usage, usage.get("speed"))[0]
     call = Call(ts, cost, model, usage, gap, sub, max(1, n))
-    _price(call)
+    _price(call, ttl)
     return call
 
 
@@ -114,7 +121,7 @@ def rebuy_usd(call: Call) -> float:
     return usd
 
 
-def _price(call: Call) -> None:
+def _price(call: Call, logged_ttl: int | None = None) -> None:
     p, _ = price_for(call.model)
     u = call.usage
     w5, w1 = write_tokens(u)
@@ -126,7 +133,9 @@ def _price(call: Call) -> None:
         call.ttl = 3600 if w1 >= w5 else 300
         mult = CACHE_WRITE_1H if w1 >= w5 else CACHE_WRITE_5M
     else:
-        call.ttl, mult = s.ttl, 1.0
+        call.ttl, mult = lifetime.ttl_for(call.model), 1.0
+    if logged_ttl and logged_ttl > 0:  # the agent's log knows best
+        call.ttl = int(logged_ttl)
     rebuy = rebuy_tokens(call)
     call.expired = bool(
         call.gap and call.gap > call.ttl and rebuy >= BIG_WRITE and rebuy >= 0.5 * call.ctx
