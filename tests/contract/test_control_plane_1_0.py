@@ -35,7 +35,7 @@ _NEEDS_PLANE = pytest.mark.skipif(
     _PLANE_MAJOR < 1, reason="needs agentplane-control-plane>=1.0 installed"
 )
 
-API_KEY = "contract-key"
+CONTRACT_KEY = "contract-key"
 TRACE = "c" * 32
 
 
@@ -51,7 +51,7 @@ def plane_url() -> Iterator[str]:
     url = f"sqlite:///{(Path(workdir) / 'plane.db').as_posix()}"
     settings = Settings(
         database_url=url,
-        api_keys=f"{API_KEY}:contract:ingest+read+admin",
+        api_keys=f"{CONTRACT_KEY}:contract:ingest+read+admin",
         seed_on_start=False,
     )
     app = create_app(settings)
@@ -81,7 +81,7 @@ def plane_url() -> Iterator[str]:
 
 @pytest.fixture()
 def client(plane_url: str) -> Iterator[ControlPlaneClient]:
-    with ControlPlaneClient(plane_url, api_key=API_KEY) as c:
+    with ControlPlaneClient(plane_url, api_key=CONTRACT_KEY) as c:
         yield c
 
 
@@ -97,7 +97,7 @@ def ledger_client(request: pytest.FixtureRequest) -> ControlPlaneClient:
 
 def _admin(plane_url: str) -> httpx.Client:
     return httpx.Client(
-        base_url=plane_url, headers={"Authorization": f"Bearer {API_KEY}"}, timeout=10
+        base_url=plane_url, headers={"Authorization": f"Bearer {CONTRACT_KEY}"}, timeout=10
     )
 
 
