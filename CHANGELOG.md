@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Compatible: additive, plus fixes.
+## [2.12.0] - 2026-12-21
+
+Compatible: additive, plus fixes. Every change is in the coding-agent plugins and the release process;
+the SDK is unchanged. Update your plugin to get these changes; its README says how. Plugin versions:
+Claude Code 0.9.0; Codex, Gemini CLI and Antigravity 0.7.0; opencode, Copilot CLI and Pi 0.6.0; Qwen
+Code 0.5.0; Cursor 0.2.0.
 
 ### Added
 
@@ -35,7 +40,6 @@ Compatible: additive, plus fixes.
 
 - Codex: the doctor report no longer shows `###`, `####` and `<br>` in the Codex CLI. In Codex only, its
   headings are bold lines and ` · ` separates a key figure from its note; other agents are unchanged.
-
 - Codex: a large output no longer stops a script halfway. Codex often runs commands from a small script,
   and there the output trim made the script fail, so its later commands never ran. TokenOps now leaves
   such an output whole, tells Codex to read less next time and counts no saving. The loop guard's stop,
