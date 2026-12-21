@@ -14,7 +14,7 @@ failure policy.
 
 from __future__ import annotations
 
-from contextvars import ContextVar
+from contextvars import ContextVar, Token
 from typing import Any
 
 from chronicle import CallInfo, Hook, default_hooks
@@ -22,7 +22,9 @@ from chronicle import CallInfo, Hook, default_hooks
 # When wrap_complete / wrap_stream already run pre_call + admit, skip boundary pre_call
 # so LLM calls are not governed twice.
 _wrap_owns_precall: ContextVar[bool] = ContextVar("tokenops_wrap_owns_precall", default=False)
-_inflight_seg: ContextVar[str | None] = ContextVar("tokenops_inflight_seg", default=None)
+_inflight_calls: ContextVar[tuple[tuple[str, str, Token[bool]], ...]] = ContextVar(
+    "tokenops_inflight_calls", default=()
+)
 
 
 def wrap_owns_precall(active: bool) -> Any:
@@ -57,7 +59,11 @@ def on_enter(info: CallInfo) -> dict[str, Any] | None:
     if _kind(info) != "llm" or _wrap_owns_precall.get():
         return None
 
-    from tokenops.framework.context import current_governance, current_hop
+    from tokenops.capabilities.dispatch_guard import set_governed_dispatch
+    from tokenops.framework.context import (
+        current_governance,
+        current_hop,
+    )
     from tokenops.framework.core import CallRequest
 
     gov_ctx = current_governance()
@@ -96,7 +102,8 @@ def on_enter(info: CallInfo) -> dict[str, Any] | None:
 
     seg = f"trace:{gov_ctx.attr.trace_id}"
     governor.ledger.admit(seg)
-    _inflight_seg.set(seg)
+    tok = set_governed_dispatch(True)
+    _inflight_calls.set((*_inflight_calls.get(), (info.envelope_id, seg, tok)))
 
     patch: dict[str, Any] = {}
     call = getattr(controls, "call", None)
@@ -109,19 +116,27 @@ def on_enter(info: CallInfo) -> dict[str, Any] | None:
 
 
 def on_leave(info: CallInfo) -> None:
-    """Release inflight admit from :func:`on_enter` (success or failure)."""
-    del info
+    """Release inflight admit and governed-dispatch token for the matching :func:`on_enter`."""
+    from tokenops.capabilities.dispatch_guard import reset_governed_dispatch
     from tokenops.framework.context import current_governance
 
-    seg = _inflight_seg.get()
-    if not seg:
+    calls = _inflight_calls.get()
+    if not calls:
         return
+    idx = next(
+        (i for i in range(len(calls) - 1, -1, -1) if calls[i][0] == info.envelope_id),
+        None,
+    )
+    if idx is None:
+        return
+    _env_id, seg, tok = calls[idx]
+    _inflight_calls.set(calls[:idx] + calls[idx + 1 :])
     gov_ctx = current_governance()
     try:
         if gov_ctx is not None:
             gov_ctx.governor.ledger.complete(seg)
     finally:
-        _inflight_seg.set(None)
+        reset_governed_dispatch(tok)
 
 
 _TEXT_KEYS = ("output", "stdout", "text", "content")

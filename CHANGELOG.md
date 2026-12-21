@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in fail-closed dispatch mode: `tokenops_run(..., strict=True)` raises
+  `UngovernedDispatchError` when `tokenops.providers.complete` or
+  `tokenops.providers.stream_complete` is called outside `wrap_complete`, `wrap_stream`,
+  or a Chronicle `wrap_llm` boundary. `strict=False` remains the default so standalone
+  and existing runs keep working. The native example agents now require an explicit
+  `complete_fn` instead of silently falling back to raw `complete` (#109).
+
 ## [2.13.0] - 2026-12-21
 
 Compatible: additive. Every change is in the coding-agent plugins; the SDK is unchanged. Update your

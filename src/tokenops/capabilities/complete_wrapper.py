@@ -18,6 +18,7 @@ from tokenops.capabilities.crossing import (
     reset_wrap_owns_precall,
     wrap_owns_precall,
 )
+from tokenops.capabilities.dispatch_guard import governed_dispatch_scope
 from tokenops.framework.core import Attribution, CallRequest
 from tokenops.framework.engine import ApplyControls, Governor
 from tokenops.framework.message_steering import (
@@ -130,10 +131,11 @@ def wrap_complete(
                 while True:
                     controls.retry = False
                     # Chronicle records + on_crossing → Governor.observe (when bound)
-                    response = affinity.call(
-                        lambda **kw: traced(p, use_model, messages, **kw),
-                        {"max_output_tokens": cap, **penalties},
-                    )
+                    with governed_dispatch_scope():
+                        response = affinity.call(
+                            lambda **kw: traced(p, use_model, messages, **kw),
+                            {"max_output_tokens": cap, **penalties},
+                        )
                     if controls.retry and attempt < max_call_retries:
                         attempt += 1
                         cap = tighten_cap(cap)

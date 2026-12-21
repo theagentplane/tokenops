@@ -3,7 +3,6 @@ from __future__ import annotations
 from examples.agents.summarize.prompts import summarize_prompt
 from examples.agents.types import Finding, StepCallback, StepEvent, TokenUsage
 from examples.app_config import SummarizeServerConfig
-from tokenops.providers import complete
 
 
 class NativeSummarizeAgent:
@@ -18,7 +17,13 @@ class NativeSummarizeAgent:
         complete_fn=None,
     ) -> str:
         cfg = self._config
-        do_complete = complete_fn or complete  # governed wrapper or vanilla provider entry
+        if complete_fn is None:
+            raise ValueError(
+                "NativeSummarizeAgent.run requires complete_fn=... "
+                "(pass wrap_complete(...) for governed runs, or "
+                "tokenops.providers.complete explicitly for standalone use)"
+            )
+        do_complete = complete_fn
         finding_dicts = [f.to_dict() for f in findings]
         messages = [
             {"role": "system", "content": "You are a concise summarizer."},

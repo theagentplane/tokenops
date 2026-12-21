@@ -5,7 +5,6 @@ from __future__ import annotations
 from examples.agents.types import Finding, StepCallback, StepEvent, TokenUsage
 from examples.app_config import WriterServerConfig
 from examples.triad.writer.prompts import write_prompt
-from tokenops.providers import complete
 
 
 class WriterAgent:
@@ -22,7 +21,13 @@ class WriterAgent:
         complete_fn=None,
     ) -> str:
         cfg = self._config
-        do_complete = complete_fn or complete
+        if complete_fn is None:
+            raise ValueError(
+                "WriterAgent.run requires complete_fn=... "
+                "(pass wrap_complete(...) for governed runs, or "
+                "tokenops.providers.complete explicitly for standalone use)"
+            )
+        do_complete = complete_fn
         messages = [
             {"role": "system", "content": "You are a concise technical writer."},
             {

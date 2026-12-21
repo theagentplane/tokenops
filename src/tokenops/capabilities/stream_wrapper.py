@@ -21,6 +21,7 @@ from tokenops.capabilities.crossing import (
     reset_wrap_owns_precall,
     wrap_owns_precall,
 )
+from tokenops.capabilities.dispatch_guard import governed_dispatch_scope
 from tokenops.framework.core import Attribution, CallRequest
 from tokenops.framework.engine import ApplyControls, Governor
 from tokenops.framework.message_steering import (
@@ -166,7 +167,8 @@ def wrap_stream(
                 while True:
                     controls.retry = False
                     cancel_flag["cancelled"] = False
-                    resp = traced(p, use_model, messages, max_output_tokens=cap, **penalties)
+                    with governed_dispatch_scope():
+                        resp = traced(p, use_model, messages, max_output_tokens=cap, **penalties)
                     if cancel_flag["cancelled"] and on_cancel:
                         on_cancel()
                     if (cancel_flag["cancelled"] or controls.retry) and attempt < max_call_retries:

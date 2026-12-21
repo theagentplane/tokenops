@@ -11,7 +11,6 @@ from examples.app_config import ResearcherServerConfig
 from examples.triad.researcher.prompts import decision_prompt
 from examples.triad.researcher.tools import make_fetch_tool, make_search_tool
 from tokenops.framework.context import current_governance
-from tokenops.providers import complete
 
 
 def _parse_decision(content: str) -> dict:
@@ -38,7 +37,13 @@ class ResearcherAgent:
         complete_fn=None,
     ) -> list[Finding]:
         cfg = self._config
-        do_complete = complete_fn or complete
+        if complete_fn is None:
+            raise ValueError(
+                "ResearcherAgent.run requires complete_fn=... "
+                "(pass wrap_complete(...) for governed runs, or "
+                "tokenops.providers.complete explicitly for standalone use)"
+            )
+        do_complete = complete_fn
         search_fn = make_search_tool(corpus_profile, on_step=on_step)
         fetch_fn = make_fetch_tool(corpus_profile, on_step=on_step)
         context: list[dict] = []
