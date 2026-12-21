@@ -240,8 +240,12 @@ def test_hook_entry_point_fails_open():
 
 def test_manifest_hooks_and_skills():
     manifest = json.loads((EXT / "plugin.json").read_text(encoding="utf-8"))
-    assert manifest["name"] == "tokenops" and manifest["skills"] == "skills/"
-    hooks = json.loads((EXT / "hooks.json").read_text(encoding="utf-8"))
+    # Agent Plugins v1.0.0, which awesome-copilot's intake checks: a $schema and no skills/hooks
+    # fields. Copilot finds each skills/NAME/SKILL.md and com.github.copilot/hooks/hooks.json by location.
+    assert manifest["$schema"] == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+    assert manifest["name"] == "tokenops" and "skills" not in manifest and "hooks" not in manifest
+    hooks_file = EXT / "com.github.copilot" / "hooks" / "hooks.json"
+    hooks = json.loads(hooks_file.read_text(encoding="utf-8"))
     assert hooks["version"] == 1
     assert set(hooks["hooks"]) == {"sessionStart", "preToolUse", "postToolUse"}
     for entries in hooks["hooks"].values():
