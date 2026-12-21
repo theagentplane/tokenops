@@ -15,12 +15,15 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from tokenops_copilot import events, hooks  # noqa: E402
-from tokenops_core import cli, doctor, evaluate  # noqa: E402
+from tokenops_core import cli, doctor, evaluate, overhead  # noqa: E402
 
 
 def diagnose(days: int, top: int) -> doctor.Diagnosis:
     worst, prompts, tool, rtk = events.find(days, top)
-    return doctor.build(days, worst, prompts, tool, rtk, None, hooks.active_savers())
+    logs = overhead.recent(events.files(), days)
+    return doctor.build(
+        days, worst, prompts, tool, rtk, None, hooks.active_savers(), logs=logs, cwd=os.getcwd()
+    )
 
 
 def session_usage(path: str) -> evaluate.Session | None:

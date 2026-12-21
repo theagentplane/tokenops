@@ -23,6 +23,12 @@ Code 0.5.0; Cursor 0.2.0.
   code block. The Antigravity App and IDE get the same Markdown, which the model never reads; its CLI
   gets the terminal layout. `doctor --format auto|ansi|text|plain|markdown` picks one; `--color` still
   works.
+- The doctor says what every call starts with, and what in it you never use (ADR 0027). In Claude Code
+  the fixed-overhead finding now splits the start into its parts (system prompt, skill list, MCP tool
+  names and instructions, subagent list, and the rest), and two new findings name the MCP servers and the
+  skills that loaded in your sessions but were never used, with their tokens per call, what they cost
+  and how to turn them off. Codex, Gemini CLI, Copilot CLI, Cursor and opencode read their MCP config and
+  name the servers set up there that no session called. Cursor's ledger now marks MCP tool calls.
 - Every report ends with a "Report an issue" link to a new doctor issue form, filled in with only your
   agent, plugin version and OS. A second link joins the Slack feedback group.
 

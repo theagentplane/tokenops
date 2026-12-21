@@ -38,6 +38,9 @@ CURSOR = surface.Surface(
         " against your plan, so read them as where usage goes. Subagents are not counted."
     ),
     provider="Cursor",
+    mcp_files=("~/.cursor/mcp.json#mcpServers", "{cwd}/.cursor/mcp.json#mcpServers"),
+    mcp_off="switch it off in Cursor Settings, Tools & MCP",
+    mcp_any=r'"mcp": true',  # the ledger marks MCP calls; Cursor's tool names omit the server
 )
 
 surface.use(CURSOR)

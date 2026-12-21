@@ -27,7 +27,7 @@ import datetime as dt
 import statistics
 from dataclasses import dataclass, field
 
-from . import card, checks, layout, surface
+from . import card, checks, layout, overhead, surface
 from .calls import Prompt, _k, _n, rebuy_usd, spend
 from .cost import breakdown
 from .prices import write_tokens
@@ -66,6 +66,10 @@ class Diagnosis:
     reread_files: int = 0  # file reads of a file already read in the session, unchanged since
     reread_chars: int = 0
     focus: checks.SessionRow | None = None  # the one session this report is about
+    start: list[tuple[str, int]] = field(default_factory=list)  # overhead.parts(): what it is
+    unused: list[overhead.Unused] = field(default_factory=list)  # loaded, never called
+    skills_listed: int = 0  # skills listed in a session, median
+    unused_config: list[str] = field(default_factory=list)  # set up, never called (no sizes)
 
 
 def build(
@@ -78,10 +82,18 @@ def build(
     active_savers: list[str] | None = None,
     tool_calls: dict[str, int] | None = None,
     rereads: tuple[int, int] = (0, 0),
+    starts: list[overhead.Start] | None = None,
+    called: tuple[set[str], set[str]] = (set(), set()),
+    logs: list[str] | None = None,
+    cwd: str | None = None,
 ) -> Diagnosis:
     """``tool_calls`` (calls per tool name) and ``rereads`` (file reads of an unchanged file
     already read in that session, and their characters) are optional: pass them if the surface's
-    reader counts them."""
+    reader counts them.
+
+    ``starts`` (what each session loaded) and ``called`` (MCP servers and skills used) come from
+    readers whose log records the start (``overhead``). Other readers pass their ``logs``: the
+    MCP servers in the surface's config files (``cwd`` for the project's) that no log calls."""
     calls = [c for p in prompts for c in p.calls]
     expired = [c for c in calls if c.expired]
     w5 = w1 = 0
@@ -92,7 +104,13 @@ def build(
     responses = [Response(c.model, c.usage, c.usage.get("speed"), c.sub) for c in calls]
     overhead_usd, overhead_tokens = checks.overhead(prompts)
     trips, trip_usd, trip_ctx = checks.round_trips(prompts)
-    return Diagnosis(
+    starts = starts or []
+    s = surface.current()
+    unused_config: list[str] = []
+    if logs is not None and s.mcp_files:
+        servers = overhead.configured(s.mcp_files, cwd)
+        unused_config = overhead.never_called(servers, logs, s.mcp_any)
+    d = Diagnosis(
         days=days,
         sessions=len({p.session for p in prompts}),
         cost=breakdown(responses),
@@ -119,7 +137,12 @@ def build(
         tool_calls=dict(tool_calls or {}),
         reread_files=rereads[0],
         reread_chars=rereads[1],
+        start=overhead.parts(starts),
+        unused=overhead.unused(starts, prompts, *called),
+        skills_listed=round(statistics.median(len(x.skills) for x in starts)) if starts else 0,
+        unused_config=unused_config,
     )
+    return d
 
 
 def focus(d: Diagnosis, key: str, top: int = 3) -> Diagnosis | None:
@@ -147,16 +170,8 @@ def structure_fixes(d: Diagnosis) -> list[str]:
         return f"{100 * x / total:.0f}%"
 
     if d.overhead_usd / total >= 0.15 and d.overhead_tokens:
-        found.append(
-            (
-                d.overhead_usd,
-                f"Fixed overhead is {pct(d.overhead_usd)}: every call sends ~"
-                f"{_k(d.overhead_tokens)} tokens of system prompt, tool definitions and memory "
-                f"files before your conversation, and {s.model} reads them again each time. "
-                "Turn off MCP servers and tools you don't use in this project, and trim long "
-                "memory files (CLAUDE.md, AGENTS.md).",
-            )
-        )
+        found.append((d.overhead_usd, _overhead_text(d, pct(d.overhead_usd))))
+    found += _unused_fixes(d, total)
     if d.round_trip_usd / total >= 0.15 and d.round_trips >= 20:
         tools = sorted(d.tool_calls.items(), key=lambda x: -x[1])
         most = f" Most tool calls were {tools[0][0]} ({tools[0][1]:,})." if tools else ""
@@ -221,6 +236,107 @@ def structure_fixes(d: Diagnosis) -> list[str]:
             )
         )
     return [text for _, text in sorted(found, key=lambda x: -x[0])]
+
+
+def _names(names: list[str], most: int = 4) -> str:
+    """``a, b, c and 2 more``."""
+    shown = names[:most]
+    rest = len(names) - len(shown)
+    if rest:
+        return f"{', '.join(shown)} and {rest} more"
+    return shown[0] if len(shown) == 1 else f"{', '.join(shown[:-1])} and {shown[-1]}"
+
+
+def _shown(name: str) -> str:
+    """A server's name as the agent shows it; an id-only name is a connector's."""
+    if overhead.ID.fullmatch(name):
+        return f"a connector ({name[:8]})"
+    return name
+
+
+def _overhead_text(d: Diagnosis, share: str) -> str:
+    s = surface.current()
+    head = (
+        f"Fixed overhead is {share}: every call sends ~{_k(d.overhead_tokens)} tokens of system "
+        f"prompt, tool definitions and memory files before your conversation, and {s.model} "
+        "reads them again each time."
+    )
+    if not d.start:
+        return (
+            f"{head} Turn off MCP servers and tools you don't use in this project, and trim long "
+            "memory files (CLAUDE.md, AGENTS.md)."
+        )
+    known = sum(t for _, t in d.start)
+    parts = [f"{label} ~{_tok(t)}" for label, t in d.start if t >= 100]
+    rest = d.overhead_tokens - known
+    if rest > 0:
+        parts.append(f"built-in tool definitions, memory files and the rest ~{_tok(rest)}")
+    return f"{head} In a typical session it is: {'; '.join(parts)}."
+
+
+def _tok(tokens: int) -> str:
+    """``500``, ``1.5k``, ``12k``: small parts keep a digit that ``_k`` would round away."""
+    if tokens < 1000:
+        return f"{tokens:,}"
+    if tokens < 10_000:
+        return f"{tokens / 1000:.1f}".rstrip("0").rstrip(".") + "k"
+    return f"{tokens / 1000:,.0f}k"
+
+
+def _unused_fixes(d: Diagnosis, total: float) -> list[tuple[float, str]]:
+    """Fixes for MCP servers and skills you pay for and never use, weighted by their cost."""
+    s = surface.current()
+    out: list[tuple[float, str]] = []
+    days = f"{d.days} day{'s' if d.days != 1 else ''}"
+    servers = [u for u in d.unused if u.kind == "server"]
+    if servers:
+        n, per_call = len(servers), sum(u.tokens for u in servers)
+        usd = sum(u.usd for u in servers)
+        names = _names([f"{_shown(u.name)} (~{_tok(u.tokens)})" for u in servers])
+        out.append(
+            (
+                usd,
+                f"{_n(n, 'MCP server')} loaded but never called in {days}: {names}. "
+                f"In the sessions that load {'them' if n > 1 else 'it'}, "
+                f"{'they add' if n > 1 else 'it adds'} up to ~{_tok(per_call)} tokens to every call "
+                f"({spend(usd)}, {100 * usd / total:.1f}% of usage). To turn {'one' if n > 1 else 'it'} off, "
+                f"{s.mcp_off.format(name=servers[0].name)}.",
+            )
+        )
+    skills = [u for u in d.unused if u.kind == "skill"]
+    if skills:
+        per_call, usd = sum(u.tokens for u in skills), sum(u.usd for u in skills)
+        listed = f" of the {d.skills_listed} listed" if d.skills_listed > len(skills) else ""
+        out.append(
+            (
+                usd,
+                f"{_n(len(skills), 'skill')}{listed} never used in {days}: "
+                f"{_names([u.name for u in skills])}. "
+                f"In the sessions that list {'them' if len(skills) > 1 else 'it'}, "
+                f"{'their descriptions add' if len(skills) > 1 else 'its description adds'} up to "
+                f"~{_tok(per_call)} "
+                f"tokens to every call ({spend(usd)}, {100 * usd / total:.1f}% of usage). Turn "
+                "off plugins you don't use (/plugin), and remove skills you don't need.",
+            )
+        )
+    if d.unused_config:
+        n = len(d.unused_config)
+        cost = (
+            f"{s.name} sends their tool names with every call."
+            if s.mcp_deferred
+            else f"{s.name} sends every tool definition of {'each' if n > 1 else 'it'} with "
+            "every call."
+        )
+        off = s.mcp_off.format(name=d.unused_config[0])
+        how = f" To turn {'one' if n > 1 else 'it'} off, {off}." if off else ""
+        out.append(
+            (
+                total * 0.02,  # no size in the log: after the measured findings
+                f"{_n(n, 'MCP server')} set up but never called in {days}: "
+                f"{_names(d.unused_config)}. {cost}{how}",
+            )
+        )
+    return out
 
 
 def share_line(d: Diagnosis) -> str:
@@ -374,7 +490,9 @@ def report(d: Diagnosis, redact: bool = False, in_plugin: bool = True) -> layout
                 layout.level(c["cost_cache_read"] / total),
             )
         )
-    fixes += [layout.Fix(t) for t in structure_fixes(d)]
+    # unused servers and skills weigh what they cost; the other checks keep their own weight
+    small = {t: layout.level(usd / total) for usd, t in _unused_fixes(d, total)}
+    fixes += [layout.Fix(t, small.get(t, layout.MID)) for t in structure_fixes(d)]
     out_share = c["cost_output"] / total
     caveman = "caveman" in d.active_savers
     fixes.append(

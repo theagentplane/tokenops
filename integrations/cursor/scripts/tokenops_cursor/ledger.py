@@ -6,7 +6,8 @@ per line, keyed by Cursor's ``conversation_id`` (``c``) and ``generation_id`` (`
 * ``{"k": "p", ...}`` a prompt the user sent (``beforeSubmitPrompt``): ``text`` (first 300
   characters) and ``cwd``;
 * ``{"k": "t", ...}`` a tool call (``postToolUse``): ``n`` characters of output, ``rtk`` whether
-  the command was one RTK compacts. Each tool call means one more model call in the turn;
+  the command was one RTK compacts, ``mcp`` true for an MCP tool (Cursor's tool names do not say
+  which server). Each tool call means one more model call in the turn;
 * ``{"k": "u", ...}`` the turn's tokens (``afterAgentResponse`` or ``stop``): ``m`` model,
   ``in`` input (cache reads and writes included, as Cursor reports it), ``cr``, ``cw``, ``out``.
 

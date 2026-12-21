@@ -119,17 +119,22 @@ def latest_session() -> tuple[str, float] | None:
     return None
 
 
+def files() -> list[str]:
+    """Every rollout, archived ones included."""
+    out = glob.glob(os.path.join(home(), "sessions", "*", "*", "*", "rollout-*.jsonl"))
+    return out + glob.glob(os.path.join(home(), "archived_sessions", "rollout-*.jsonl"))
+
+
 def find(days: int = 7, top: int = 3) -> tuple[list[Prompt], list[Prompt], int, int]:
     """(top prompts, all prompts, tool chars, RTK chars) for the last ``days`` days."""
     from tokenops_core.calls import rank
 
     cutoff = time.time() - days * 86400
-    files = glob.glob(os.path.join(home(), "sessions", "*", "*", "*", "rollout-*.jsonl"))
-    files += glob.glob(os.path.join(home(), "archived_sessions", "rollout-*.jsonl"))
+    paths = files()
     seen: set[str] = set()
     out: list[Prompt] = []
     tool = rtk = 0
-    for path in sorted((p for p in files if os.path.getmtime(p) >= cutoff), key=os.path.getmtime):
+    for path in sorted((p for p in paths if os.path.getmtime(p) >= cutoff), key=os.path.getmtime):
         events, cwd, (t, r) = read(path)
         tool += t
         rtk += r

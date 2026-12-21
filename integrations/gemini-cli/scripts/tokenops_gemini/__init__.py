@@ -22,6 +22,8 @@ GEMINI_CLI = surface.Surface(
     plan_note="Dollars are Gemini API list prices; on a free or plan quota they are usage, not a bill.",
     report="text",  # a hook shows the report as it is, with no model call
     provider="Google",
+    mcp_files=("~/.gemini/settings.json#mcpServers", "{cwd}/.gemini/settings.json#mcpServers"),
+    mcp_off="run gemini mcp disable {name}",
 )
 
 surface.use(GEMINI_CLI)
