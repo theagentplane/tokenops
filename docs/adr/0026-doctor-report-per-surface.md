@@ -59,6 +59,8 @@ version and OS only; nothing is sent until the user submits it.
   model no longer re-types a code block, and adds nothing after the report.
 - **Bad or risky:** what each chat panel renders (tables, emoji) was checked live per surface
   in the PR; a new surface must set `Surface.report`.
+- The Codex CLI prints a heading's `###` and `<br>` as they are, so Codex sets
+  `Surface.md_headings = False`: bold lines and ` · ` instead, in Codex only (card b34).
 - **Follow-ups:** if a hook surface shows ANSI (Gemini, Qwen, Pi in a terminal), it can switch to
   `ansi`.
 
