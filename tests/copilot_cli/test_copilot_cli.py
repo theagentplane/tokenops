@@ -370,6 +370,84 @@ def test_doctor_report_says_how_much_is_list_priced(tmp_path):
     assert "Calls the log has no AI credits for (1 of 2) are priced at API list prices." in text
 
 
+def _cached(ts, model, inp, read=0, expires=None, ttl=None):
+    row = _call(ts, model, inp, read=read)
+    if expires:
+        row["data"]["usage"]["cacheExpiresAt"] = expires
+    if ttl:
+        row["data"]["usage"]["cacheTtlSeconds"] = ttl
+    return row
+
+
+def test_cache_lifetime_is_read_per_call(tmp_path):
+    """Copilot logs a 30-minute cache: a 12-minute pause is no break, a 40-minute one is (b15)."""
+    from tokenops_copilot import events
+    from tokenops_core.sessions import prompts
+
+    path = _session(
+        tmp_path,
+        [
+            _ev("user.message", "2026-12-16T10:00:00Z", content="start"),
+            # Stamped at the end of the call; Copilot counts the lifetime from its start.
+            _cached("2026-12-16T10:00:05Z", "gpt-6-luna", 80_000, expires="2026-12-16T10:30:02Z"),
+            _ev("user.message", "2026-12-16T10:12:00Z", content="after 12 minutes"),
+            _cached("2026-12-16T10:12:05Z", "gpt-6-luna", 81_000, read=79_000),
+            _ev("user.message", "2026-12-16T10:52:00Z", content="after 40 minutes"),
+            _cached("2026-12-16T10:52:05Z", "gpt-6-luna", 82_000),
+        ],
+    )
+    evs, _, _ = events.read(str(path))
+    assert [e.ttl for e in evs if hasattr(e, "usage")] == [1800, None, None]
+    calls = [c for p in prompts(evs, str(path), "shop", set()) for c in p.calls]
+    # Records without a lifetime fall back to OpenAI's default for GPT-5.6 and later: 30 min.
+    assert [c.ttl for c in calls] == [1800, 1800, 1800]
+    assert [c.expired for c in calls] == [False, False, True]
+
+
+def test_cache_lifetime_falls_back_to_the_checkpoint(tmp_path):
+    """A model Copilot names only in a checkpoint's modelCacheState gets that lifetime."""
+    from tokenops_copilot import events
+    from tokenops_core.sessions import prompts
+
+    path = _session(
+        tmp_path,
+        [
+            _ev("user.message", "2026-12-16T10:00:00Z", content="start"),
+            _cached("2026-12-16T10:00:05Z", "mai-code-2-flash", 80_000),
+            _ev("user.message", "2026-12-16T10:20:00Z", content="after 20 minutes"),
+            _cached("2026-12-16T10:20:05Z", "mai-code-2-flash", 81_000),
+            _ev(
+                "session.usage_checkpoint",
+                "2026-12-16T10:21:00Z",
+                modelCacheState=[{"modelId": "mai-code-2-flash", "cacheTtlSeconds": 1800}],
+            ),
+        ],
+    )
+    evs, _, _ = events.read(str(path))
+    calls = [c for p in prompts(evs, str(path), "shop", set()) for c in p.calls]
+    assert [c.ttl for c in calls] == [1800, 1800]
+    assert not any(c.expired for c in calls)  # with the old 5-minute guess, this was a break
+
+
+def test_unknown_lifetime_keeps_the_surface_default(tmp_path):
+    from tokenops_copilot import events
+    from tokenops_core.sessions import prompts
+
+    path = _session(
+        tmp_path,
+        [
+            _ev("user.message", "2026-12-16T10:00:00Z", content="start"),
+            _cached("2026-12-16T10:00:05Z", "mai-code-2-flash", 80_000),
+            _ev("user.message", "2026-12-16T10:20:00Z", content="after 20 minutes"),
+            _cached("2026-12-16T10:20:05Z", "mai-code-2-flash", 81_000),
+        ],
+    )
+    evs, _, _ = events.read(str(path))
+    calls = [c for p in prompts(evs, str(path), "shop", set()) for c in p.calls]
+    assert [c.ttl for c in calls] == [300, 300]
+    assert calls[1].expired
+
+
 def test_sessions_are_named_by_their_folder(tmp_path):
     """Every Copilot log is events.jsonl, so the sessions table shows the folder's id (b14)."""
     from tokenops_core import checks

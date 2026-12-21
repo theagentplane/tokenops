@@ -159,3 +159,20 @@ def test_a_few_calls_that_mostly_re_read_are_not_a_long_loop(n, loop):
     ]
     calls.rank([p], 0)
     assert (p.cause == "LONG LOOP") is loop
+
+
+def test_provider_cache_lifetimes():
+    """Documented provider defaults (checked 2026-12-21); unknown models fall back to the surface."""
+    from tokenops_core import lifetime, surface
+
+    assert lifetime.provider_ttl("claude-sonnet-5-5") == 300
+    assert lifetime.provider_ttl("gpt-5.6-luna") == 1800
+    assert lifetime.provider_ttl("gpt-6-sol") == 1800
+    assert lifetime.provider_ttl("gpt-6.2-astra") == 1800
+    assert lifetime.provider_ttl("gpt-5.5") == 600
+    assert lifetime.provider_ttl("gpt-5-mini") == 600
+    assert lifetime.provider_ttl("o4-mini") == 600
+    assert lifetime.provider_ttl("gemini-3.8-flash") is None
+    assert lifetime.provider_ttl("mai-code-2-flash") is None
+    assert lifetime.ttl_for("mai-code-2-flash") == surface.current().ttl
+    assert lifetime.ttl_for("gpt-6-sol", logged=3600) == 3600

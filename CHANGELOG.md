@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Copilot: a pause is judged against the cache lifetime Copilot logs for each call (`cacheExpiresAt`, or
+  the checkpoint's `modelCacheState`), 30 minutes in current logs, not a 5-minute guess. A 10-minute
+  pause is no longer called a cache break. The resume guard waits for the same lifetime.
+- Every agent: where the log does not give the cache lifetime, the doctor and the resume guard use the
+  provider's documented default for the model before the agent's fixed one: 5 minutes for Claude,
+  30 minutes for GPT-5.6 and later, 10 minutes for older OpenAI models. Codex on GPT-5.6 and later
+  moves from 10 to 30 minutes.
+
 ## [2.13.0] - 2026-12-21
 
 Compatible: additive. Every change is in the coding-agent plugins; the SDK is unchanged. Update your

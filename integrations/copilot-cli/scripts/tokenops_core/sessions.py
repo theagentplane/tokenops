@@ -12,7 +12,7 @@ import datetime as dt
 import re
 from dataclasses import dataclass
 
-from . import surface
+from . import lifetime
 from .calls import Prompt, new_call
 
 
@@ -29,6 +29,7 @@ class Used:
     model: str
     usage: dict
     sub: bool = False
+    ttl: int | None = None  # the cache lifetime the log gives for this call, in seconds
 
 
 def epoch(ts: str | None) -> float | None:
@@ -67,7 +68,7 @@ def prompts(events: list, session: str, project: str, seen: set[str]) -> list[Pr
         if current is None:
             current = Prompt(e.ts, "", project, session)
             out.append(current)
-        current.calls.append(new_call(e.ts, e.model, e.usage, gap, e.sub))
+        current.calls.append(new_call(e.ts, e.model, e.usage, gap, e.sub, ttl=e.ttl))
     for p in out:
         p.ts = p.ts or (p.calls[0].ts if p.calls else None)
     return [p for p in out if p.calls]
@@ -84,6 +85,6 @@ def last_response(events: list) -> dict | None:
                 "ts": e.ts,
                 "model": e.model,
                 "context": context + sum(x or 0 for x in w),
-                "ttl": surface.current().ttl,
+                "ttl": lifetime.ttl_for(e.model, e.ttl),
             }
     return None
