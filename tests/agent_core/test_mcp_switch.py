@@ -69,7 +69,7 @@ def test_the_dry_run_changes_nothing_and_says_what_would_change(home):
     f = _write(home / ".qwen" / "settings.json", {"mcpServers": {"fs": {}, "web": {}}})
     before = f.read_text(encoding="utf-8")
     out = mcp_switch.command(["mcp-off"], _diagnose({"fs": str(f), "web": str(f)}))
-    assert "dry run, nothing changed" in out
+    assert "dry run, nothing changed" in out and "per project" not in out
     assert 'add "fs" to mcp.excluded' in out and str(f) in out
     assert "/tokenops:saver mcp-off 30 apply fs web" in out
     assert f.read_text(encoding="utf-8") == before
@@ -203,7 +203,8 @@ def test_claude_code_turns_servers_off_in_every_project(home):
     dry = mcp_switch.command(["mcp-off"], d)
     assert '"claude.ai Google Drive" off in every project' in dry
     assert "plugin_foo_bar: by hand" in dry
-    mcp_switch.command(["mcp-off", "apply", "all"], d)
+    out = mcp_switch.command(["mcp-off", "apply", "all"], d)
+    assert mcp_switch.PER_PROJECT in dry and mcp_switch.PER_PROJECT in out
     data = _read(f)
     assert data["projects"]["/a"]["disabledMcpServers"] == [
         "x",

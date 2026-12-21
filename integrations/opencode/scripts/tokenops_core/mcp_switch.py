@@ -35,6 +35,10 @@ from dataclasses import dataclass, field
 from . import overhead, settings, surface
 
 DAYS = 30  # the default period: a server you have not called in a month
+PER_PROJECT = (
+    "Claude Code keeps this per project: projects you open later load these servers again; "
+    "run mcp-off again there."
+)
 _MISSING = {"__missing__": True}  # a value that was not there before TokenOps set it
 
 
@@ -649,6 +653,7 @@ def _dry_run(targets: list[Target], days: int, cmd: str) -> str:
                 "Claude Code must be closed while TokenOps changes ~/.claude.json; run it from "
                 "Claude Code and TokenOps prints the command to run once it is closed."
             )
+            lines.append(PER_PROJECT)
     return "\n".join(lines)
 
 
@@ -690,6 +695,8 @@ def _apply(chosen: list[Target], cmd: str) -> str:
         "They stay off from your next session. "
         f"Turn one back on with {cmd} mcp-on <name>, or all with {cmd} mcp-on all.",
     ]
+    if surface.current().mcp_switch == "claude":
+        tail.append(PER_PROJECT)
     return "\n".join([head, *lines, *(tail if done else [])])
 
 

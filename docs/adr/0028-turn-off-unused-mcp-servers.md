@@ -59,9 +59,10 @@ the agent's own switch, and its unused-server fixes name `saver mcp-off`.
 ## Consequences
 
 - **Good:** the doctor's finding becomes one reversible command, in seven agents.
-- **Bad or risky:** a change applies from the next session. Claude Code is switched off in every
-  project `~/.claude.json` lists, not in projects opened later. If an agent changes its file layout,
-  the switch for it can write a key the agent ignores; the dry run shows the file and key first.
+- **Bad or risky:** a change applies from the next session. Claude Code keeps this per project:
+  projects you open later load these servers again; run mcp-off again there. If an agent changes its
+  file layout, the switch for it can write a key the agent ignores; the dry run shows the file and
+  key first.
 - **Follow-ups:** Claude Code plugin servers (`plugin:<plugin>:<server>`); the MCP tool spelling in
   Antigravity transcripts, which for now counts any mention of a server as a call.
 
