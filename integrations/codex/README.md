@@ -24,13 +24,20 @@ $tokenops:doctor
 ## Install
 
 ```
-codex plugin marketplace add theagentplane/tokenops
+codex plugin marketplace add theagentplane/tokenops --ref stable
 codex plugin add tokenops@tokenops
 ```
 
 Run these in a terminal, not inside a Codex session: Codex's sandbox cannot reach your Codex home
 folder. On Windows, if PowerShell refuses to run `codex.ps1`, type `codex.cmd` instead of `codex`.
-To update, `codex plugin marketplace upgrade tokenops`. Restart Codex after either; then, in Codex:
+To update, `codex plugin marketplace upgrade tokenops`. Restart Codex after either.
+
+`--ref stable` pins the install to releases: the `stable` branch moves only when TokenOps is released,
+so Codex does not re-pull the plugin, and ask you to trust its hooks again, on every change to `main`.
+Installed before 2.12.0 without it? Run `codex plugin marketplace remove tokenops`, then the two
+commands above.
+
+Then, in Codex:
 
 | Skill | What it does |
 |---|---|

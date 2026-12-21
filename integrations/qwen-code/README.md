@@ -9,7 +9,7 @@ a model call. Same engine as [TokenOps for Claude Code](../claude-code/README.md
 ## Install
 
 ```
-git clone https://github.com/theagentplane/tokenops
+git clone -b stable https://github.com/theagentplane/tokenops
 qwen extensions install tokenops/integrations/qwen-code
 ```
 

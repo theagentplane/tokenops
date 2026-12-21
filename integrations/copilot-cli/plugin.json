@@ -1,6 +1,6 @@
 {
   "name": "tokenops",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Why am I hitting my Copilot limit? See where your Copilot CLI usage goes and what to change, and a saver mode that makes it last longer. Local only.",
   "author": {
     "name": "TokenOps",

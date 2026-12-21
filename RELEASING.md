@@ -49,8 +49,13 @@ pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://
 1. Move the `CHANGELOG.md` `[Unreleased]` items under a new version heading with
    today's date; start a fresh empty `[Unreleased]`.
 2. Bump `__version__` in `src/tokenops/_version.py` (the only place the version
-   lives; `pyproject.toml` reads it) following SemVer. Commit and merge to `main`.
-3. In GitHub: **Actions → Release → Run workflow**
+   lives; `pyproject.toml` reads it) following SemVer.
+3. Bump the version of every agent plugin whose files changed since the last tag
+   (`python scripts/check-plugin-versions.py` lists them; the files are in its
+   `PLUGINS` table). Agents update a plugin only when its version moves. CI's
+   `Plugin versions` check fails the release PR while one is missing, and the
+   Release workflow checks again before tagging. Commit and merge to `main`.
+4. In GitHub: **Actions → Release → Run workflow**
    - Branch: `main` (the commit that has the version bump)
    - Tag (optional): e.g. `v0.1.0` — leave empty to use `v{version}` from
      `src/tokenops/_version.py`
@@ -60,8 +65,11 @@ pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://
       steps as the per-PR `sbom` check), then build sdist/wheel and `twine check`
    3. Create and push the git tag
    4. Create the GitHub Release (attaches the dist artifacts and `agent-tokenops-X.Y.Z.cdx.json`)
-   5. Upload to PyPI (may wait on `pypi` environment approval)
-5. Verify:
+   5. Move the `stable` branch to the release commit. Plugin installs follow
+      `stable` (Codex `--ref stable`, `git clone -b stable`, Antigravity's
+      `tree/stable` URL), so users get releases only, never every merge to `main`.
+   6. Upload to PyPI (may wait on `pypi` environment approval)
+6. Verify:
    ```bash
    pip install agent-tokenops==X.Y.Z
    python -c "import tokenops; print(tokenops.__version__)"

@@ -28,7 +28,7 @@ well as typing `/tokenops:doctor`.
 ## Install
 
 ```
-agy plugin install https://github.com/theagentplane/tokenops/tree/main/integrations/antigravity
+agy plugin install https://github.com/theagentplane/tokenops/tree/stable/integrations/antigravity
 ```
 
 Run it in a terminal, not inside an agy session: agy, the App and the IDE load plugin hooks when they

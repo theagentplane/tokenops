@@ -24,7 +24,7 @@ run opencode 1 plugins.
 ## Install
 
 ```
-git clone https://github.com/theagentplane/tokenops
+git clone -b stable https://github.com/theagentplane/tokenops
 opencode plugin "$PWD/tokenops/integrations/opencode" -g
 ```
 

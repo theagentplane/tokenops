@@ -40,7 +40,7 @@ JetBrains is not tested yet.
 In Claude Code:
 
 ```
-/plugin marketplace add theagentplane/tokenops
+/plugin marketplace add theagentplane/tokenops#stable
 /plugin install tokenops@tokenops
 ```
 

@@ -22,7 +22,7 @@ engine as [TokenOps for Claude Code](../claude-code/README.md).
 ## Install
 
 ```
-copilot plugin marketplace add theagentplane/tokenops
+copilot plugin marketplace add theagentplane/tokenops#stable
 copilot plugin install tokenops@tokenops
 ```
 
