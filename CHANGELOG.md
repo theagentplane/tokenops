@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.13.1] - 2026-12-21
+
+Compatible: patch. Every change is in the coding-agent plugins; the SDK is unchanged. Update your plugin
+to get these changes; its README says how. Plugin versions: Claude Code 0.10.1; Codex, Gemini CLI and
+Antigravity 0.8.1; opencode, Copilot CLI and Pi 0.7.1; Qwen Code 0.6.1; Cursor 0.3.1.
+
 ### Fixed
 
+- The Copilot CLI plugin now follows the Agent Plugins v1.0.0 layout, so GitHub's awesome-copilot
+  catalog can list it: `plugin.json` declares its `$schema` and no longer has the `skills` and `hooks`
+  fields, and the hooks moved to `com.github.copilot/hooks/hooks.json`. Copilot CLI and VS Code find
+  `skills/` and that hooks file by location, so the skills and hooks work as before.
 - Copilot: a pause is judged against the cache lifetime Copilot logs for each call (`cacheExpiresAt`, or
   the checkpoint's `modelCacheState`), 30 minutes in current logs, not a 5-minute guess. A 10-minute
   pause is no longer called a cache break. The resume guard waits for the same lifetime.

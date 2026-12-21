@@ -1,6 +1,7 @@
 {
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "tokenops",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Why am I hitting my Copilot limit? See where your Copilot CLI usage goes and what to change, and a saver mode that makes it last longer. Local only.",
   "author": {
     "name": "TokenOps",
@@ -9,7 +10,5 @@
   "homepage": "https://github.com/theagentplane/tokenops/tree/main/integrations/copilot-cli",
   "repository": "https://github.com/theagentplane/tokenops",
   "license": "MIT",
-  "keywords": ["copilot", "usage", "limits", "cost", "tokens", "cache"],
-  "skills": "skills/",
-  "hooks": "hooks.json"
+  "keywords": ["copilot", "usage", "limits", "cost", "tokens", "cache"]
 }

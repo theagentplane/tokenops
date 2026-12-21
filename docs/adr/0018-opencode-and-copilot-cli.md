@@ -22,7 +22,8 @@ and saver mode can reach them the way they reach Claude Code, Codex, Gemini CLI 
   throws shows "Unexpected server error". On Windows its shell tool runs PowerShell.
 - **Copilot CLI** (checked on 1.0.128) writes `~/.copilot/session-state/<id>/events.jsonl`; each
   `session.usage_record` has `inputTokens` (cached included), `cacheReadTokens`,
-  `cacheWriteTokens` and `outputTokens`. Plugins ship skills and command hooks (`hooks.json`).
+  `cacheWriteTokens` and `outputTokens`. Plugins ship skills and command hooks (since 2.13.1 in the Agent Plugins v1.0.0 layout:
+  `skills/` and `com.github.copilot/hooks/hooks.json`, found by location).
   `preToolUse` can replace a tool's arguments (`modifiedArgs`) and a non-zero exit denies the
   tool; `postToolUse` can replace the result (`modifiedResult`) or add context. The output of a
   `userPromptSubmitted` command hook is ignored, so a prompt cannot be held. Skills cannot expand
