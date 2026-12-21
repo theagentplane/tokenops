@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import pathlib
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -206,11 +207,15 @@ def test_claude_code_turns_servers_off_in_every_project(home):
     data = _read(f)
     assert data["projects"]["/a"]["disabledMcpServers"] == [
         "x",
+        "claude_ai_Google_Drive",
         "claude.ai Google Drive",
         "computer-use",
     ]
     assert data["projects"]["/b"]["enabledMcpServers"] == []
-    assert data["projects"]["/b"]["disabledMcpServers"] == ["claude.ai Google Drive"]
+    assert data["projects"]["/b"]["disabledMcpServers"] == [
+        "claude_ai_Google_Drive",
+        "claude.ai Google Drive",
+    ]
     mcp_switch.command(["mcp-on", "all"], d)
     data = _read(f)
     assert data["projects"]["/a"]["disabledMcpServers"] == ["x"]
@@ -254,6 +259,27 @@ def test_claude_code_processes_are_recognised(line, running):
     assert RUNNING(lambda: [line]) is running
 
 
+@pytest.mark.parametrize("code,out", [(1, ""), (1, "bash|bash\n"), (0, ""), (0, " \n"), (0, None)])
+def test_a_failed_process_listing_counts_as_running(monkeypatch, code, out):
+    done = subprocess.CompletedProcess([], code, stdout=out)
+    monkeypatch.setattr(mcp_switch.subprocess, "run", lambda *a, **kw: done)
+    assert RUNNING() is True
+
+
+def test_a_process_listing_that_cannot_start_counts_as_running(monkeypatch):
+    def fail(*a, **kw):
+        raise subprocess.TimeoutExpired("ps", 30)
+
+    monkeypatch.setattr(mcp_switch.subprocess, "run", fail)
+    assert RUNNING() is True
+
+
+def test_a_good_process_listing_without_claude_code_is_not_running(monkeypatch):
+    done = subprocess.CompletedProcess([], 0, stdout="bash|bash -l\n")
+    monkeypatch.setattr(mcp_switch.subprocess, "run", lambda *a, **kw: done)
+    assert RUNNING() is False
+
+
 def test_agents_without_a_switch_say_how_by_hand(home):
     _agent("", "Cursor", mcp_off="switch it off in Cursor Settings, Tools & MCP")
     out = mcp_switch.command(["mcp-off"], _diagnose({"fs": "/x/mcp.json"}))
@@ -279,3 +305,64 @@ def test_the_doctor_skips_servers_the_agent_already_turned_off(home, tmp_path):
     assert d.unused_files["fs"].endswith("settings.json")
     fixes = " ".join(t for _, t in doctor._unused_fixes(d, 100.0))
     assert "Or let TokenOps do it, with a dry run first: /tokenops:saver mcp-off." in fixes
+
+
+UID = "e052b89a-26f4-47fd-bc1e-dc33c07c0726"
+NAMELESS = "28f752de-d852-4ab8-918d-06300881234a"
+
+
+def _connectors():
+    d = SimpleNamespace(
+        unused=[
+            overhead.Unused(
+                "server", "Gmail", 3, 500, 0.5, ("claude.ai Gmail", "claude_ai_Gmail", UID)
+            ),
+            overhead.Unused("server", NAMELESS, 3, 500, 0.5),
+        ],
+        unused_config=[],
+        unused_files={},
+    )
+    return lambda days, top: d
+
+
+def test_claude_code_writes_every_name_of_a_connector_and_undoes_them_all(home):
+    _agent("claude", "Claude Code")
+    before = {
+        "projects": {
+            "/a": {"disabledMcpServers": ["claude.ai Gmail"]},  # the user's own
+            "/b": {"enabledMcpServers": ["claude.ai Gmail", "mine"]},
+            "/c": {},
+        }
+    }
+    f = _write(home / ".claude.json", before)
+    d = _connectors()
+    mcp_switch.command(["mcp-off", "apply", "gmail"], d)
+    projects = _read(f)["projects"]
+    assert set(projects["/c"]["disabledMcpServers"]) == {
+        "Gmail",
+        "claude.ai Gmail",
+        "claude_ai_Gmail",
+        UID,
+    }
+    assert projects["/a"]["disabledMcpServers"].count("claude.ai Gmail") == 1
+    assert projects["/b"]["enabledMcpServers"] == ["mine"]
+    mcp_switch.command(["mcp-on", "Gmail"], d)
+    after = _read(f)["projects"]
+    assert after["/a"] == before["projects"]["/a"] and after["/c"] == {}
+    assert after["/b"] == {"enabledMcpServers": ["mine", "claude.ai Gmail"]}
+
+
+def test_a_connector_id_is_never_shown_alone(home):
+    _agent("claude", "Claude Code")
+    f = _write(home / ".claude.json", {"projects": {"/a": {}}})
+    d = _connectors()
+    out = mcp_switch.command(["mcp-off"], d)
+    assert "  - Gmail (connector e052b89a): " in out and f'"{UID}"' in out  # what it writes
+    assert "  - connector 28f752de, name not in your logs: " in out
+    assert f"- {NAMELESS}" not in out and "apply Gmail 28f752de (or all)" in out
+    out = mcp_switch.command(["mcp-off", "apply", "28f752de"], d)
+    assert "connector 28f752de, name not in your logs: off" in out
+    assert _read(f)["projects"]["/a"]["disabledMcpServers"] == [NAMELESS]
+    assert "connector 28f752de, name not in your logs" in mcp_switch.command(["mcp-on"], d)
+    mcp_switch.command(["mcp-on", "28f752de"], d)
+    assert _read(f) == {"projects": {"/a": {}}}

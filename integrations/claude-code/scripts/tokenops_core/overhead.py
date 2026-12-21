@@ -54,6 +54,7 @@ class Start:
     servers: dict[str, int] = field(default_factory=dict)  # MCP server: characters it added
     skills: dict[str, int] = field(default_factory=dict)  # skill: characters of its line
     names: dict[str, str] = field(default_factory=dict)  # server key: the name the agent shows
+    raw: dict[str, set[str]] = field(default_factory=dict)  # server key: names as logged
 
 
 @dataclass
@@ -63,6 +64,7 @@ class Unused:
     sessions: int  # sessions that loaded it
     tokens: int  # its size per call, median over those sessions
     usd: float  # what re-sending it cost over the period
+    aliases: tuple[str, ...] = ()  # a server's other names in the logs, as written there
 
 
 def tokens(chars: float) -> int:
@@ -131,6 +133,10 @@ def unused(
         for k in s.servers:
             every[k].add(s.names.get(k, k))
     best = {k: min(n, key=_rank) for k, n in every.items()}
+    raw: dict[str, set[str]] = defaultdict(set)  # every name one server was logged under
+    for s in starts:
+        for k, logged in s.raw.items():
+            raw[_same(best.get(k, k))] |= logged
     called = {_same(best.get(k, k)) for k in called_servers} | {_same(k) for k in called_servers}
     used = {s.lower() for s in used_skills}
     used |= {s.split(":")[-1] for s in used}
@@ -147,13 +153,15 @@ def unused(
             if chars and name.lower() not in used and name.lower().split(":")[-1] not in used:
                 seen[("skill", name)][s.session] += chars
                 names[("skill", name)].add(name)
+    shown = {at: min(found, key=_rank) for at, found in names.items()}
     found = [
         Unused(
             kind,
-            min(names[(kind, k)], key=_rank),
+            shown[(kind, k)],
             len(where),
             tokens(statistics.median(where.values())),
             sum(rate.get(session, 0.0) * tokens(chars) for session, chars in where.items()),
+            tuple(sorted(raw[k] - {shown[(kind, k)]})) if kind == "server" else (),
         )
         for (kind, k), where in seen.items()
         if len(where) >= min_sessions

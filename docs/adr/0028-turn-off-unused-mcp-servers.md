@@ -49,7 +49,9 @@ only from that list. Each change is recorded, with the value it replaced, in `mc
 data folder, and each file is copied to `mcp-backups/` before its first change. `saver mcp-on
 [<name>... | all]` undoes only what TokenOps changed, so later edits stay. Claude Code's file is
 changed only while no Claude Code process runs (the desktop app itself does not count); run from
-inside Claude Code, the command prints the line to run in a terminal once it is closed. A JSON file
+inside Claude Code, the command prints the line to run in a terminal once it is closed; if the
+processes cannot be listed, it refuses too. A connector goes by several names there (`claude.ai
+Gmail` in the terminal, an id in the desktop app), so every name in the logs is written. A JSON file
 that has comments is not rewritten; that server gets the step to do by hand. Claude Code plugin
 servers and Cursor get the step by hand. The doctor no longer flags servers already turned off by
 the agent's own switch, and its unused-server fixes name `saver mcp-off`.

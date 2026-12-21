@@ -249,6 +249,7 @@ def test_doctor_names_the_start_and_servers_and_skills_never_used(tmp_path):
         ("server", "claude.ai Gmail", 1_000),  # its tool names and its instructions
         ("skill", "adr", 200),
     ]  # Docs was called, pptx typed as a command, and the app's own sidebar cannot be turned off
+    assert d.unused[0].aliases == ("claude_ai_Gmail",)  # as its tool names spell it
     assert d.skills_listed == 2
 
 

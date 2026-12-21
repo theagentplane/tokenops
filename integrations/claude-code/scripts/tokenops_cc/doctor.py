@@ -62,6 +62,7 @@ def _server(start: Start, name: str, chars: int, part: str) -> None:
     k = overhead.key(name)
     if not APP_SERVERS.match(k):
         start.servers[k] = start.servers.get(k, 0) + chars
+        start.raw.setdefault(k, set()).add(name)
 
 
 _NAMED = re.compile(r'This connector is named "([^"]+)"')

@@ -203,3 +203,19 @@ def test_a_connector_under_its_id_and_its_claude_ai_name_is_one_server():
     ]
     found = overhead.unused(starts, [], set(), set())
     assert [(u.name, u.sessions, u.tokens) for u in found] == [("Gmail", 4, 500)]
+
+
+def test_an_unused_server_carries_every_name_it_was_logged_under():
+    uid = "e052b89a-26f4-47fd-bc1e-dc33c07c0726"
+    seen = [
+        (overhead.key(uid), "Gmail", {uid}),
+        ("claude_ai_gmail", "claude.ai Gmail", {"claude.ai Gmail", "claude_ai_Gmail"}),
+        ("notion", "notion", {"notion"}),
+    ]
+    starts = [
+        overhead.Start(f"/logs/{x}.jsonl", servers={k: 2_000}, names={k: n}, raw={k: raw})
+        for x in "abc"
+        for k, n, raw in seen
+    ]
+    found = {u.name: u.aliases for u in overhead.unused(starts, [], set(), set())}
+    assert found == {"Gmail": ("claude.ai Gmail", "claude_ai_Gmail", uid), "notion": ()}

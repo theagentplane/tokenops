@@ -30,9 +30,9 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from . import settings, surface
+from . import overhead, settings, surface
 
 DAYS = 30  # the default period: a server you have not called in a month
 _MISSING = {"__missing__": True}  # a value that was not there before TokenOps set it
@@ -46,7 +46,21 @@ class Target:
     file: str = ""  # the file TokenOps changes ('' when it cannot)
     change: str = ""  # what changes in it, for the dry run
     manual: str = ""  # when TokenOps cannot: the step to do by hand
-    key: str = ""  # the name in the agent's config, if it differs from ``name``
+    aliases: tuple[str, ...] = ()  # its other names in the logs (``overhead.Unused.aliases``)
+    writes: list[str] = field(default_factory=list)  # Claude Code: the names TokenOps writes
+
+    @property
+    def pick(self) -> str:
+        """What the user types: the name, or the first 8 characters of a connector's id."""
+        return self.name[:8] if overhead.ID.fullmatch(self.name) else self.name
+
+    @property
+    def label(self) -> str:
+        """How it is listed: a connector's id says nothing alone, so it never stands alone."""
+        if overhead.ID.fullmatch(self.name):
+            return f"connector {self.pick}, name not in your logs"
+        ids = [a[:8] for a in self.aliases if overhead.ID.fullmatch(a)]
+        return f"{self.name} (connector {', '.join(ids)})" if ids else self.name
 
 
 # ---- files -------------------------------------------------------------------------------- #
@@ -281,6 +295,8 @@ def _undo(rec: dict) -> str:
     op = rec.get("op")
     if op == "toml":
         return _codex_on(rec)
+    if op == "projects":
+        return _claude_on(rec)
     path, keys = rec["file"], rec["path"]
     if op == "add":
         r = _list_remove(path, keys, rec["item"], rec.get("created", 0))
@@ -309,10 +325,18 @@ def _claude_name(name: str) -> str:
     return name
 
 
-def _claude_off(name: str) -> list[dict] | str:
-    """In every project ``~/.claude.json`` knows: take the server out of ``enabledMcpServers``
-    (servers that are off unless turned on, such as computer-use) or add it to
-    ``disabledMcpServers``, as the ``/mcp`` toggle does."""
+def _claude_names(name: str, aliases: tuple[str, ...]) -> list[str]:
+    """Every name Claude Code may know the server by. A connector is ``claude.ai Gmail`` in the
+    terminal and an id in the desktop app, while the doctor shows both as ``Gmail``; the toggle
+    matches the exact name, and one that matches nothing does no harm."""
+    names = [name, *aliases]
+    return list(dict.fromkeys([*names, *map(_claude_name, names)]))
+
+
+def _claude_off(names: list[str]) -> list[dict] | str:
+    """In every project ``~/.claude.json`` knows, for every name of the server: take it out of
+    ``enabledMcpServers`` (servers that are off unless turned on, such as computer-use) or add it
+    to ``disabledMcpServers``, as the ``/mcp`` toggle does. One record holds all the edits."""
     path = claude_json()
     data = _read_json(path)
     if data is None:
@@ -320,14 +344,16 @@ def _claude_off(name: str) -> list[dict] | str:
     projects = data.get("projects")
     if not isinstance(projects, dict) or not projects:
         return "lists no projects yet"
-    out = []
-    for project, entry in projects.items():
+    edits: list[dict] = []
+    for project, name in ((p, n) for p in projects for n in names):
+        entry = projects[project]
         if not isinstance(entry, dict):
             continue
         on = entry.get("enabledMcpServers")
         if isinstance(on, list) and name in on:
             entry["enabledMcpServers"] = [x for x in on if x != name]
-            out.append({"path": ["projects", project, "enabledMcpServers"], "op": "remove"})
+            keys = ["projects", project, "enabledMcpServers"]
+            edits.append({"path": keys, "op": "remove", "item": name})
             continue
         off = entry.get("disabledMcpServers")
         off = off if isinstance(off, list) else []
@@ -335,11 +361,37 @@ def _claude_off(name: str) -> list[dict] | str:
             keys = ["projects", project, "disabledMcpServers"]
             created = _new_keys(data, keys)  # so mcp-on takes the list out again
             entry["disabledMcpServers"] = [*off, name]
-            out.append({"path": keys, "op": "add", "created": created})
-    if not out:
+            edits.append({"path": keys, "op": "add", "item": name, "created": created})
+    if not edits:
         return "already off"
     _write_json(path, data)
-    return [{**r, "file": path, "item": name} for r in out]
+    return [{"file": path, "op": "projects", "edits": edits}]
+
+
+def _claude_on(rec: dict) -> str:
+    """Reverse the edits of ``_claude_off`` in one write, leaving any the user changed since."""
+    data = _read_json(rec["file"])
+    if data is None:
+        return "has comments or is not plain JSON"
+    changed = False
+    for e in reversed(rec["edits"]):
+        keys, item = e["path"], e["item"]
+        parent = _dig(data, keys[:-1], create=False)
+        if parent is None:
+            continue  # the project is gone
+        items = parent.get(keys[-1], [])
+        if not isinstance(items, list) or (item in items) != (e["op"] == "add"):
+            continue
+        if e["op"] == "add":
+            parent[keys[-1]] = [x for x in items if x != item]
+            _prune(data, keys, e["created"])
+        else:
+            parent[keys[-1]] = [*items, item]
+        changed = True
+    if not changed:
+        return "already on"
+    _write_json(rec["file"], data)
+    return ""
 
 
 # ---- is it already off? ------------------------------------------------------------------- #
@@ -365,7 +417,7 @@ def already_off(name: str, file: str = "") -> bool:
 # ---- planning and applying ---------------------------------------------------------------- #
 
 
-def plan(name: str, file: str) -> Target:
+def plan(name: str, file: str, aliases: tuple[str, ...] = ()) -> Target:
     """What turning ``name`` off would change, without changing it."""
     s = surface.current()
     how = s.mcp_switch
@@ -392,10 +444,10 @@ def plan(name: str, file: str) -> Target:
     if how == "claude":
         if name.startswith("plugin_"):
             return Target(name, manual=manual + " (plugin servers are named by their plugin)")
-        key = _claude_name(name)
-        return Target(
-            name, claude_json(), f'"{key}" off in every project (disabledMcpServers)', key=key
-        )
+        writes = _claude_names(name, aliases)
+        quoted = ", ".join(f'"{w}"' for w in writes)
+        change = f"{quoted} off in every project (disabledMcpServers)"
+        return Target(name, claude_json(), change, aliases=aliases, writes=writes)
     return Target(name, manual=manual or f"{s.name} has no MCP servers to turn off")
 
 
@@ -419,7 +471,7 @@ def _off(t: Target) -> list[dict] | str:
         keys = ["mcp", "servers", t.name] if nested else ["mcp", t.name]
         r = _set_value(t.file, [*keys, "enabled"], False)
     elif how == "claude":
-        return _claude_off(t.key or t.name)
+        return _claude_off(t.writes)
     else:
         return "cannot be changed by TokenOps"
     return [r] if isinstance(r, dict) else r
@@ -439,7 +491,9 @@ def claude_running(listing: Callable[[], list[str]] | None = None) -> bool:
 
 
 def _processes() -> list[str]:
-    """``name|command line`` per process; [] when they cannot be listed."""
+    """``name|command line`` per process. When they cannot be listed, one line that reads as
+    Claude Code running: better to refuse than to risk the file."""
+    unknown = ["claude|unknown"]
     if sys.platform == "win32":
         cmd = [
             "powershell",
@@ -450,12 +504,17 @@ def _processes() -> list[str]:
     else:
         cmd = ["ps", "-A", "-o", "comm=,args="]
     try:
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False).stdout
+        done = subprocess.run(
+            cmd, capture_output=True, text=True, errors="replace", timeout=30, check=False
+        )
     except (OSError, subprocess.SubprocessError):
-        return ["claude|unknown"]  # cannot tell: treat as running, never risk the file
+        return unknown
+    lines = [x for x in (done.stdout or "").splitlines() if x.strip()]
+    if done.returncode != 0 or not lines:
+        return unknown
     if sys.platform == "win32":
-        return out.splitlines()
-    return [" ".join(x.split(None, 1)[:1]) + "|" + x for x in out.splitlines()]
+        return lines
+    return [x.split(None, 1)[0] + "|" + x for x in lines]
 
 
 def _self_command() -> str:
@@ -466,16 +525,19 @@ def _self_command() -> str:
 # ---- the commands ------------------------------------------------------------------------- #
 
 
-def candidates(diagnose: Callable[[int, int], object], days: int) -> list[tuple[str, str]]:
-    """(server, the file that sets it up) for every server the doctor finds unused."""
+def candidates(
+    diagnose: Callable[[int, int], object], days: int
+) -> list[tuple[str, str, tuple[str, ...]]]:
+    """(server, the file that sets it up, its other names) for every server the doctor finds
+    unused."""
     d = diagnose(days, 0)
-    out: list[tuple[str, str]] = []
+    out: list[tuple[str, str, tuple[str, ...]]] = []
     for u in getattr(d, "unused", []):
         if u.kind == "server":
-            out.append((u.name, ""))
+            out.append((u.name, "", u.aliases))
     files = getattr(d, "unused_files", {}) or {}
     for name in getattr(d, "unused_config", []):
-        out.append((name, files.get(name, "")))
+        out.append((name, files.get(name, ""), ()))
     return out
 
 
@@ -505,10 +567,10 @@ def off_command(words: list[str], diagnose: Callable[[int, int], object]) -> str
             f"No MCP server is set up in {s.name} and left uncalled in the last {days} days. "
             "Nothing to turn off."
         )
-    targets = [plan(n, f) for n, f in found]
+    targets = [plan(*c) for c in found]
     if not apply:
         return _dry_run(targets, days, cmd)
-    by_name = {t.name.lower(): t for t in targets}
+    by_name = {n.lower(): t for t in targets for n in (t.name, t.pick)}
     if picked in (["all"], ["ALL"]):
         chosen = [t for t in targets if not t.manual]
     else:
@@ -525,7 +587,7 @@ def off_command(words: list[str], diagnose: Callable[[int, int], object]) -> str
     if not chosen:
         return f"Pick the servers to turn off: {cmd} mcp-off {days} apply <name> ... (or all)."
     if s.mcp_switch == "claude" and claude_running():
-        names = " ".join(_quote(t.name) for t in chosen)
+        names = " ".join(_quote(t.pick) for t in chosen)
         return (
             "Claude Code rewrites ~/.claude.json while it runs, so TokenOps changes it only while "
             "Claude Code is closed. Quit every Claude Code session (the terminal and the IDE "
@@ -548,11 +610,11 @@ def _dry_run(targets: list[Target], days: int, cmd: str) -> str:
     can = [t for t in targets if not t.manual]
     for t in targets:
         if t.manual:
-            lines.append(f"  - {t.name}: by hand, {t.manual}")
+            lines.append(f"  - {t.label}: by hand, {t.manual}")
         else:
-            lines.append(f"  - {t.name}: {t.change} in {t.file}")
+            lines.append(f"  - {t.label}: {t.change} in {t.file}")
     if can:
-        example = " ".join(_quote(t.name) for t in can[:2])
+        example = " ".join(_quote(t.pick) for t in can[:2])
         lines += [
             "",
             f"Turn the ones you pick off: {cmd} mcp-off {days} apply {example} (or all).",
@@ -574,7 +636,7 @@ def _apply(chosen: list[Target], cmd: str) -> str:
     done = 0
     for t in chosen:
         if t.manual:
-            lines.append(f"  - {t.name}: by hand, {t.manual}")
+            lines.append(f"  - {t.label}: by hand, {t.manual}")
             continue
         if t.file not in backed:
             backup = _backup(t.file)
@@ -587,12 +649,13 @@ def _apply(chosen: list[Target], cmd: str) -> str:
             r = f"could not be written ({e.strerror or e})"
         if isinstance(r, str):
             why = "was already off" if r == "already off" else f"not changed: {t.file} {r}"
-            lines.append(f"  - {t.name}: {why}")
+            lines.append(f"  - {t.label}: {why}")
             continue
         at = time.strftime("%Y-%m-%dT%H:%M:%S")
-        state += [{**rec, "server": t.name, "at": at, "backup": backup} for rec in r]
+        about = {"server": t.pick, "label": t.label, "at": at, "backup": backup}
+        state += [{**rec, **about} for rec in r]
         done += 1
-        lines.append(f"  - {t.name}: off ({t.change} in {t.file})")
+        lines.append(f"  - {t.label}: off ({t.change} in {t.file})")
     _save_state(state)
     head = (
         f"Turned off {done} MCP server{'s' if done != 1 else ''}:"
@@ -615,7 +678,7 @@ def on_command(words: list[str]) -> str:
         return f"TokenOps has not turned off any MCP server in {s.name}."
     names = sorted({r["server"] for r in state})
     if not words:
-        listed = ", ".join(names)
+        listed = "; ".join(sorted({r.get("label") or r["server"] for r in state}))
         return (
             f"MCP servers TokenOps turned off in {s.name}: {listed}.\n"
             f"Turn one back on with {cmd} mcp-on <name>, or all with {cmd} mcp-on all."
@@ -641,12 +704,13 @@ def on_command(words: list[str]) -> str:
             why = f"could not be written ({e.strerror or e})"
         if why and why != "already on":
             keep.append(rec)
-            lines.append(f"  - {rec['server']}: not changed, {rec['file']} {why}")
+            name = rec.get("label") or rec["server"]
+            lines.append(f"  - {name}: not changed, {rec['file']} {why}")
         else:
-            back.add(rec["server"])
+            back.add(rec.get("label") or rec["server"])
     _save_state(list(reversed(keep)))
     head = (
-        f"Turned back on: {', '.join(sorted(back))}. They load from your next session."
+        f"Turned back on: {'; '.join(sorted(back))}. They load from your next session."
         if back
         else "Nothing turned back on."
     )
