@@ -9,7 +9,6 @@ from __future__ import annotations
 import dataclasses
 import json
 import pathlib
-import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -19,8 +18,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "integrations" / "core"))
 
 from tokenops_core import doctor, mcp_switch, overhead, surface  # noqa: E402
-
-RUNNING = mcp_switch.claude_running  # before the fixture replaces it
 
 
 @pytest.fixture(autouse=True)
@@ -32,7 +29,6 @@ def home(tmp_path, monkeypatch):
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     monkeypatch.delenv("GEMINI_CLI_HOME", raising=False)
     monkeypatch.setenv("TOKENOPS_DATA", str(tmp_path / "data"))
-    monkeypatch.setattr(mcp_switch, "claude_running", lambda listing=None: False)
     yield h
     surface.use(surface.CLAUDE_CODE)
 
@@ -69,7 +65,7 @@ def test_the_dry_run_changes_nothing_and_says_what_would_change(home):
     f = _write(home / ".qwen" / "settings.json", {"mcpServers": {"fs": {}, "web": {}}})
     before = f.read_text(encoding="utf-8")
     out = mcp_switch.command(["mcp-off"], _diagnose({"fs": str(f), "web": str(f)}))
-    assert "dry run, nothing changed" in out and "per project" not in out
+    assert "dry run, nothing changed" in out and "every project" not in out
     assert 'add "fs" to mcp.excluded' in out and str(f) in out
     assert "/tokenops:saver mcp-off 30 apply fs web" in out
     assert f.read_text(encoding="utf-8") == before
@@ -187,98 +183,65 @@ def test_a_backup_and_a_record_are_kept(home, tmp_path):
     assert record[0]["server"] == "fs" and record[0]["file"] == str(f)
 
 
-def test_claude_code_turns_servers_off_in_every_project(home):
+def _deny(*names: str) -> list[dict]:
+    return [{"serverName": n} for n in names]
+
+
+def test_claude_code_denies_servers_in_the_user_settings_and_undoes_it(home):
     _agent("claude", "Claude Code", mcp_off="run /mcp, pick it and choose Disable (per project)")
-    f = _write(
-        home / ".claude.json",
-        {
-            "numStartups": 4,
-            "projects": {
-                "/a": {"disabledMcpServers": ["x"]},
-                "/b": {"enabledMcpServers": ["computer-use"]},
-            },
-        },
-    )
+    mine = [{"serverName": "mine"}, {"serverUrl": "https://x.example/*"}]
+    before = {"model": "opus", "deniedMcpServers": mine, "hooks": {"Stop": []}}
+    f = _write(home / ".claude" / "settings.json", before)
+    state = _write(home / ".claude.json", {"projects": {"/a": {}}})
     d = _diagnose(unused=["claude_ai_Google_Drive", "computer-use", "plugin_foo_bar"])
     dry = mcp_switch.command(["mcp-off"], d)
-    assert '"claude.ai Google Drive" off in every project' in dry
-    assert "plugin_foo_bar: by hand" in dry
+    assert 'add "claude_ai_Google_Drive", "claude.ai Google Drive" to deniedMcpServers' in dry
+    assert "plugin_foo_bar: by hand" in dry and _read(f) == before
     out = mcp_switch.command(["mcp-off", "apply", "all"], d)
-    assert mcp_switch.PER_PROJECT in dry and mcp_switch.PER_PROJECT in out
+    for text in (dry, out):
+        assert "every project" in text and "no longer shows in /mcp" in text
+        assert "desktop app" in text and "closed" not in text
+    ours = _deny("claude_ai_Google_Drive", "claude.ai Google Drive", "computer-use")
+    assert _read(f) == {**before, "deniedMcpServers": [*mine, *ours]}
     data = _read(f)
-    assert data["projects"]["/a"]["disabledMcpServers"] == [
-        "x",
-        "claude_ai_Google_Drive",
-        "claude.ai Google Drive",
-        "computer-use",
-    ]
-    assert data["projects"]["/b"]["enabledMcpServers"] == []
-    assert data["projects"]["/b"]["disabledMcpServers"] == [
-        "claude_ai_Google_Drive",
-        "claude.ai Google Drive",
-    ]
+    data["model"] = "sonnet"  # the user's change since
+    _write(f, data)
     mcp_switch.command(["mcp-on", "all"], d)
-    data = _read(f)
-    assert data["projects"]["/a"]["disabledMcpServers"] == ["x"]
-    assert data["projects"]["/b"]["enabledMcpServers"] == ["computer-use"]
-    assert data["numStartups"] == 4
+    assert _read(f) == {**before, "model": "sonnet"}
+    assert _read(state) == {"projects": {"/a": {}}}  # Claude Code's own file is never touched
 
 
-def test_claude_code_mcp_on_leaves_no_empty_list_behind(home):
+@pytest.mark.parametrize("first", ["one", "two"])
+def test_claude_code_mcp_on_leaves_no_empty_list_behind(home, first):
     _agent("claude", "Claude Code")
-    before = {"projects": {"/a": {"allowedTools": []}, "/b": {"disabledMcpServers": []}}}
-    f = _write(home / ".claude.json", before)
+    f = _write(home / ".claude" / "settings.json", {"model": "opus"})
     d = _diagnose(unused=["one", "two"])
     mcp_switch.command(["mcp-off", "apply", "all"], d)
-    assert _read(f)["projects"]["/a"]["disabledMcpServers"] == ["one", "two"]
+    mcp_switch.command(["mcp-on", first], d)
+    assert len(_read(f)["deniedMcpServers"]) == 1
     mcp_switch.command(["mcp-on", "all"], d)
-    assert _read(f) == before
+    assert _read(f) == {"model": "opus"}
 
 
-def test_claude_code_is_never_changed_while_it_runs(home, monkeypatch):
+def test_claude_code_settings_follow_its_config_folder(home, tmp_path, monkeypatch):
     _agent("claude", "Claude Code")
-    f = _write(home / ".claude.json", {"projects": {"/a": {}}})
-    monkeypatch.setattr(mcp_switch, "claude_running", lambda listing=None: True)
-    out = mcp_switch.command(
-        ["mcp-off", "apply", "computer-use"], _diagnose(unused=["computer-use"])
-    )
-    assert "Quit every Claude Code session" in out and "saver mcp-off 30 apply computer-use" in out
-    assert _read(f) == {"projects": {"/a": {}}}
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "cc"))
+    mcp_switch.command(["mcp-off", "apply", "one"], _diagnose(unused=["one"]))
+    assert _read(tmp_path / "cc" / "settings.json") == {"deniedMcpServers": _deny("one")}
+    assert not (home / ".claude").exists()
 
 
 @pytest.mark.parametrize(
-    ("line", "running"),
-    [
-        ("claude|claude --resume", True),
-        ("claude.exe|C:\\Users\\x\\.local\\bin\\claude.exe", True),
-        ("node.exe|node C:\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js", True),
-        ("Claude.exe|C:\\Program Files\\Claude\\Claude.exe", False),  # the desktop app
-        ("bash|bash -c claude-notes", False),
-    ],
+    "text", ['{\n  // mine\n  "model": "opus"\n}', '{"deniedMcpServers": "x"}']
 )
-def test_claude_code_processes_are_recognised(line, running):
-    assert RUNNING(lambda: [line]) is running
-
-
-@pytest.mark.parametrize("code,out", [(1, ""), (1, "bash|bash\n"), (0, ""), (0, " \n"), (0, None)])
-def test_a_failed_process_listing_counts_as_running(monkeypatch, code, out):
-    done = subprocess.CompletedProcess([], code, stdout=out)
-    monkeypatch.setattr(mcp_switch.subprocess, "run", lambda *a, **kw: done)
-    assert RUNNING() is True
-
-
-def test_a_process_listing_that_cannot_start_counts_as_running(monkeypatch):
-    def fail(*a, **kw):
-        raise subprocess.TimeoutExpired("ps", 30)
-
-    monkeypatch.setattr(mcp_switch.subprocess, "run", fail)
-    assert RUNNING() is True
-
-
-def test_a_good_process_listing_without_claude_code_is_not_running(monkeypatch):
-    done = subprocess.CompletedProcess([], 0, stdout="bash|bash -l\n")
-    monkeypatch.setattr(mcp_switch.subprocess, "run", lambda *a, **kw: done)
-    assert RUNNING() is False
+def test_claude_code_settings_tokenops_cannot_read_are_left_alone(home, text):
+    _agent("claude", "Claude Code")
+    f = home / ".claude" / "settings.json"
+    f.parent.mkdir()
+    f.write_text(text, encoding="utf-8")
+    out = mcp_switch.command(["mcp-off", "apply", "one"], _diagnose(unused=["one"]))
+    assert "Nothing turned off" in out and "one: not changed" in out
+    assert f.read_text(encoding="utf-8") == text
 
 
 def test_agents_without_a_switch_say_how_by_hand(home):
@@ -328,34 +291,19 @@ def _connectors():
 
 def test_claude_code_writes_every_name_of_a_connector_and_undoes_them_all(home):
     _agent("claude", "Claude Code")
-    before = {
-        "projects": {
-            "/a": {"disabledMcpServers": ["claude.ai Gmail"]},  # the user's own
-            "/b": {"enabledMcpServers": ["claude.ai Gmail", "mine"]},
-            "/c": {},
-        }
-    }
-    f = _write(home / ".claude.json", before)
+    before = {"deniedMcpServers": _deny("claude.ai Gmail")}  # the user's own
+    f = _write(home / ".claude" / "settings.json", before)
     d = _connectors()
     mcp_switch.command(["mcp-off", "apply", "gmail"], d)
-    projects = _read(f)["projects"]
-    assert set(projects["/c"]["disabledMcpServers"]) == {
-        "Gmail",
-        "claude.ai Gmail",
-        "claude_ai_Gmail",
-        UID,
-    }
-    assert projects["/a"]["disabledMcpServers"].count("claude.ai Gmail") == 1
-    assert projects["/b"]["enabledMcpServers"] == ["mine"]
+    names = [e["serverName"] for e in _read(f)["deniedMcpServers"]]
+    assert sorted(names) == sorted(["Gmail", "claude.ai Gmail", "claude_ai_Gmail", UID])
     mcp_switch.command(["mcp-on", "Gmail"], d)
-    after = _read(f)["projects"]
-    assert after["/a"] == before["projects"]["/a"] and after["/c"] == {}
-    assert after["/b"] == {"enabledMcpServers": ["mine", "claude.ai Gmail"]}
+    assert _read(f) == before
 
 
 def test_a_connector_id_is_never_shown_alone(home):
     _agent("claude", "Claude Code")
-    f = _write(home / ".claude.json", {"projects": {"/a": {}}})
+    f = home / ".claude" / "settings.json"
     d = _connectors()
     out = mcp_switch.command(["mcp-off"], d)
     assert "  - Gmail (connector e052b89a): " in out and f'"{UID}"' in out  # what it writes
@@ -363,42 +311,26 @@ def test_a_connector_id_is_never_shown_alone(home):
     assert f"- {NAMELESS}" not in out and "apply Gmail 28f752de (or all)" in out
     out = mcp_switch.command(["mcp-off", "apply", "28f752de"], d)
     assert "connector 28f752de, name not in your logs: off" in out
-    assert _read(f)["projects"]["/a"]["disabledMcpServers"] == [NAMELESS]
+    assert _read(f) == {"deniedMcpServers": _deny(NAMELESS)}
     assert "connector 28f752de, name not in your logs" in mcp_switch.command(["mcp-on"], d)
     mcp_switch.command(["mcp-on", "28f752de"], d)
-    assert _read(f) == {"projects": {"/a": {}}}
+    assert _read(f) == {}
 
 
-def test_claude_code_leaves_out_servers_already_off_everywhere(home):
+def test_claude_code_leaves_out_servers_already_off(home):
     _agent("claude", "Claude Code")
-    f = _write(
-        home / ".claude.json",
-        {"projects": {"/a": {"enabledMcpServers": ["computer-use"]}, "/b": {}}},
-    )
     d = _diagnose(unused=["computer-use", "docs"])
     mcp_switch.command(["mcp-off", "apply", "computer-use"], d)
     out = mcp_switch.command(["mcp-off"], d)
     assert "computer-use" not in out and "  - docs: " in out
     mcp_switch.command(["mcp-off", "apply", "all"], d)
     assert "Nothing to turn off" in mcp_switch.command(["mcp-off"], d)
-    data = _read(f)
-    data["projects"]["/new"] = {}  # a project opened since: both are on there
-    _write(f, data)
-    out = mcp_switch.command(["mcp-off"], d)
-    assert "  - computer-use: " in out and "  - docs: " in out
 
 
 def test_a_connector_off_under_one_name_only_is_still_listed(home):
     _agent("claude", "Claude Code")
     names = ["Gmail", "claude.ai Gmail", "claude_ai_Gmail", UID]
-    f = _write(home / ".claude.json", {"projects": {"/a": {"disabledMcpServers": names[:2]}}})
+    f = _write(home / ".claude" / "settings.json", {"deniedMcpServers": _deny(*names[:2])})
     assert "  - Gmail (connector" in mcp_switch.command(["mcp-off"], _connectors())
-    _write(f, {"projects": {"/a": {"disabledMcpServers": names}}})
+    _write(f, {"deniedMcpServers": _deny(*names)})
     assert "Gmail" not in mcp_switch.command(["mcp-off"], _connectors())
-
-
-def test_a_server_that_is_merely_not_enabled_is_still_listed(home):
-    _agent("claude", "Claude Code")
-    _write(home / ".claude.json", {"projects": {"/a": {"enabledMcpServers": []}}})
-    d = _diagnose(unused=["computer-use"])
-    assert "  - computer-use: " in mcp_switch.command(["mcp-off"], d)

@@ -17,7 +17,7 @@ own place, checked in the agents' code on 2026-12-21:
 
 | Agent | Where its own toggle writes "off" |
 |---|---|
-| Claude Code | `~/.claude.json` `projects[<path>].disabledMcpServers` (or out of `enabledMcpServers` for servers that are off by default), per project; Claude Code rewrites the file while it runs |
+| Claude Code | `/mcp` writes `~/.claude.json` `projects[<path>].disabledMcpServers`, per project, in a file a running Claude Code rewrites from memory. `deniedMcpServers` in the user's `~/.claude/settings.json` blocks a server by name in every project |
 | Codex | `enabled = false` in the server's `[mcp_servers.<name>]` table of `config.toml` |
 | Gemini CLI | `~/.gemini/mcp-server-enablement.json`, `{"<name>": {"enabled": false}}` (0.74.1's `gemini mcp disable` exits 0 without doing it: it looks the name up in the wrong object) |
 | Qwen Code | `mcp.excluded` in the `settings.json` that sets the server up |
@@ -47,10 +47,10 @@ We will do Option B, as an action the user runs, never on its own (Susheem, 2026
 the exact file and change. `saver mcp-off [days] apply <name>... | all` turns the picked ones off,
 only from that list. Each change is recorded, with the value it replaced, in `mcp-off.json` in the
 data folder, and each file is copied to `mcp-backups/` before its first change. `saver mcp-on
-[<name>... | all]` undoes only what TokenOps changed, so later edits stay. Claude Code's file is
-changed only while no Claude Code process runs (the desktop app itself does not count); run from
-inside Claude Code, the command prints the line to run in a terminal once it is closed; if the
-processes cannot be listed, it refuses too. A connector goes by several names there (`claude.ai
+[<name>... | all]` undoes only what TokenOps changed, so later edits stay. Claude Code
+is the exception to writing what the toggle writes: TokenOps adds `{"serverName": <name>}` entries to
+`deniedMcpServers` in the user's settings, because that works while Claude Code runs, so the command
+runs from inside it, and it covers projects opened later. A connector goes by several names there (`claude.ai
 Gmail` in the terminal, an id in the desktop app), so every name in the logs is written. A JSON file
 that has comments is not rewritten; that server gets the step to do by hand. Claude Code plugin
 servers and Cursor get the step by hand. The doctor no longer flags servers already turned off by
@@ -59,8 +59,10 @@ the agent's own switch, and its unused-server fixes name `saver mcp-off`.
 ## Consequences
 
 - **Good:** the doctor's finding becomes one reversible command, in seven agents.
-- **Bad or risky:** a change applies from the next session. Claude Code keeps this per project:
-  projects you open later load these servers again; run mcp-off again there. If an agent changes its
+- **Bad or risky:** a change applies from the next session. A server denied in Claude
+  Code disappears from `/mcp`, with no sign there of why; the output says so and names `mcp-on`. The
+  desktop app hands connectors to its own sessions another way, and Claude Code's docs do not say the
+  deny list covers them, so they may still load there. If an agent changes its
   file layout, the switch for it can write a key the agent ignores; the dry run shows the file and
   key first.
 - **Follow-ups:** Claude Code plugin servers (`plugin:<plugin>:<server>`); the MCP tool spelling in

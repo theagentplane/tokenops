@@ -7,15 +7,16 @@ This module acts on that list, never on its own:
 * ``saver mcp-off [days] apply <name>... | all`` turns the ones you pick off.
 * ``saver mcp-on [<name>... | all]`` lists what TokenOps turned off, or turns it back on.
 
-Each agent is switched the way its own ``/mcp`` toggle or ``mcp disable`` command does it
+Each agent but Claude Code is switched the way its own ``/mcp`` toggle or ``mcp disable`` command does it
 (``Surface.mcp_switch``), so the agent shows the server as disabled and its own toggle turns it
 back on. Every change is written to ``mcp-off.json`` in the data folder, with the value it
 replaced, and a copy of each file is kept before its first change. ``mcp-on`` undoes only what
 TokenOps changed, so later edits of yours stay. Changes apply from the next session: tools an agent
 already loaded stay in the running one.
 
-Claude Code rewrites ``~/.claude.json`` while it runs, so that file is changed only while no Claude
-Code process runs; from inside Claude Code the dry run prints the command to run once it is closed.
+Claude Code's ``/mcp`` toggle writes ``~/.claude.json``, which a running Claude Code rewrites from
+memory, and per project. TokenOps uses ``deniedMcpServers`` in the user's ``settings.json`` instead:
+it works from inside Claude Code and covers every project, but ``/mcp`` no longer shows the server.
 A JSON file with comments is not rewritten (its comments would be lost): the server is listed with
 the step to do by hand.
 """
@@ -26,8 +27,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
-import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -35,9 +34,9 @@ from dataclasses import dataclass, field
 from . import overhead, settings, surface
 
 DAYS = 30  # the default period: a server you have not called in a month
-PER_PROJECT = (
-    "Claude Code keeps this per project: projects you open later load these servers again; "
-    "run mcp-off again there."
+CLAUDE_NOTE = (
+    "It applies to every project. A server that is off no longer shows in /mcp; {on} brings it "
+    "back. Connectors the Claude desktop app adds to its own sessions may still load there."
 )
 _MISSING = {"__missing__": True}  # a value that was not there before TokenOps set it
 
@@ -74,9 +73,9 @@ def _home(*parts: str) -> str:
     return os.path.join(os.path.expanduser("~"), *parts)
 
 
-def claude_json() -> str:
+def claude_settings() -> str:
     base = os.environ.get("CLAUDE_CONFIG_DIR")
-    return os.path.join(base, ".claude.json") if base else _home(".claude.json")
+    return os.path.join(base, "settings.json") if base else _home(".claude", "settings.json")
 
 
 def gemini_dir() -> str:
@@ -103,10 +102,13 @@ def _read_json(path: str) -> dict | None:
 
 
 def _write_text(path: str, text: str) -> None:
+    path = os.path.realpath(path)  # keep a link to a dotfiles folder a link
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     tmp = f"{path}.tokenops-tmp"
     with open(tmp, "w", encoding="utf-8", newline="") as f:
         f.write(text)
+    if os.path.exists(path):
+        shutil.copymode(path, tmp)
     os.replace(tmp, path)
 
 
@@ -299,7 +301,7 @@ def _undo(rec: dict) -> str:
     op = rec.get("op")
     if op == "toml":
         return _codex_on(rec)
-    if op == "projects":
+    if op == "deny":
         return _claude_on(rec)
     path, keys = rec["file"], rec["path"]
     if op == "add":
@@ -331,69 +333,52 @@ def _claude_name(name: str) -> str:
 
 def _claude_names(name: str, aliases: tuple[str, ...]) -> list[str]:
     """Every name Claude Code may know the server by. A connector is ``claude.ai Gmail`` in the
-    terminal and an id in the desktop app, while the doctor shows both as ``Gmail``; the toggle
-    matches the exact name, and one that matches nothing does no harm."""
+    terminal and an id in the desktop app, while the doctor shows both as ``Gmail``; a deny
+    entry matches the exact name, and one that matches nothing does no harm."""
     names = [name, *aliases]
     return list(dict.fromkeys([*names, *map(_claude_name, names)]))
 
 
+def _denied(data: dict) -> list | None:
+    """The deny list in Claude Code's settings; None when it is not a list."""
+    entries = data.get("deniedMcpServers", [])
+    return entries if isinstance(entries, list) else None
+
+
 def _claude_off(names: list[str]) -> list[dict] | str:
-    """In every project ``~/.claude.json`` knows, for every name of the server: take it out of
-    ``enabledMcpServers`` (servers that are off unless turned on, such as computer-use) or add it
-    to ``disabledMcpServers``, as the ``/mcp`` toggle does. One record holds all the edits."""
-    path = claude_json()
+    """Add every name of the server to ``deniedMcpServers`` in the user's settings."""
+    path = claude_settings()
     data = _read_json(path)
     if data is None:
         return "has comments or is not plain JSON"
-    projects = data.get("projects")
-    if not isinstance(projects, dict) or not projects:
-        return "lists no projects yet"
-    edits: list[dict] = []
-    for project, name in ((p, n) for p in projects for n in names):
-        entry = projects[project]
-        if not isinstance(entry, dict):
-            continue
-        on = entry.get("enabledMcpServers")
-        if isinstance(on, list) and name in on:
-            entry["enabledMcpServers"] = [x for x in on if x != name]
-            keys = ["projects", project, "enabledMcpServers"]
-            edits.append({"path": keys, "op": "remove", "item": name})
-            continue
-        off = entry.get("disabledMcpServers")
-        off = off if isinstance(off, list) else []
-        if name not in off:
-            keys = ["projects", project, "disabledMcpServers"]
-            created = _new_keys(data, keys)  # so mcp-on takes the list out again
-            entry["disabledMcpServers"] = [*off, name]
-            edits.append({"path": keys, "op": "add", "item": name, "created": created})
-    if not edits:
+    entries = _denied(data)
+    if entries is None:
+        return "is not laid out as expected"
+    added = [n for n in names if {"serverName": n} not in entries]
+    if not added:
         return "already off"
+    data["deniedMcpServers"] = [*entries, *({"serverName": n} for n in added)]
     _write_json(path, data)
-    return [{"file": path, "op": "projects", "edits": edits}]
+    return [{"file": path, "op": "deny", "items": added}]
 
 
 def _claude_on(rec: dict) -> str:
-    """Reverse the edits of ``_claude_off`` in one write, leaving any the user changed since."""
+    """Take out the entries ``_claude_off`` added, and the list once it is empty (which is the
+    same as no list)."""
     data = _read_json(rec["file"])
     if data is None:
         return "has comments or is not plain JSON"
-    changed = False
-    for e in reversed(rec["edits"]):
-        keys, item = e["path"], e["item"]
-        parent = _dig(data, keys[:-1], create=False)
-        if parent is None:
-            continue  # the project is gone
-        items = parent.get(keys[-1], [])
-        if not isinstance(items, list) or (item in items) != (e["op"] == "add"):
-            continue
-        if e["op"] == "add":
-            parent[keys[-1]] = [x for x in items if x != item]
-            _prune(data, keys, e["created"])
-        else:
-            parent[keys[-1]] = [*items, item]
-        changed = True
-    if not changed:
+    entries = _denied(data)
+    if entries is None:
+        return "is not laid out as expected"
+    ours = [{"serverName": n} for n in rec["items"]]
+    kept = [e for e in entries if e not in ours]
+    if len(kept) == len(entries):
         return "already on"
+    if kept:
+        data["deniedMcpServers"] = kept
+    else:
+        del data["deniedMcpServers"]
     _write_json(rec["file"], data)
     return ""
 
@@ -416,29 +401,9 @@ def already_off(name: str, file: str = "", aliases: tuple[str, ...] = ()) -> boo
         data = _read_json(file) or {}
         return name in ((data.get("mcp") or {}).get("excluded") or [])
     if how == "claude":
-        return _claude_already_off(_claude_names(name, aliases))
+        entries = _denied(_read_json(claude_settings()) or {}) or []
+        return all({"serverName": n} in entries for n in _claude_names(name, aliases))
     return False
-
-
-def _claude_already_off(names: list[str]) -> bool:
-    """True when every project has every name off: in ``disabledMcpServers``, or taken out of
-    ``enabledMcpServers`` by TokenOps and not put back. A server merely absent from
-    ``enabledMcpServers`` is not known to be off: the desktop app loads some regardless."""
-    projects = (_read_json(claude_json()) or {}).get("projects")
-    entries = [(p, e) for p, e in projects.items() if isinstance(e, dict)] if projects else []
-    taken = {
-        (e["path"][1], e["item"])
-        for rec in _state()
-        if rec.get("op") == "projects"
-        for e in rec["edits"]
-        if e["op"] == "remove"
-    }
-    return bool(entries) and all(
-        n in (e.get("disabledMcpServers") or [])
-        or ((p, n) in taken and n not in (e.get("enabledMcpServers") or []))
-        for p, e in entries
-        for n in names
-    )
 
 
 # ---- planning and applying ---------------------------------------------------------------- #
@@ -473,8 +438,8 @@ def plan(name: str, file: str, aliases: tuple[str, ...] = ()) -> Target:
             return Target(name, manual=manual + " (plugin servers are named by their plugin)")
         writes = _claude_names(name, aliases)
         quoted = ", ".join(f'"{w}"' for w in writes)
-        change = f"{quoted} off in every project (disabledMcpServers)"
-        return Target(name, claude_json(), change, aliases=aliases, writes=writes)
+        change = f"add {quoted} to deniedMcpServers"
+        return Target(name, claude_settings(), change, aliases=aliases, writes=writes)
     return Target(name, manual=manual or f"{s.name} has no MCP servers to turn off")
 
 
@@ -502,51 +467,6 @@ def _off(t: Target) -> list[dict] | str:
     else:
         return "cannot be changed by TokenOps"
     return [r] if isinstance(r, dict) else r
-
-
-def claude_running(listing: Callable[[], list[str]] | None = None) -> bool:
-    """True when a Claude Code process runs (the CLI, or its npm package under node). The
-    Claude desktop app (``Claude.exe``) is not Claude Code; sessions it starts are."""
-    lines = (listing or _processes)()
-    for line in lines:
-        exe = re.split(r"[\\/]", line.split("|", 1)[0].strip().strip('"'))[-1]
-        if exe in ("claude", "claude.exe") or "@anthropic-ai/claude-code" in line.replace(
-            "\\", "/"
-        ):
-            return True
-    return False
-
-
-def _processes() -> list[str]:
-    """``name|command line`` per process. When they cannot be listed, one line that reads as
-    Claude Code running: better to refuse than to risk the file."""
-    unknown = ["claude|unknown"]
-    if sys.platform == "win32":
-        cmd = [
-            "powershell",
-            "-NoProfile",
-            "-Command",
-            "Get-CimInstance Win32_Process | ForEach-Object { $_.Name + '|' + $_.CommandLine }",
-        ]
-    else:
-        cmd = ["ps", "-A", "-o", "comm=,args="]
-    try:
-        done = subprocess.run(
-            cmd, capture_output=True, text=True, errors="replace", timeout=30, check=False
-        )
-    except (OSError, subprocess.SubprocessError):
-        return unknown
-    lines = [x for x in (done.stdout or "").splitlines() if x.strip()]
-    if done.returncode != 0 or not lines:
-        return unknown
-    if sys.platform == "win32":
-        return lines
-    return [x.split(None, 1)[0] + "|" + x for x in lines]
-
-
-def _self_command() -> str:
-    script = os.path.abspath(sys.argv[0]) if sys.argv and sys.argv[0] else "tokenops_cli.py"
-    return f'"{sys.executable}" "{script}"'
 
 
 # ---- the commands ------------------------------------------------------------------------- #
@@ -613,14 +533,6 @@ def off_command(words: list[str], diagnose: Callable[[int, int], object]) -> str
             )
     if not chosen:
         return f"Pick the servers to turn off: {cmd} mcp-off {days} apply <name> ... (or all)."
-    if s.mcp_switch == "claude" and claude_running():
-        names = " ".join(_quote(t.pick) for t in chosen)
-        return (
-            "Claude Code rewrites ~/.claude.json while it runs, so TokenOps changes it only while "
-            "Claude Code is closed. Quit every Claude Code session (the terminal and the IDE "
-            "ones), then run this in a terminal:\n"
-            f"  {_self_command()} saver mcp-off {days} apply {names}"
-        )
     return _apply(chosen, cmd)
 
 
@@ -649,11 +561,7 @@ def _dry_run(targets: list[Target], days: int, cmd: str) -> str:
             "It takes effect from your next session.",
         ]
         if s.mcp_switch == "claude":
-            lines.append(
-                "Claude Code must be closed while TokenOps changes ~/.claude.json; run it from "
-                "Claude Code and TokenOps prints the command to run once it is closed."
-            )
-            lines.append(PER_PROJECT)
+            lines.append(CLAUDE_NOTE.format(on=f"{cmd} mcp-on"))
     return "\n".join(lines)
 
 
@@ -696,7 +604,7 @@ def _apply(chosen: list[Target], cmd: str) -> str:
         f"Turn one back on with {cmd} mcp-on <name>, or all with {cmd} mcp-on all.",
     ]
     if surface.current().mcp_switch == "claude":
-        tail.append(PER_PROJECT)
+        tail.append(CLAUDE_NOTE.format(on=f"{cmd} mcp-on"))
     return "\n".join([head, *lines, *(tail if done else [])])
 
 
@@ -718,11 +626,6 @@ def on_command(words: list[str]) -> str:
         unknown = [w for w in words if w.lower() not in {n.lower() for n in names}]
         if unknown:
             return f"TokenOps did not turn off {', '.join(unknown)}. It turned off: {', '.join(names)}."
-    if s.mcp_switch == "claude" and claude_running():
-        return (
-            "Claude Code rewrites ~/.claude.json while it runs. Quit every Claude Code session, "
-            f"then run this in a terminal:\n  {_self_command()} saver mcp-on {' '.join(words)}"
-        )
     keep, lines, back = [], [], set()
     for rec in reversed(state):
         if "all" not in want and rec["server"].lower() not in want:

@@ -34,7 +34,8 @@ Code 0.5.0; Cursor 0.2.0.
   change for each, without changing anything; `saver mcp-off apply <name> ...` (or `all`) turns them
   off the way the agent's own toggle does, with a backup and a record; `saver mcp-on all` turns them back
   on. In Claude Code, Codex, Gemini CLI, Qwen Code, Copilot CLI, Antigravity and opencode; Cursor gets
-  the step to do by hand. Claude Code's `~/.claude.json` is only changed while Claude Code is closed.
+  the step to do by hand. In Claude Code it adds the servers to `deniedMcpServers` in your
+  `~/.claude/settings.json`, so it runs from inside Claude Code and covers every project.
   Qwen Code and Antigravity now get the "set up but never called" finding too.
 - Every report ends with a "Report an issue" link to a new doctor issue form, filled in with only your
   agent, plugin version and OS. A second link joins the Slack feedback group.
