@@ -26,6 +26,7 @@ from typing import Any
 
 from tokenops.capabilities.chronicle_trace_utils import chronicle_span
 from tokenops.capabilities.crossing import install_crossing_hook
+from tokenops.capabilities.dispatch_guard import reset_strict_dispatch, set_strict_dispatch
 from tokenops.capabilities.ledger_writers import writer_for
 from tokenops.framework.attribution import _build_attribution, merge_hop_dims
 from tokenops.framework.config import build_governance_stack, build_governor
@@ -154,6 +155,7 @@ def tokenops_run(
     controls: ApplyControls | PreviewControls | None = None,
     open_ledger_run: bool = True,
     async_writes: bool = True,
+    strict: bool = False,
 ) -> Iterator[TokenOpsBound]:
     """One hop under a governed trace: join the trace, bind span + governance.
 
@@ -169,6 +171,11 @@ def tokenops_run(
     With a plane, spend and completion writes are queued and sent in the background
     (``async_writes``, ADR 0003); ``admit`` and halt writes stay synchronous. Pass
     ``async_writes=False`` for a synchronous write per crossing.
+
+    Pass ``strict=True`` to fail closed if ``tokenops.providers.complete`` or
+    ``tokenops.providers.stream_complete`` is called directly instead of through
+    :func:`~tokenops.capabilities.wrap_complete`, :func:`~tokenops.capabilities.wrap_stream`,
+    or a Chronicle ``wrap_llm`` boundary (raises :class:`UngovernedDispatchError`).
     """
     install_crossing_hook()
 
@@ -229,6 +236,7 @@ def tokenops_run(
 
         bind_hop(reg)
         bind_span(span)
+        tok_outer_strict = set_strict_dispatch(strict)
         try:
             with run_scope(reg, span):
                 with _governance_scope(gov, attr, provider=prov or "", model=mdl or ""):
@@ -242,6 +250,7 @@ def tokenops_run(
                     )
         finally:
             clear_run_context()
+            reset_strict_dispatch(tok_outer_strict)
             if open_ledger_run:
                 # Drop this process's LocalRunState so a long-lived / shared-governor process
                 # does not leak per-trace window state.

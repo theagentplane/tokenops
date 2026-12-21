@@ -20,6 +20,9 @@ def init() -> None:
 
 
 # First-class SDK surface for agents / UIs talking to the plane.
+from tokenops.capabilities.dispatch_guard import (
+    UngovernedDispatchError as UngovernedDispatchError,
+)
 from tokenops.capabilities.ledger_writers import flush_ledger_writes as flush_ledger_writes
 from tokenops.capabilities.run import (
     TokenOpsBound as TokenOpsBound,
@@ -49,6 +52,7 @@ __all__ = [
     "ControlPlaneClient",
     "RequestContext",
     "TokenOpsBound",
+    "UngovernedDispatchError",
     "agentplane_run_scope",
     "bind_request_context",
     "clear_request_context",

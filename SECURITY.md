@@ -21,7 +21,14 @@ in:
 
 - **Enforcement runs in-process.** Governance is applied by wrapping your model-call
   function. A call path that skips the wrapper is not counted. In single-process
-  local use this is simply your own code, and not a concern.
+  local use this is simply your own code, and not a concern. To catch accidental
+  bypass through `tokenops.providers.complete` or `tokenops.providers.stream_complete`,
+  pass `strict=True` to `tokenops_run`: any direct call outside `wrap_complete`,
+  `wrap_stream`, or a Chronicle `wrap_llm` boundary then raises
+  `UngovernedDispatchError` instead of silently running ungoverned (while
+  `strict=False`, the default, and calls outside `tokenops_run` keep the standalone
+  path working). Direct calls to third-party provider SDKs that bypass
+  `tokenops.providers` altogether remain outside in-process enforcement.
 - **Shared-file deployments expose the ledger.** In the multi-container setup, agent
   containers mount the same database that holds budgets, spend, and halt state. An
   agent that can write files could change those numbers, and TokenOps would not

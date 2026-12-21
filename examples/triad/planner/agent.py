@@ -9,7 +9,6 @@ from typing import Any
 from examples.agents.types import StepCallback, StepEvent, TokenUsage
 from examples.app_config import PlannerServerConfig
 from examples.triad.planner.prompts import plan_prompt
-from tokenops.providers import complete
 
 
 def _parse_plan(content: str) -> tuple[list[str], list[str]]:
@@ -42,7 +41,13 @@ class PlannerAgent:
         complete_fn=None,
     ) -> tuple[list[str], list[str]]:
         cfg = self._config
-        do_complete = complete_fn or complete
+        if complete_fn is None:
+            raise ValueError(
+                "PlannerAgent.run requires complete_fn=... "
+                "(pass wrap_complete(...) for governed runs, or "
+                "tokenops.providers.complete explicitly for standalone use)"
+            )
+        do_complete = complete_fn
         messages = [
             {"role": "system", "content": "You are a planning agent. Reply with JSON only."},
             {"role": "user", "content": plan_prompt(goal, cfg.max_questions)},

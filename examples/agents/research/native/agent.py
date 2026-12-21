@@ -12,7 +12,6 @@ from examples.agents.research.tools import core
 from examples.agents.types import CorpusProfile, Finding, StepCallback, StepEvent, TokenUsage
 from examples.app_config import AgentServerConfig
 from tokenops.framework.context import current_governance
-from tokenops.providers import complete
 
 
 def _parse_decision(content: str) -> dict:
@@ -68,7 +67,13 @@ class NativeResearchAgent:
         service: str = "research",
     ) -> list[Finding]:
         cfg = self._config
-        do_complete = complete_fn or complete
+        if complete_fn is None:
+            raise ValueError(
+                "NativeResearchAgent.run requires complete_fn=... "
+                "(pass wrap_complete(...) for governed runs, or "
+                "tokenops.providers.complete explicitly for standalone use)"
+            )
+        do_complete = complete_fn
         search_fn = make_search_tool(corpus_profile, service=service, on_step=on_step)
         context: list[dict] = []
         findings: list[Finding] = []
