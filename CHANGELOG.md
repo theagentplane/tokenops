@@ -30,6 +30,8 @@ Compatible: additive, plus fixes.
 - Codex: `$tokenops:saver` and the doctor still warn that Codex skipped the TokenOps hooks after you change
   a saver setting, or turn saver mode off and on, in that chat. They went by the last settings save, so any
   change hid the warning. They now go by when saver mode was first turned on, kept as `saver_on_at`.
+- Copilot: the doctor's sessions table now shows each session's own id. Every Copilot log is named
+  `events.jsonl`, so every row read "events" and `--session` could not pick one.
 
 ## [2.11.0] - 2026-12-19
 

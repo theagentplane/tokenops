@@ -69,8 +69,9 @@ class CacheLifetime:
 
 
 # Log files whose name is the same in every session: the session is named by a folder above them
-# (Antigravity: brain/<id>/.system_generated/logs/transcript_full.jsonl).
-_SHARED_NAMES = {"transcript_full", "transcript"}
+# (Antigravity: brain/<id>/.system_generated/logs/transcript_full.jsonl; Copilot:
+# session-state/<id>/events.jsonl).
+_SHARED_NAMES = {"transcript_full", "transcript", "events"}
 _SKIP_DIRS = {"logs", ".system_generated"}
 
 
