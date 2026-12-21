@@ -34,6 +34,15 @@ COPILOT_CLI = surface.Surface(
     ),
     credit=("AI credits", 0.01),  # read per call from the session logs (events.billed)
     provider="GitHub",
+    mcp_files=(
+        "~/.copilot/mcp-config.json#mcpServers",
+        "{cwd}/.mcp.json#mcpServers",
+        "{cwd}/.github/mcp.json#mcpServers",
+    ),
+    mcp_off="run copilot mcp disable {name}",
+    mcp_switch="copilot",  # runs copilot mcp disable
+    mcp_deferred=True,  # Copilot CLI's tool search
+    mcp_any="{name}",  # how its log names a server's tools is not documented: any mention counts
 )
 
 surface.use(COPILOT_CLI)

@@ -27,6 +27,18 @@ OPENCODE = surface.Surface(
         " for one) are priced as Claude Sonnet 5.5, to show where usage goes."
     ),
     provider="your provider",
+    mcp_files=(
+        "~/.config/opencode/opencode.json#mcp.servers",
+        "~/.config/opencode/opencode.json#mcp",
+        "~/.config/opencode/opencode.jsonc#mcp.servers",
+        "~/.config/opencode/opencode.jsonc#mcp",
+        "{cwd}/opencode.json#mcp.servers",
+        "{cwd}/opencode.json#mcp",
+        "{cwd}/opencode.jsonc#mcp.servers",
+        "{cwd}/opencode.jsonc#mcp",
+    ),
+    mcp_off='set "enabled": false for it in opencode.json',
+    mcp_switch="opencode",
 )
 
 surface.use(OPENCODE)

@@ -242,6 +242,7 @@ the opt-in `prune` saver, which hides code comments and docstrings the agent rea
 | **Output trim** | Cuts a tool result over about 8,000 tokens to its start and end, with a note on how to read the rest. |
 | **Loop guard** | When the agent repeats a call that keeps returning the same thing, tells it so, then stops the turn. |
 | **Spend cap** | `saver cap 5 day` (or `session`) holds your next message once spend reaches $5 at API list prices. |
+| **Unused MCP off** | `saver set mcp on` switches off, at a session's start, MCP servers you have not called in 7 days or that failed their last 10 starts (failures: Claude Code only), tells you, and takes effect from the next session. `saver mcp` is a dry run; `saver mcp restore <name>` turns one back on and leaves it alone for 14 days. |
 | **Saver A/B** | Set a saver to `ab` and it runs in a random half of your sessions; `saver-eval` shows what it saved or cost you. |
 
 </details>

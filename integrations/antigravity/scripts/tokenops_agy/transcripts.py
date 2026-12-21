@@ -18,6 +18,7 @@ import os
 import re
 import time
 
+from tokenops_core import overhead
 from tokenops_core.calls import Prompt, rank
 from tokenops_core.rtk import RTK_CMD
 from tokenops_core.sessions import Typed, Used, epoch, prompts
@@ -173,6 +174,12 @@ def surface(path: str) -> str:
 
 def conversation(path: str) -> str:
     return os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(path))))
+
+
+def mcp_logs(since: float, project: str) -> list[str]:
+    """Session logs written since ``since``, for the ``mcp`` saver. Every project's: the agent's own
+    switch covers them all."""
+    return overhead.written_since(files(), since)
 
 
 def find(days: int = 7, top: int = 3) -> tuple[list[Prompt], list[Prompt], int, int]:

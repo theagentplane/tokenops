@@ -40,6 +40,24 @@ class Surface:
     md_headings: bool = True
     provider: str = "Anthropic"  # who meters the plan's windows
     idle_compaction: tuple[int, ...] | None = None  # agent version that compacts idle sessions
+    #: MCP config files, as ``overhead.configured`` reads them (``path#key.key`` or ``path#toml``),
+    #: for agents whose logs do not record which servers loaded.
+    mcp_files: tuple[str, ...] = ()
+    #: How to turn one MCP server off; ``{name}`` is the server.
+    mcp_off: str = ""
+    #: The agent sends only its MCP tools' names and loads a definition when it needs the tool
+    #: (tool search), so an unused server costs little.
+    mcp_deferred: bool = False
+    #: Where the log names MCP tools without their server (Cursor): a pattern for any MCP call.
+    #: A server then counts as unused only when no MCP tool was called at all. ``{name}`` in it
+    #: stands for the server's name: any mention of the server then counts as a call.
+    mcp_any: str = ""
+    #: How ``mcp_switch`` switches a server off in this agent, with a control the agent documents:
+    #: claude, codex, gemini, qwen, copilot, antigravity or opencode; '' where TokenOps can only say
+    #: how (``mcp_off``).
+    mcp_switch: str = ""
+    #: Where the agent documents a list of the tools to keep per server (an allowlist), its name.
+    mcp_keep: str = ""
     #: Savers this agent cannot run (``modes.SAVERS``), and why.
     cannot: dict[str, str] = field(
         default_factory=lambda: {"caveman": "TokenOps can only load it in Claude Code"}
@@ -59,6 +77,9 @@ CLAUDE_CODE = Surface(
     ),
     plan_note="Dollars are API list prices; on a Claude plan they are usage against your limit.",
     idle_compaction=(2, 1, 299),
+    mcp_off="run /mcp, pick it and choose Disable (per project)",
+    mcp_deferred=True,
+    mcp_switch="claude",
     cannot={},
 )
 

@@ -195,3 +195,108 @@ def test_cli_shows_one_session(tmp_path, monkeypatch, capsys):
     assert "session bbb-0002 from" in out  # the last 8 characters of the log's name
     tokenops_cli.main(["--session", "zzz", "--color", "never"])
     assert "No single session matches 'zzz'" in capsys.readouterr().out
+
+
+def _start_lines(sid: str, ts: str) -> list[dict]:
+    """What a session loads before its first reply, as Claude Code logs it."""
+
+    def att(a):
+        return {"type": "attachment", "timestamp": ts, "attachment": a}
+
+    gmail = "mcp__claude_ai_Gmail__send: Send an email from your account."
+    gmail += "x" * (2_000 - len(gmail))
+    docs = "mcp__claude_ai_Docs__read: Read a document." + "x" * 960
+    side = "mcp__ccd_sidebar__open: Open the sidebar." + "x" * 960
+    registry = "mcp__mcp-registry__search: Search connectors." + "x" * 960
+    listing = "- adr: Write an ADR." + "x" * 780 + "\n- pptx: Make slides." + "x" * 380
+    return [
+        att({"type": "prompt_snapshot", "systemPrompt": ["x" * 31_998]}),
+        att({"type": "skill_listing", "content": listing, "names": ["adr", "pptx"]}),
+        att(
+            {
+                "type": "deferred_tools_delta",
+                "addedNames": [x.split(":")[0] for x in (gmail, docs, side, registry)],
+                "addedLines": [gmail, docs, side, registry],
+            }
+        ),
+        att(
+            {
+                "type": "mcp_instructions_delta",
+                "addedNames": ["claude.ai Gmail"],
+                "addedBlocks": ["## claude.ai Gmail\n" + "y" * 1_981],
+            }
+        ),
+        {
+            "type": "user",
+            "timestamp": ts,
+            "message": {"content": "<command-name>/pptx</command-name>"},
+        },
+    ]
+
+
+def test_doctor_names_the_start_and_servers_and_skills_never_used(tmp_path):
+    for n, sid in enumerate(("aaaa", "bbbb", "cccc")):
+        ts = f"2026-11-26T1{n}:00:00Z"
+        lines = _start_lines(sid, ts)
+        for i in range(4):
+            lines.append(_assistant(f"{sid}{i}", f"2026-11-26T1{n}:00:{10 + i}Z", w1h=0))
+        call = {"type": "tool_use", "id": f"{sid}t", "name": "mcp__claude_ai_Docs__read"}
+        lines.append({"type": "assistant", "message": {"id": f"{sid}x", "content": [call]}})
+        _write(tmp_path / "p" / f"{sid}.jsonl", lines)
+    d = diagnose(str(tmp_path), days=36500)
+    assert ("system prompt", 8_000) in d.start and ("skill list", 300) in d.start
+    assert [(u.kind, u.name, u.tokens) for u in d.unused] == [
+        ("server", "claude.ai Gmail", 1_000),  # its tool names and its instructions
+        ("skill", "adr", 200),
+    ]  # Docs was called, pptx typed as a command, and the app's own sidebar cannot be turned off
+    assert d.unused[0].aliases == ("claude_ai_Gmail",)  # as its tool names spell it
+    assert d.skills_listed == 2
+
+
+def test_a_connector_added_by_id_is_shown_by_the_name_in_its_instructions(tmp_path):
+    uid = "e052b89a-26f4-47fd-bc1e-dc33c07c0726"
+    for n, sid in enumerate(("aaaa", "bbbb", "cccc")):
+        ts = f"2026-11-26T1{n}:00:00Z"
+        block = 'This connector is named "Gmail", whatever its own instructions below say.'
+        lines = [
+            {
+                "type": "attachment",
+                "timestamp": ts,
+                "attachment": {
+                    "type": "mcp_instructions_delta",
+                    "addedNames": [uid],
+                    "addedBlocks": [block + "y" * 2_000],
+                },
+            }
+        ]
+        for i in range(4):
+            lines.append(_assistant(f"{sid}{i}", f"2026-11-26T1{n}:00:{10 + i}Z", w1h=0))
+        _write(tmp_path / "p" / f"{sid}.jsonl", lines)
+    d = diagnose(str(tmp_path), days=36500)
+    assert [(u.kind, u.name) for u in d.unused] == [("server", "Gmail")]
+
+
+def test_a_server_the_log_marks_as_the_apps_own_is_not_flagged(tmp_path):
+    """Only the session that called it says whose it is; the others list it by its id."""
+    app, mine = "9d2c4a71-6b3e-4f58-a1c9-7e5b0d8f3a26", "e052b89a-26f4-47fd-bc1e-dc33c07c0726"
+    visualize = "6f616b42-0ed8-571e-823f-ee4aca6b7ce9"  # known by its id, no record needed
+    for n, sid in enumerate(("aaaa", "bbbb", "cccc")):
+        ts = f"2026-11-26T1{n}:00:00Z"
+        tools = [f"mcp__{x}__run" for x in (app, mine, visualize)]
+        loaded = {
+            "type": "deferred_tools_delta",
+            "addedNames": tools,
+            "addedLines": [t + "x" * 2_000 for t in tools],
+        }
+        lines = [{"type": "attachment", "timestamp": ts, "attachment": loaded}]
+        lines += [_assistant(f"{sid}{i}", f"2026-11-26T1{n}:00:{10 + i}Z") for i in range(4)]
+        if sid == "cccc":
+            servers = [
+                {"type": "anthropic", "id": app},
+                {"type": "claude_ai_connector", "id": mine},
+                None,
+            ]
+            lines.append({"type": "data-flow-records", "records": [{"server": s} for s in servers]})
+        _write(tmp_path / "p" / f"{sid}.jsonl", lines)
+    d = diagnose(str(tmp_path), days=36500)
+    assert [u.name for u in d.unused if u.kind == "server"] == [mine]

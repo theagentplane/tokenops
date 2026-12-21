@@ -1,6 +1,6 @@
 ---
 name: tokenops-saver
-description: TokenOps saver mode for Cursor. Run when the user types /tokenops-saver with on, off, status, set, or trim.
+description: TokenOps saver mode for Cursor. Run when the user types /tokenops-saver with on, off, status, set, trim or mcp (which MCP servers you never call).
 ---
 
 Run the TokenOps CLI once, with the user's words after /tokenops-saver (default: status).

@@ -150,9 +150,9 @@ def post_tool_use(payload: dict) -> dict | None:
     tool = str(payload.get("tool_name") or "")
     text, parsed = _output_text(payload.get("tool_output"))
     command = _command(payload)
-    row = {"k": "t", **ledger.ids(payload), "n": len(text), "rtk": ledger.is_rtk(command)}
-    ledger.append(row)
     mcp = tool.startswith(MCP)
+    row = {"k": "t", **ledger.ids(payload), "n": len(text), "rtk": ledger.is_rtk(command)}
+    ledger.append({**row, "mcp": True} if mcp else row)
     can = CAN | {Can.OUTPUT} if mcp else CAN
     d = governor.handle(
         _event(

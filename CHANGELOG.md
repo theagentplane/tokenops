@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Compatible: additive. Every change is in the coding-agent plugins; the SDK is unchanged.
+
+### Added
+
+- The doctor says what every call starts with, and what in it you never use (ADR 0027). In Claude Code
+  the fixed-overhead finding now splits the start into its parts (system prompt, skill list, MCP tool
+  names and instructions, subagent list, and the rest), and two new findings name the MCP servers and the
+  skills that loaded in your sessions but were never used, with their tokens per call, what they cost
+  and how to turn them off. Codex, Gemini CLI, Copilot CLI, Cursor and opencode read their MCP config and
+  name the servers set up there that no session called. Cursor's ledger now marks MCP tool calls.
+- A new saver, `mcp`, switches off the MCP servers you never call or that never start (ADR 0028). It is
+  off until you run `saver set mcp on`. At a session's start it then switches off every server set up
+  for 7 days and not called in them (`"mcp": {"unused_days": 14}` in `config.json` changes that), and in
+  Claude Code every server whose last 10 starts failed, with the reason. The first time in a project it
+  names each server, why, and how to undo it; after that, one line each. It takes effect from the next
+  session. `saver mcp` shows what it did and would do, changing nothing. `saver mcp restore <name>|all`
+  turns a server back on; TokenOps then leaves it alone for 14 days, also when you turn it back on in the
+  agent itself. It only uses settings and commands the agents document: this project's settings in Gemini
+  CLI, Qwen Code and opencode, every project's in Claude Code, Codex, Copilot CLI and Antigravity. Cursor
+  gets a report only. In Gemini CLI, which sends every tool definition with every call, it also cuts a
+  server you use to the tools you called. The doctor counts calls per MCP tool, names servers that never
+  start, and points at the saver. Qwen Code and Antigravity now get the "set up but never called" finding too.
+
 ## [2.12.0] - 2026-12-21
 
 Compatible: additive, plus fixes. Every change is in the coding-agent plugins and the release process;

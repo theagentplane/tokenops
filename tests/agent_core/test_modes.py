@@ -90,7 +90,7 @@ def test_what_earlier_versions_wrote_still_counts(load):
     [
         ("antigravity", "tokenops_agy", {"trim", "loop_guard", "prune", "caveman"}),
         ("copilot-cli", "tokenops_copilot", {"resume_guard", "cap", "caveman"}),
-        ("cursor", "tokenops_cursor", {"caveman"}),
+        ("cursor", "tokenops_cursor", {"caveman", "mcp"}),
         ("claude-code", "", set()),
     ],
 )

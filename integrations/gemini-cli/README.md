@@ -63,10 +63,19 @@ off: `/hooks` lists them. Needs Node (which Gemini CLI has) and Python 3.9+; not
 - **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
   today's spend reaches $5, at API list prices. Sending it again goes through; `/tokenops:saver cap off`
   removes it.
+- **Unused MCP servers.** `/tokenops:saver set mcp on` (off until you ask) switches off, at a
+  session's start, the MCP servers you have set up for 7 days and not called in them. It uses
+  `mcp.excluded` in the project's `.gemini/settings.json` (your own `settings.json` when git tracks
+  that file or the folder is not trusted). Gemini CLI sends every tool definition with every call,
+  so a server you do use is cut to the tools you called, with `includeTools`. Its logs do not say
+  when a server fails to start. It takes effect from the next session and tells you what it did.
+  `/tokenops:saver mcp` shows what it did and would do, changing nothing; `/tokenops:saver mcp
+  restore <name>` (or `all`) turns a server back on, and TokenOps then leaves it alone for 14 days.
+  Set another period with `{"mcp": {"unused_days": 14}}` in the settings file.
 
 ### Settings, per saver
 
-Savers here: `resume_guard`, `rtk`, `trim`, `loop_guard`, `cap`, `prune`. Each is on unless you turn it off, except that `prune` (hides comments and docstrings in code the agent reads) is off until you ask; `cap` acts once you set an amount.
+Savers here: `resume_guard`, `rtk`, `trim`, `loop_guard`, `cap`, `prune`, `mcp`. Each is on unless you turn it off, except that `prune` (hides comments and docstrings in code the agent reads) and `mcp` are off until you ask; `cap` acts once you set an amount.
 
 `/tokenops:saver status` lists them, and `/tokenops:saver set <saver> on|off|ab` changes one, for example
 `/tokenops:saver set rtk off`. The settings file is `~/.tokenops/gemini-cli/config.json`; edit it by hand if you prefer:
