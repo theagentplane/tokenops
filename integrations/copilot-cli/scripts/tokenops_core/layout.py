@@ -310,8 +310,9 @@ def markdown(r: Report) -> str:
     """The report for an agent's chat panel: the same order, as Markdown."""
     s = surface.current()
     dot = _DOT[r.headline_level]
+    h3, h4 = _heads(s)
     out = [
-        f"### {dot} {r.headline}".replace("###  ", "### "),
+        h3(f"{dot} {r.headline}".strip()),
         "",
         f"*TokenOps doctor · {s.name} · {r.scope}*",
     ]
@@ -325,7 +326,7 @@ def markdown(r: Report) -> str:
             "| "
             + " | ".join(
                 f"{_DOT[f.level] + ' ' if f.level in (HIGH, MID) else ''}**{f.value}**"
-                + (f"<br>{f.note}" if f.note else "")
+                + (f"{'<br>' if s.md_headings else ' · '}{f.note}" if f.note else "")
                 for f in r.figures
             )
             + " |",
@@ -347,10 +348,10 @@ def markdown(r: Report) -> str:
             if many
             else "Your most expensive prompt"
         )
-        out += ["", "---", "", f"#### {head} ({100 * r.prompts_share:.0f}% of usage)", ""]
+        out += ["", "---", "", h4(f"{head} ({100 * r.prompts_share:.0f}% of usage)"), ""]
         out += _prompts_md(r)
     out += _sessions_md(r)
-    out += ["", "#### Where your usage goes", ""]
+    out += ["", h4("Where your usage goes"), ""]
     for name, share in r.usage:
         if share < 0.005:
             continue
@@ -367,6 +368,17 @@ def markdown(r: Report) -> str:
     if r.notes:
         out += ["", *(f"*{n.strip()}*  " for n in r.notes)]
     return "\n".join(out).rstrip() + "\n"
+
+
+def _heads(s: surface.Surface):
+    """Writers for the report's headline and section heads.
+
+    Headings where the agent renders them; bold lines where it prints a heading's ``#`` marks as
+    they are (the Codex CLI, card b34).
+    """
+    if s.md_headings:
+        return (lambda t: f"### {t}"), (lambda t: f"#### {t}")
+    return (lambda t: f"**{t}**"), (lambda t: f"**{t}**")
 
 
 def _code(t: str) -> str:
@@ -407,7 +419,7 @@ def _sessions_md(r: Report) -> list[str]:
         return []
     total = r.total or 1e-9
     names: dict[str, str] = {}
-    out = ["", "#### Your most expensive sessions", "",
+    out = ["", _heads(surface.current())[1]("Your most expensive sessions"), "",
            "| Share | Cost | Session | Started | Project | Size |", "|---|---|---|---|---|---|"]  # fmt: skip
     for row in rows[:3]:
         names.setdefault(row.project, f"project {chr(65 + len(names) % 26)}")

@@ -23,6 +23,7 @@ CODEX = surface.Surface(
     share="github.com/theagentplane/tokenops",
     plan_note="Dollars are API list prices; on a ChatGPT plan they are usage against your limit.",
     provider="OpenAI",
+    md_headings=False,  # the Codex CLI prints "### " and "<br>" as they are (card b34)
 )
 
 surface.use(CODEX)

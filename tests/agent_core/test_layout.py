@@ -223,3 +223,21 @@ def test_antigravity_gets_the_plain_layout_and_unicode_in_a_hook(monkeypatch):
     assert 'report="plain"' in src.read_text(encoding="utf-8")
     monkeypatch.setattr(sys, "stdout", io.StringIO())
     assert sys.stdout.encoding is None  # what cli reads: in memory, so Unicode is fine
+
+
+def test_codex_markdown_has_no_headings_or_html_and_other_agents_keep_theirs():
+    """The Codex CLI shows a heading's ``###`` and ``<br>`` raw (card b34); only Codex changes."""
+    d = _diag()
+    keep = doctor.render(d, fmt="markdown")
+    assert keep.startswith("### ") and "#### Where your usage goes" in keep and "<br>" in keep
+    assert "#### Your most expensive sessions" in keep
+    surface.use(surface.Surface("Codex", "Codex", "codex", "gpt-6", md_headings=False))
+    text = doctor.render(d, fmt="markdown")
+    assert not [ln for ln in text.splitlines() if ln.lstrip().startswith("#")]
+    assert "<br" not in text.lower()
+    assert "**Where your usage goes**" in text and "**Your most expensive sessions**" in text
+    codex = ROOT / "integrations" / "codex" / "scripts" / "tokenops_codex" / "__init__.py"
+    assert "md_headings=False" in codex.read_text(encoding="utf-8")
+    plugins = (ROOT / "integrations").glob("*/scripts/tokenops_*/__init__.py")
+    others = [p for p in plugins if p != codex and "md_headings" in p.read_text(encoding="utf-8")]
+    assert not others  # every other agent keeps headings and <br>

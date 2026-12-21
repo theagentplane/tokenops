@@ -35,6 +35,9 @@ class Surface:
     #: repeats it in a chat panel, "text" where a hook shows it as it is in a terminal, "plain"
     #: where it may land in a proportional font (``layout.FORMATS``).
     report: str = "markdown"
+    #: The Markdown report uses headings and ``<br>``. False where the agent shows a heading's ``#``
+    #: marks and HTML as they are (the Codex CLI): bold lines and " · " instead.
+    md_headings: bool = True
     provider: str = "Anthropic"  # who meters the plan's windows
     idle_compaction: tuple[int, ...] | None = None  # agent version that compacts idle sessions
     #: Savers this agent cannot run (``modes.SAVERS``), and why.

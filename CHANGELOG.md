@@ -23,6 +23,9 @@ Compatible: additive, plus fixes.
 
 ### Fixed
 
+- Codex: the doctor report no longer shows `###`, `####` and `<br>` in the Codex CLI. In Codex only, its
+  headings are bold lines and ` · ` separates a key figure from its note; other agents are unchanged.
+
 - Codex: a large output no longer stops a script halfway. Codex often runs commands from a small script,
   and there the output trim made the script fail, so its later commands never ran. TokenOps now leaves
   such an output whole, tells Codex to read less next time and counts no saving. The loop guard's stop,
