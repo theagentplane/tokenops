@@ -274,3 +274,29 @@ def test_a_connector_added_by_id_is_shown_by_the_name_in_its_instructions(tmp_pa
         _write(tmp_path / "p" / f"{sid}.jsonl", lines)
     d = diagnose(str(tmp_path), days=36500)
     assert [(u.kind, u.name) for u in d.unused] == [("server", "Gmail")]
+
+
+def test_a_server_the_log_marks_as_the_apps_own_is_not_flagged(tmp_path):
+    """Only the session that called it says whose it is; the others list it by its id."""
+    app, mine = "9d2c4a71-6b3e-4f58-a1c9-7e5b0d8f3a26", "e052b89a-26f4-47fd-bc1e-dc33c07c0726"
+    visualize = "6f616b42-0ed8-571e-823f-ee4aca6b7ce9"  # known by its id, no record needed
+    for n, sid in enumerate(("aaaa", "bbbb", "cccc")):
+        ts = f"2026-11-26T1{n}:00:00Z"
+        tools = [f"mcp__{x}__run" for x in (app, mine, visualize)]
+        loaded = {
+            "type": "deferred_tools_delta",
+            "addedNames": tools,
+            "addedLines": [t + "x" * 2_000 for t in tools],
+        }
+        lines = [{"type": "attachment", "timestamp": ts, "attachment": loaded}]
+        lines += [_assistant(f"{sid}{i}", f"2026-11-26T1{n}:00:{10 + i}Z") for i in range(4)]
+        if sid == "cccc":
+            servers = [
+                {"type": "anthropic", "id": app},
+                {"type": "claude_ai_connector", "id": mine},
+                None,
+            ]
+            lines.append({"type": "data-flow-records", "records": [{"server": s} for s in servers]})
+        _write(tmp_path / "p" / f"{sid}.jsonl", lines)
+    d = diagnose(str(tmp_path), days=36500)
+    assert [u.name for u in d.unused if u.kind == "server"] == [mine]

@@ -366,3 +366,38 @@ def test_a_connector_id_is_never_shown_alone(home):
     assert "connector 28f752de, name not in your logs" in mcp_switch.command(["mcp-on"], d)
     mcp_switch.command(["mcp-on", "28f752de"], d)
     assert _read(f) == {"projects": {"/a": {}}}
+
+
+def test_claude_code_leaves_out_servers_already_off_everywhere(home):
+    _agent("claude", "Claude Code")
+    f = _write(
+        home / ".claude.json",
+        {"projects": {"/a": {"enabledMcpServers": ["computer-use"]}, "/b": {}}},
+    )
+    d = _diagnose(unused=["computer-use", "docs"])
+    mcp_switch.command(["mcp-off", "apply", "computer-use"], d)
+    out = mcp_switch.command(["mcp-off"], d)
+    assert "computer-use" not in out and "  - docs: " in out
+    mcp_switch.command(["mcp-off", "apply", "all"], d)
+    assert "Nothing to turn off" in mcp_switch.command(["mcp-off"], d)
+    data = _read(f)
+    data["projects"]["/new"] = {}  # a project opened since: both are on there
+    _write(f, data)
+    out = mcp_switch.command(["mcp-off"], d)
+    assert "  - computer-use: " in out and "  - docs: " in out
+
+
+def test_a_connector_off_under_one_name_only_is_still_listed(home):
+    _agent("claude", "Claude Code")
+    names = ["Gmail", "claude.ai Gmail", "claude_ai_Gmail", UID]
+    f = _write(home / ".claude.json", {"projects": {"/a": {"disabledMcpServers": names[:2]}}})
+    assert "  - Gmail (connector" in mcp_switch.command(["mcp-off"], _connectors())
+    _write(f, {"projects": {"/a": {"disabledMcpServers": names}}})
+    assert "Gmail" not in mcp_switch.command(["mcp-off"], _connectors())
+
+
+def test_a_server_that_is_merely_not_enabled_is_still_listed(home):
+    _agent("claude", "Claude Code")
+    _write(home / ".claude.json", {"projects": {"/a": {"enabledMcpServers": []}}})
+    d = _diagnose(unused=["computer-use"])
+    assert "  - computer-use: " in mcp_switch.command(["mcp-off"], d)

@@ -397,7 +397,7 @@ def _claude_on(rec: dict) -> str:
 # ---- is it already off? ------------------------------------------------------------------- #
 
 
-def already_off(name: str, file: str = "") -> bool:
+def already_off(name: str, file: str = "", aliases: tuple[str, ...] = ()) -> bool:
     """True when the agent's own switch (not the server's config entry, which
     ``overhead.configured`` reads) has the server off already."""
     how = surface.current().mcp_switch
@@ -411,7 +411,30 @@ def already_off(name: str, file: str = "") -> bool:
     if how == "qwen" and file:
         data = _read_json(file) or {}
         return name in ((data.get("mcp") or {}).get("excluded") or [])
+    if how == "claude":
+        return _claude_already_off(_claude_names(name, aliases))
     return False
+
+
+def _claude_already_off(names: list[str]) -> bool:
+    """True when every project has every name off: in ``disabledMcpServers``, or taken out of
+    ``enabledMcpServers`` by TokenOps and not put back. A server merely absent from
+    ``enabledMcpServers`` is not known to be off: the desktop app loads some regardless."""
+    projects = (_read_json(claude_json()) or {}).get("projects")
+    entries = [(p, e) for p, e in projects.items() if isinstance(e, dict)] if projects else []
+    taken = {
+        (e["path"][1], e["item"])
+        for rec in _state()
+        if rec.get("op") == "projects"
+        for e in rec["edits"]
+        if e["op"] == "remove"
+    }
+    return bool(entries) and all(
+        n in (e.get("disabledMcpServers") or [])
+        or ((p, n) in taken and n not in (e.get("enabledMcpServers") or []))
+        for p, e in entries
+        for n in names
+    )
 
 
 # ---- planning and applying ---------------------------------------------------------------- #
@@ -529,11 +552,11 @@ def candidates(
     diagnose: Callable[[int, int], object], days: int
 ) -> list[tuple[str, str, tuple[str, ...]]]:
     """(server, the file that sets it up, its other names) for every server the doctor finds
-    unused."""
+    unused, less those already off (old sessions still show them loaded)."""
     d = diagnose(days, 0)
     out: list[tuple[str, str, tuple[str, ...]]] = []
     for u in getattr(d, "unused", []):
-        if u.kind == "server":
+        if u.kind == "server" and not already_off(u.name, "", u.aliases):
             out.append((u.name, "", u.aliases))
     files = getattr(d, "unused_files", {}) or {}
     for name in getattr(d, "unused_config", []):

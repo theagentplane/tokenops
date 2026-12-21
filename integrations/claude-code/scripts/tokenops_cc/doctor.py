@@ -47,13 +47,15 @@ class ToolScan:
     starts: list[Start] = field(default_factory=list)  # what each session loaded
     servers: set[str] = field(default_factory=set)  # MCP servers called (``overhead.key``)
     skills: set[str] = field(default_factory=set)  # skills used, by the Skill tool or a command
+    app: set[str] = field(default_factory=set)  # the app's own servers, by id (``overhead.key``)
 
 
 _MCP = re.compile(r"mcp__(.+?)__")
 #: MCP servers the Claude apps add to every session, which /mcp cannot turn off.
 APP_SERVERS = re.compile(
     r"^(ccd_.*|ide|claude_vscode|claude_code_remote|hearthbot|mcp_registry|scheduled_tasks|"
-    r"terminal|visualize)$"  # as ``overhead.key`` spells them
+    r"terminal|visualize|6f616b42_0ed8_571e_823f_ee4aca6b7ce9)$"  # as ``overhead.key`` spells
+    # them; the id is visualize, which some sessions list by it
 )
 
 
@@ -102,6 +104,17 @@ def _attachment(a: dict, start: Start, early: bool) -> None:
         start.parts["system"] = len(json.dumps(a.get("systemPrompt") or ""))
 
 
+def _app_servers(records: object) -> set[str]:
+    """The servers a call log marks as the app's own (type ``anthropic``; a connector the user
+    added is ``claude_ai_connector``). Only called servers are logged there."""
+    servers = [r.get("server") for r in records or [] if isinstance(r, dict)]  # type: ignore[union-attr]
+    return {
+        overhead.key(str(s["id"]))
+        for s in servers
+        if isinstance(s, dict) and s.get("type") == "anthropic" and s.get("id")
+    }
+
+
 def _scan_tools(path: str, seen: set[str], scan: ToolScan) -> None:
     """Add one transcript to ``scan``.
 
@@ -127,6 +140,8 @@ def _scan_tools(path: str, seen: set[str], scan: ToolScan) -> None:
                 early = False
             if isinstance(o.get("attachment"), dict):
                 _attachment(o["attachment"], start, early)
+            if o.get("type") == "data-flow-records":
+                scan.app |= _app_servers(o.get("records"))
             if o.get("isCompactSummary"):
                 done.clear()  # after compacting, earlier reads are gone from the context
             content = (o.get("message") or {}).get("content")
@@ -189,6 +204,8 @@ def diagnose(projects_dir: str, days: int = 7, cwd: str | None = None, top: int 
         if os.path.getmtime(path) < cutoff:
             continue
         _scan_tools(path, seen, scan)
+    for start in scan.starts:  # one session may name an app server that another only lists by id
+        start.servers = {k: n for k, n in start.servers.items() if k not in scan.app}
     return build(
         days,
         worst,
