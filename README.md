@@ -159,7 +159,7 @@ price. One such prompt cost $7.41 at API list prices; with `/compact` before lea
 As a Claude Code plugin:
 
 ```
-/plugin marketplace add theagentplane/tokenops
+/plugin marketplace add theagentplane/tokenops#stable
 /plugin install tokenops@tokenops
 /tokenops:doctor
 ```
@@ -247,18 +247,20 @@ the opt-in `prune` saver, which hides code comments and docstrings the agent rea
 </details>
 
 Install from a terminal, not inside the agent, then restart the agent. Where an install starts with
-`git clone`, keep the folder: the agent loads the plugin from it.
+`git clone`, keep the folder: the agent loads the plugin from it. Installs follow the `stable` branch,
+which moves only on a release, so an update brings a released, versioned plugin and never a
+half-merged change from `main`. Cloned before 2.12.0? `git -C tokenops switch stable` once.
 
 ### <img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/claude-code.svg" width="28" height="28" alt="" align="center" /> Claude Code
 
 **Works in** the Claude Code CLI, the Claude desktop app (Code tab) and the VS Code extension.
 
 ```
-claude plugin marketplace add theagentplane/tokenops
+claude plugin marketplace add theagentplane/tokenops#stable
 claude plugin install tokenops@tokenops
 ```
 
-Or inside Claude Code: `/plugin marketplace add theagentplane/tokenops`, then `/plugin install tokenops@tokenops`.
+Or inside Claude Code: `/plugin marketplace add theagentplane/tokenops#stable`, then `/plugin install tokenops@tokenops`.
 
 | Run | Command |
 |---|---|
@@ -275,7 +277,7 @@ Every saver works here, plus [caveman](https://github.com/JuliusBrussee/caveman)
 **Works in** the Codex CLI and the Codex VS Code extension.
 
 ```
-codex plugin marketplace add theagentplane/tokenops
+codex plugin marketplace add theagentplane/tokenops --ref stable
 codex plugin add tokenops@tokenops
 ```
 
@@ -297,7 +299,7 @@ that change settings ask to run outside Codex's sandbox: approve it.
 **Works in** the Gemini CLI, in a terminal.
 
 ```
-git clone https://github.com/theagentplane/tokenops
+git clone -b stable https://github.com/theagentplane/tokenops
 gemini extensions install tokenops/integrations/gemini-cli
 ```
 
@@ -318,7 +320,7 @@ The commands are answered by a hook and never reach the model, so they use none 
 **Works in** the Antigravity CLI (`agy`), the Antigravity App and the Antigravity IDE. One install covers all three.
 
 ```
-agy plugin install https://github.com/theagentplane/tokenops/tree/main/integrations/antigravity
+agy plugin install https://github.com/theagentplane/tokenops/tree/stable/integrations/antigravity
 ```
 
 Close the App and IDE first, or the install fails with "Access is denied".
@@ -338,7 +340,7 @@ Antigravity's hooks do not see a tool's output, so the output trim and loop guar
 doctor adds up sessions from both.
 
 ```
-copilot plugin marketplace add theagentplane/tokenops
+copilot plugin marketplace add theagentplane/tokenops#stable
 copilot plugin install tokenops@tokenops
 ```
 
@@ -359,7 +361,7 @@ prompt, so the resume guard and spend cap do not run here.
 **Works in** Cursor, also sold as Grok Build.
 
 ```
-git clone https://github.com/theagentplane/tokenops
+git clone -b stable https://github.com/theagentplane/tokenops
 cp -R tokenops/integrations/cursor ~/.cursor/plugins/local/tokenops
 ```
 
@@ -380,7 +382,7 @@ install it. **Update:** `git -C tokenops pull` and copy again. [Full guide](inte
 **Works in** the Qwen Code CLI, in a terminal.
 
 ```
-git clone https://github.com/theagentplane/tokenops
+git clone -b stable https://github.com/theagentplane/tokenops
 qwen extensions install tokenops/integrations/qwen-code
 ```
 
@@ -399,7 +401,7 @@ Qwen Code cuts shell output at about 25,000 characters, so set a smaller trim fo
 **Works in** the opencode 1.x CLI. Not yet in opencode 2 or its desktop app.
 
 ```
-git clone https://github.com/theagentplane/tokenops
+git clone -b stable https://github.com/theagentplane/tokenops
 opencode plugin "$PWD/tokenops/integrations/opencode" -g
 ```
 
@@ -419,7 +421,7 @@ The report costs no model call; opencode shows the stopped call as "aborted".
 **Works in** the Pi CLI, in a terminal.
 
 ```
-git clone https://github.com/theagentplane/tokenops
+git clone -b stable https://github.com/theagentplane/tokenops
 pi install ./tokenops/integrations/pi
 ```
 

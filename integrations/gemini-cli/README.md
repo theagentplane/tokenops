@@ -23,7 +23,7 @@ answered without a model call, so it uses none of your quota. Same engine as
 ## Install
 
 ```
-git clone https://github.com/theagentplane/tokenops
+git clone -b stable https://github.com/theagentplane/tokenops
 gemini extensions install tokenops/integrations/gemini-cli
 ```
 

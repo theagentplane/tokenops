@@ -69,6 +69,25 @@ jobs:
       - name: Pytest
         run: python -m pytest -q
 
+  plugin-versions:
+    name: Plugin versions
+    # A release PR (one that moves src/tokenops/_version.py past the last tag) fails here when a
+    # plugin changed since that tag but kept its version: agents only update a plugin whose version
+    # moved. On other PRs it only lists what the next release must bump.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # the release tags
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: python scripts/check-plugin-versions.py
+
   build:
     name: Build and check the distribution
     runs-on: ubuntu-latest

@@ -28,7 +28,7 @@ prompt you send and the path of the project folder. Nothing leaves your machine.
 ## Install
 
 ```
-git clone https://github.com/theagentplane/tokenops
+git clone -b stable https://github.com/theagentplane/tokenops
 ```
 
 then copy the plugin into Cursor's local plugin folder:

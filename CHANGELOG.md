@@ -21,6 +21,16 @@ Compatible: additive, plus fixes.
 - Every report ends with a "Report an issue" link to a new doctor issue form, filled in with only your
   agent, plugin version and OS. A second link joins the Slack feedback group.
 
+### Changed
+
+- Plugin installs now follow the `stable` branch, which moves only on a release: Claude Code and Copilot
+  add the marketplace as `theagentplane/tokenops#stable`, Codex with `--ref stable`, clone installs use
+  `git clone -b stable`, and Antigravity installs from `tree/stable`. Codex no longer re-pulls the plugin
+  from `main` on every merge, which dropped your hook approval each time. Installed before? Codex: remove
+  the marketplace and add it again; clones: `git -C tokenops switch stable` once.
+- Every release bumps the version of each plugin that changed, and a new check fails the release
+  otherwise, so `claude plugin update` and the other agents' updates always see the new version.
+
 ### Fixed
 
 - Codex: the doctor report no longer shows `###`, `####` and `<br>` in the Codex CLI. In Codex only, its
