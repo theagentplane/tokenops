@@ -7,22 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.12.0] - 2026-12-21
-
-Compatible: additive, plus fixes. Every change is in the coding-agent plugins and the release process;
-the SDK is unchanged. Update your plugin to get these changes; its README says how. Plugin versions:
-Claude Code 0.9.0; Codex, Gemini CLI and Antigravity 0.7.0; opencode, Copilot CLI and Pi 0.6.0; Qwen
-Code 0.5.0; Cursor 0.2.0.
+Compatible: additive. Every change is in the coding-agent plugins; the SDK is unchanged.
 
 ### Added
 
-- The doctor report, in every agent, now starts with the answer: a headline, three key figures (usage,
-  biggest cause, most expensive prompt) and the change to make first; the other changes, prompts, sessions
-  and where usage goes follow (ADR 0026). In a terminal it is coloured, with an ASCII fallback; in Claude
-  Code, Codex, Copilot, Cursor and opencode the agent shows it as Markdown (tables, links) instead of a
-  code block. The Antigravity App and IDE get the same Markdown, which the model never reads; its CLI
-  gets the terminal layout. `doctor --format auto|ansi|text|plain|markdown` picks one; `--color` still
-  works.
 - The doctor says what every call starts with, and what in it you never use (ADR 0027). In Claude Code
   the fixed-overhead finding now splits the start into its parts (system prompt, skill list, MCP tool
   names and instructions, subagent list, and the rest), and two new findings name the MCP servers and the
@@ -41,6 +29,23 @@ Code 0.5.0; Cursor 0.2.0.
   gets a report only. In Gemini CLI, which sends every tool definition with every call, it also cuts a
   server you use to the tools you called. The doctor counts calls per MCP tool, names servers that never
   start, and points at the saver. Qwen Code and Antigravity now get the "set up but never called" finding too.
+
+## [2.12.0] - 2026-12-21
+
+Compatible: additive, plus fixes. Every change is in the coding-agent plugins and the release process;
+the SDK is unchanged. Update your plugin to get these changes; its README says how. Plugin versions:
+Claude Code 0.9.0; Codex, Gemini CLI and Antigravity 0.7.0; opencode, Copilot CLI and Pi 0.6.0; Qwen
+Code 0.5.0; Cursor 0.2.0.
+
+### Added
+
+- The doctor report, in every agent, now starts with the answer: a headline, three key figures (usage,
+  biggest cause, most expensive prompt) and the change to make first; the other changes, prompts, sessions
+  and where usage goes follow (ADR 0026). In a terminal it is coloured, with an ASCII fallback; in Claude
+  Code, Codex, Copilot, Cursor and opencode the agent shows it as Markdown (tables, links) instead of a
+  code block. The Antigravity App and IDE get the same Markdown, which the model never reads; its CLI
+  gets the terminal layout. `doctor --format auto|ansi|text|plain|markdown` picks one; `--color` still
+  works.
 - Every report ends with a "Report an issue" link to a new doctor issue form, filled in with only your
   agent, plugin version and OS. A second link joins the Slack feedback group.
 
