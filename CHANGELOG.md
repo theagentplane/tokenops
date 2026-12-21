@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.13.2] - 2026-12-21
+
+Compatible: patch. Only the Codex plugin changed (0.8.2); the SDK and the other plugins are unchanged.
+Update your Codex plugin to get it; its README says how.
+
+### Changed
+
+- The Codex plugin folder now has its own LICENSE, SECURITY.md and `.codexignore`, so catalogs that copy
+  only that folder (such as awesome-codex-plugins) carry the license and the security policy with it.
+  The HOL plugin scanner scores it 96/100.
+- `.env.example` no longer holds a placeholder OpenAI key; the value is empty until you paste yours.
+
 ## [2.13.1] - 2026-12-21
 
 Compatible: patch. Every change is in the coding-agent plugins; the SDK is unchanged. Update your plugin
