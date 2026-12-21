@@ -129,7 +129,8 @@ fails open.
   session's start, the MCP servers you have set up for 7 days and not called in them. It uses
   `deniedMcpServers` in `~/.claude/settings.json`, so it covers every project and the server no
   longer shows in `/mcp`. It also switches off a server whose last 10 starts all failed, and says
-  why. Plugin servers, and connectors the desktop app adds to its own sessions, are not covered. It
+  why. Plugin servers, and connectors the desktop app adds to its own sessions, are not covered. Claude
+  Code may then say a server is "blocked by enterprise policy": that is its wording for this list. It
   takes effect from the next session and tells you what it did. `/tokenops:saver mcp` shows what it
   did and would do, changing nothing; `/tokenops:saver mcp restore <name>` (or `all`) turns a server
   back on, and TokenOps then leaves it alone for 14 days. Set another period with `{"mcp":

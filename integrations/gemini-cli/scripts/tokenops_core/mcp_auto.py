@@ -522,7 +522,8 @@ def _about() -> list[str]:
         out.append(
             f"Failing means the last {mcp_failures.STARTS} starts failed. A server that is off no "
             "longer shows in /mcp. Connectors the Claude desktop app adds to its own sessions may "
-            "still load there."
+            "still load there. Claude Code may say that a server that is off is blocked by enterprise "
+            "policy: that is its wording for this list, not a policy of your company."
         )
     else:
         out.append(f"{s.name}'s logs do not say when a server fails to start, so that is not seen.")

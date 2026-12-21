@@ -129,6 +129,7 @@ def test_a_server_must_be_known_for_seven_days(home, project, days, off):
     known_for(days, "docs")
     out = mcp_auto.command([], diagnose("docs"), no_logs, str(project))
     assert ("set up less than 7 days ago" in out) == (not off)
+    assert "blocked by enterprise policy" in out  # Claude Code's own wording, explained
     session(diagnose("docs"), project)
     assert denied(home) == off
 
