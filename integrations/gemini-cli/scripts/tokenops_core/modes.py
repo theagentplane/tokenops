@@ -22,8 +22,9 @@ SAVERS = {
     "prune": "hides comments and docstrings in code the agent reads",
     "caveman": "asks for terse replies, with caveman's own rules",
     "mcp": "switches off MCP servers you never call or that never start",
+    "keepwarm": "pings the 1-hour prompt cache while you are away",
 }
-DEFAULTS = {"caveman": "off", "prune": "off", "mcp": "off"}  # the others are on
+DEFAULTS = {"caveman": "off", "prune": "off", "mcp": "off", "keepwarm": "off"}  # the others are on
 #: The SDK policy behind a saver, under its own name in the engine and the action log.
 SDK = {
     "trim": "tool_output_cap",
@@ -49,7 +50,10 @@ def saver_name(word: str) -> str | None:
 
 def why_not(name: str) -> str:
     """Why this agent cannot run the saver, or ''."""
-    return surface.current().cannot.get(name, "")
+    s = surface.current()
+    if name == "keepwarm" and s.slug != "claude-code":
+        return "only the Claude Code plugin can wake an idle session"
+    return s.cannot.get(name, "")
 
 
 def mode(name: str, config: dict | None = None) -> str:

@@ -13,8 +13,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 def main() -> None:
     event = sys.argv[1] if len(sys.argv) > 1 else ""
+    if event in ("Stop", "SessionEnd"):
+        from tokenops_cc import keepwarm
+
+        sys.exit(keepwarm.main(event))  # exit 2 wakes Claude for a keep-warm ping
     try:
-        from tokenops_cc import ab, guard, rtk
+        from tokenops_cc import ab, guard, keepwarm, rtk
 
         handlers = {
             "SessionStart": ab.session_start,
@@ -23,7 +27,10 @@ def main() -> None:
             "PostToolUse": rtk.post_tool_use,
         }
         if event in handlers:
-            out = handlers[event](json.load(sys.stdin))
+            payload = json.load(sys.stdin)
+            if event == "UserPromptSubmit":
+                keepwarm.on_prompt(payload)
+            out = handlers[event](payload)
             if out:
                 sys.stdout.write(json.dumps(out))
     except Exception as e:  # noqa: BLE001 - fail open

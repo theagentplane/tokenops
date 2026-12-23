@@ -10,7 +10,7 @@ import os
 
 from tokenops_core import diagnostics, evaluate, mcp_auto, modes
 
-from . import caveman, doctor, guard, rtk, settings
+from . import caveman, doctor, guard, keepwarm, rtk, settings
 
 __all__ = ["session_start", "session_usage", "tools"]
 
@@ -25,7 +25,8 @@ def session_start(payload: dict) -> dict | None:
     mcp = ""
     if payload.get("source") != "compact":
         mcp = mcp_auto.at_start(payload.get("cwd") or os.getcwd(), doctor.mcp_logs)
-    note = "\n".join(n for n in (diagnostics.ready_note(), mcp) if n)
+    tip = keepwarm.nudge() if payload.get("source") == "startup" else ""
+    note = "\n".join(n for n in (diagnostics.ready_note(), mcp, tip) if n)
     if note:
         out["systemMessage"] = note
     return out or None

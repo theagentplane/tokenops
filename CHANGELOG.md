@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Claude Code plugin: a `keepwarm` saver, off by default. A background `Stop` hook keeps the
+  1-hour prompt cache alive while you are away (ADR 0029). In saver mode, turn it on with
+  `/tokenops:saver set keepwarm on`; while it is off, a session start mentions it at most once in
+  14 days.
+
 ## [2.13.2] - 2026-12-21
 
 Compatible: patch. Only the Codex plugin changed (0.8.2); the SDK and the other plugins are unchanged.

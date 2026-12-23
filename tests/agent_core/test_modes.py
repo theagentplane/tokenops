@@ -88,9 +88,9 @@ def test_what_earlier_versions_wrote_still_counts(load):
 @pytest.mark.parametrize(
     "plugin, package, missing",
     [
-        ("antigravity", "tokenops_agy", {"trim", "loop_guard", "prune", "caveman"}),
-        ("copilot-cli", "tokenops_copilot", {"resume_guard", "cap", "caveman"}),
-        ("cursor", "tokenops_cursor", {"caveman", "mcp"}),
+        ("antigravity", "tokenops_agy", {"trim", "loop_guard", "prune", "caveman", "keepwarm"}),
+        ("copilot-cli", "tokenops_copilot", {"resume_guard", "cap", "caveman", "keepwarm"}),
+        ("cursor", "tokenops_cursor", {"caveman", "mcp", "keepwarm"}),
         ("claude-code", "", set()),
     ],
 )
