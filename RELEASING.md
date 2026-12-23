@@ -75,6 +75,12 @@ pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://
    python -c "import tokenops; print(tokenops.__version__)"
    ```
 
+## Catalog packages
+
+`python scripts/build-listing-bundles.py` packs the Claude Code, Gemini CLI and Codex plugins the way
+their official catalogs accept them, under `build/listings`. It publishes nothing. The Codex package
+has no hooks, because OpenAI's directory does not take them.
+
 ## Version matching (why the workflow checks)
 
 PyPI versions are **immutable** and come from metadata inside the built wheel —
