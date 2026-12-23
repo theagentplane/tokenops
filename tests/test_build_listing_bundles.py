@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import pathlib
+import subprocess
 import sys
 import tarfile
 import zipfile
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -44,6 +47,48 @@ def test_codex_has_no_hooks_and_no_saver(tmp_path: pathlib.Path) -> None:
     assert not [n for n in names if n.startswith(("hooks/", "skills/saver"))]
     assert "hooks" not in manifest
     assert "saver" not in json.dumps(manifest).lower()
+
+
+def _codex_report(plugin: pathlib.Path, home: pathlib.Path) -> str:
+    """The doctor report of the Codex plugin in ``plugin``, for a session with a long break."""
+    start = datetime.now(timezone.utc) - timedelta(hours=5)
+
+    def at(minutes: int) -> str:
+        return (start + timedelta(minutes=minutes)).isoformat().replace("+00:00", "Z")
+
+    lines = []
+    for i, (minutes, cached) in enumerate([(0, 0), (1, 110_000), (120, 0)]):
+        item = {"type": "UserMessage", "content": [{"type": "text", "text": "fix the test"}]}
+        typed = {"type": "item_completed", "item": item}
+        lines.append({"type": "event_msg", "timestamp": at(minutes), "payload": typed})
+        usage = {"input_tokens": 120_000, "cached_input_tokens": cached, "output_tokens": 100}
+        record = {"response_id": f"r{i}", "model": "gpt-6-sol", "usage": usage}
+        lines.append({"type": "token_usage_record", "timestamp": at(minutes), "payload": record})
+    log = home / "sessions" / f"{start:%Y/%m/%d}" / f"rollout-{start:%Y-%m-%dT%H-%M-%S}-x.jsonl"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+    env = {**os.environ, "CODEX_HOME": str(home), "TOKENOPS_DATA": str(home / "data")}
+    cli = [sys.executable, str(plugin / "scripts" / "tokenops_cli.py")]
+    return subprocess.run(
+        [*cli, "doctor", "7", "--format", "markdown"],
+        env={**env, "PYTHONIOENCODING": "utf-8"},
+        cwd=home,
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout
+
+
+def test_codex_readme_skills_and_report_do_not_offer_saver_mode(tmp_path: pathlib.Path) -> None:
+    bundles.build("codex", tmp_path)
+    folder = tmp_path / "codex"
+    for path in [folder / "README.md", *folder.glob("skills/*/SKILL.md")]:
+        assert "saver" not in path.read_text(encoding="utf-8").lower(), path
+    source = ROOT / "integrations" / "codex"
+    assert "$tokenops:saver on" in _codex_report(source, tmp_path / "home")
+    packed = _codex_report(folder, tmp_path / "home")
+    assert "expensive prompt" in packed
+    assert "saver" not in packed.lower()
 
 
 def test_untracked_files_stay_out(tmp_path: pathlib.Path) -> None:

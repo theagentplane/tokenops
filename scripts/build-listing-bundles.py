@@ -8,8 +8,8 @@ The plugins live in ``integrations/<agent>``, but some catalogs cannot take a su
   at the top of its own tree, to publish as a branch.
 * **Gemini CLI**: the gallery wants ``gemini-extension.json`` at the top of the repo or of the release
   archive. The bundle is that archive.
-* **Codex**: OpenAI's directory does not take hooks. The bundle leaves out the hooks and the two saver
-  skills that need them, so it is the doctor only.
+* **Codex**: OpenAI's directory does not take hooks. The bundle leaves out the hooks and the skills
+  that need them, and its README and report do not offer them, so it is the doctor only.
 
 Only files that git tracks are packed, and every bundle carries the repo's license. Nothing is
 published: this writes to ``--out`` (default ``build/listings``) and stops.
@@ -50,7 +50,7 @@ BUNDLES: dict[str, Bundle] = {
     "gemini-cli": Bundle("gemini-extension.json", archive="tar.gz"),
     "codex": Bundle(
         ".codex-plugin/plugin.json",
-        leave_out=("hooks", "skills/saver", "skills/saver-eval"),
+        leave_out=("hooks", "skills/saver", "skills/saver-eval", "skills/send-diagnostics"),
         archive="zip",
     ),
 }
@@ -61,6 +61,25 @@ CODEX_INTERFACE = {
     "most, why, and what to change. Nothing leaves your machine.",
     "defaultPrompt": ["Why am I hitting my Codex limit?"],
 }
+
+#: Edits that stop the Codex report from offering saver mode: (file, text, replacement).
+CODEX_EDITS = (
+    (
+        "scripts/tokenops_codex/__init__.py",
+        """    install=(
+        "  Warn me before the next one, in Codex:",
+        "    codex plugin marketplace add theagentplane/tokenops, then $tokenops:saver on",
+    ),
+""",
+        "",
+    ),
+    ("scripts/tokenops_codex/__init__.py", '    mcp_switch="codex",\n', ""),
+    (
+        "scripts/tokenops_cli.py",
+        "        hooks_note=hooks.silent_note,\n",
+        "        hooks_note=hooks.silent_note,\n        in_plugin=False,\n",
+    ),
+)
 
 
 def tracked(folder: pathlib.Path) -> list[pathlib.PurePosixPath]:
@@ -73,6 +92,16 @@ def tracked(folder: pathlib.Path) -> list[pathlib.PurePosixPath]:
 
 def is_left_out(path: pathlib.PurePosixPath, leave_out: tuple[str, ...]) -> bool:
     return any(path == pathlib.PurePosixPath(p) or path.is_relative_to(p) for p in leave_out)
+
+
+def without_saver(folder: pathlib.Path, root: pathlib.Path) -> None:
+    """Make the packed Codex README and report match a plugin without saver mode."""
+    shutil.copy2(root / "scripts" / "listings" / "codex-README.md", folder / "README.md")
+    for name, old, new in CODEX_EDITS:
+        text = (folder / name).read_text(encoding="utf-8")
+        if text.count(old) != 1:
+            sys.exit(f"build-listing-bundles: {name} changed; update CODEX_EDITS")
+        (folder / name).write_text(text.replace(old, new), encoding="utf-8", newline="\n")
 
 
 def build(agent: str, out: pathlib.Path, root: pathlib.Path = ROOT) -> pathlib.Path:
@@ -95,6 +124,7 @@ def build(agent: str, out: pathlib.Path, root: pathlib.Path = ROOT) -> pathlib.P
         sys.exit(f"build-listing-bundles: {agent} has no {bundle.manifest}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if agent == "codex":
+        without_saver(target, root)
         manifest["interface"].update(CODEX_INTERFACE)
         text = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
         manifest_path.write_text(text, encoding="utf-8", newline="\n")
