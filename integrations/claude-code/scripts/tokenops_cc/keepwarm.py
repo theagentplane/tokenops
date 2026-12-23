@@ -201,23 +201,28 @@ def wait(payload: dict, projects: str = "", clock=time.time, sleep=time.sleep) -
     if state.pop("pinged", False) and last["write"] > last["read"] / 4:
         state["broken"] = "the last ping rewrote the cache instead of reading it"
     if state.get("broken"):
-        return _why(sid, state, state["broken"])
+        _why(sid, state, state["broken"])
+        return None
     # The break starts over only at a prompt in the log that is not ours, so a ping can never
     # reset its own count.
     if last["typed"] and last["typed"] != state.get("typed"):
         state.update(typed=last["typed"], pings=0)
         state.pop("limit", None)
     if last["five_minute"]:
-        return _why(sid, state, "this session uses the 5-minute cache, not the 1-hour one")
+        _why(sid, state, "this session uses the 5-minute cache, not the 1-hour one")
+        return None
     if last["context"] < MIN_CONTEXT:
-        return _why(sid, state, f"context is under {MIN_CONTEXT:,} tokens")
+        _why(sid, state, f"context is under {MIN_CONTEXT:,} tokens")
+        return None
     if state.get("total_pings", 0) >= MAX_TOTAL:
-        return _why(sid, state, f"{MAX_TOTAL} pings already sent in this session")
+        _why(sid, state, f"{MAX_TOTAL} pings already sent in this session")
+        return None
     read, write = _rates(last["model"])
     if "limit" not in state:
         state["limit"] = best_pings(breaks(projects, clock()), read, write)
     if state.get("pings", 0) >= state["limit"]:
-        return _why(sid, state, f"your past breaks justify {state['limit']} pings per break")
+        _why(sid, state, f"your past breaks justify {state['limit']} pings per break")
+        return None
     nonce = state["nonce"] = uuid.uuid4().hex
     state["why"] = ""
     save(sid, state)
@@ -231,7 +236,8 @@ def wait(payload: dict, projects: str = "", clock=time.time, sleep=time.sleep) -
     if state.get("nonce") != nonce or not now or not enabled(sid):
         return None
     if clock() > now["ts"] + TTL - MARGIN:  # the machine slept through the window
-        return _why(sid, state, "the cache had expired when the timer woke (machine asleep?)")
+        _why(sid, state, "the cache had expired when the timer woke (machine asleep?)")
+        return None
     state["pings"] = state.get("pings", 0) + 1
     state["total_pings"] = state.get("total_pings", 0) + 1
     state["spent"] = state.get("spent", 0.0) + last["context"] * read
