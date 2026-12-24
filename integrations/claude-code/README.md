@@ -227,3 +227,15 @@ bill.
 python scripts/sync-agent-plugins.py   # after changing DEFAULT_RATES or integrations/core
 python -m pytest tests/claude_code
 ```
+
+## Keep-warm
+
+The `keepwarm` saver keeps a session's 1-hour prompt cache alive while you are away. It is off by
+default; in saver mode, turn it on with `/tokenops:saver set keepwarm on`. While it is off, a new
+session mentions it at most once in 14 days.
+
+- It sends as many pings as would have paid off over your own breaks of the last 30 days.
+- A background `Stop` hook wakes Claude Code, which sends one short turn. Each ping adds a few
+  lines to the conversation and uses plan usage or API credit.
+- The session must stay open and the machine awake. Headless (`claude -p`) sessions are skipped.
+- On an API key the cache lasts 5 minutes by default; keep-warm then does nothing.
