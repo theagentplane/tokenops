@@ -7,12 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.14.0] - 2026-12-24
+
+Compatible: additive. The new saver is in the Claude Code plugin and is off by default; the SDK is
+unchanged. Update your plugin to get it; its README says how. Plugin versions: Claude Code 0.11.0;
+Codex 0.8.3; Gemini CLI and Antigravity 0.8.2; opencode, Copilot CLI and Pi 0.7.2; Qwen Code 0.6.2;
+Cursor 0.3.2.
+
 ### Added
 
 - Claude Code plugin: a `keepwarm` saver, off by default. A background `Stop` hook keeps the
   1-hour prompt cache alive while you are away (ADR 0029). In saver mode, turn it on with
   `/tokenops:saver set keepwarm on`; while it is off, a session start mentions it at most once in
   14 days.
+- `scripts/build-listing-bundles.py` packs the Claude Code, Gemini CLI and Codex plugins the way their
+  official catalogs accept them. It publishes nothing.
+
+### Changed
+
+- The other agents list `keepwarm` among the savers and say that only the Claude Code plugin can run it.
+- The Codex plugin icon is now 512x512, so awesome-codex-plugins accepts it.
 
 ## [2.13.2] - 2026-12-21
 
