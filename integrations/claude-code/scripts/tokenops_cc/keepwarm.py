@@ -147,20 +147,24 @@ def _ours(text: str) -> bool:
 
 
 def online() -> bool:
-    """Whether the API's host, or the proxy to it, takes a connection. Sends nothing."""
+    """Whether the API's host, or the proxy in front of it, takes a connection. Sends nothing."""
     if any(os.environ.get(name) for name in CLOUDS):
         return True  # the host depends on the cloud's own settings
-    urls = [os.environ.get("ANTHROPIC_BASE_URL") or "https://api.anthropic.com"]
-    urls += [os.environ[k] for k in ("HTTPS_PROXY", "https_proxy") if os.environ.get(k)]
-    for url in urls:
-        try:
-            parts = urlsplit(url if "://" in url else f"http://{url}")
-            port = parts.port or (443 if parts.scheme == "https" else 80)
-            with socket.create_connection((parts.hostname or "", port), timeout=5):
-                return True
-        except (OSError, ValueError):
-            continue
-    return False
+    from urllib.request import proxy_bypass_environment
+
+    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
+    try:
+        api = _address(os.environ.get("ANTHROPIC_BASE_URL") or "https://api.anthropic.com")
+        where = _address(proxy) if proxy and not proxy_bypass_environment(api[0]) else api
+        with socket.create_connection(where, timeout=5):
+            return True
+    except (OSError, ValueError):
+        return False
+
+
+def _address(url: str) -> tuple[str, int]:
+    parts = urlsplit(url if "://" in url else f"http://{url}")
+    return parts.hostname or "", parts.port or (443 if parts.scheme == "https" else 80)
 
 
 def breaks(projects: str, now: float, days: int = 30) -> list[float]:

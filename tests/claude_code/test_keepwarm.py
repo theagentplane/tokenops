@@ -229,12 +229,19 @@ def test_no_retry_when_it_cannot_help(tmp_path):
 
 def test_online_asks_the_configured_host(monkeypatch):
     monkeypatch.undo()
-    for name in ("HTTPS_PROXY", "https_proxy", *keepwarm.CLOUDS):
+    for name in ("HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy", *keepwarm.CLOUDS):
         monkeypatch.delenv(name, raising=False)
-    with socket.create_server(("127.0.0.1", 0)) as server:
-        port = server.getsockname()[1]
+    with socket.create_server(("127.0.0.1", 0)) as server, socket.socket() as closed:
+        closed.bind(("127.0.0.1", 0))  # taken, but nothing listens
+        port, dead = server.getsockname()[1], closed.getsockname()[1]
         monkeypatch.setenv("ANTHROPIC_BASE_URL", f"http://127.0.0.1:{port}")
         assert keepwarm.online()
+        monkeypatch.setenv("HTTPS_PROXY", f"http://127.0.0.1:{dead}")
+        assert not keepwarm.online()  # Claude Code itself has no direct route
+        monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+        assert keepwarm.online()
+        monkeypatch.delenv("NO_PROXY")
+        monkeypatch.delenv("HTTPS_PROXY")
     assert not keepwarm.online()
     monkeypatch.setenv(keepwarm.CLOUDS[0], "1")
     assert keepwarm.online()
