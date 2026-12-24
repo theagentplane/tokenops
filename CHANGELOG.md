@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Claude Code plugin: a `skills` saver, off by default. Claude Code sends every skill's description
+  with every call; the saver lists the ones you have not used in 30 days by name only, through the
+  documented `skillOverrides` setting. They still work, and one you use gets its description back
+  (ADR 0030). Turn it on with `/tokenops:saver set skills on`; `/tokenops:saver skills` is a dry run.
+- Prices for Claude Opus 5.6 and Sonnet 5.6.
+
+### Fixed
+
+- Claude Code keep-warm: with no internet, a ping now waits for a connection while the cache still
+  lives, and a ping that fails is retried up to 3 times. Only a ping that got its reply counts toward
+  the limit and the reported spend, and `saver status` says why it stopped.
+- Claude Code keep-warm: a prompt that quotes the ping's text is a real prompt again, and a background
+  task's notification no longer counts as one.
+- A model newer than the price book no longer takes an older version's price as if it were known.
+  Opus 5.6 was priced as Opus 5, so its dollar figures were 25% too high on input and output, and 2.5
+  times too high on cache reads.
+
 ## [2.14.0] - 2026-12-24
 
 Compatible: additive. The new saver is in the Claude Code plugin and is off by default; the SDK is

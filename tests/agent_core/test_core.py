@@ -143,3 +143,13 @@ def test_epoch_reads_any_number_of_fraction_digits():
     assert epoch("2026-12-18T15:30:00.5+05:30") == whole + 0.5
     assert epoch("not a time") is None
     assert epoch(None) is None
+
+
+def test_a_newer_version_does_not_take_an_older_price():
+    assert prices.price_for("claude-opus-5-6")[0]["cache_read"] == pytest.approx(0.2)
+    assert prices.price_for("claude-haiku-4-5-20251001") == (
+        prices.PRICES["claude-haiku-4-5"],
+        True,
+    )
+    assert not prices.price_for("claude-opus-5-99")[1]
+    assert not prices.price_for("claude-opus-5-99-20270101")[1]

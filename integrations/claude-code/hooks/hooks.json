@@ -58,6 +58,18 @@
         ]
       }
     ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "D=\"${TOKENOPS_DATA:-$HOME/.tokenops/claude-code}\"; grep -Eq '\"saver\"[[:space:]]*:[[:space:]]*true' \"$D/config.json\" 2>/dev/null || exit 0; P=$(command -v python3 || command -v python) || exit 0; \"$P\" \"${CLAUDE_PLUGIN_ROOT}/scripts/tokenops_hook.py\" StopFailure; [ $? -eq 2 ] && exit 2; exit 0",
+            "asyncRewake": true,
+            "timeout": 3600
+          }
+        ]
+      }
+    ],
     "SessionEnd": [
       {
         "hooks": [

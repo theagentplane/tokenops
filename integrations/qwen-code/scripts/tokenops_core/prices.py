@@ -15,6 +15,7 @@ the rates it found to ``bill`` and puts the call's billed dollars in the usage b
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from . import surface
@@ -27,6 +28,7 @@ CACHE_WRITE_5M: float = _DATA["cache_write_5m"]
 CACHE_WRITE_1H: float = _DATA["cache_write_1h"]
 FAST_MULTIPLIER = 2.0
 DEFAULT_MODEL = "claude-opus-5-5"
+VERSION = re.compile(r"-\d{1,2}(-|$)")  # what follows a model's name in a newer version's
 _loaded_from: list[str] = [""]
 #: Rates an agent's log billed a model at (``bill``); they win over ``PRICES``.
 BILLED: dict[str, dict[str, float]] = {}
@@ -56,13 +58,14 @@ def bill(model: str, row: dict[str, float]) -> None:
 
 
 def price_for(model: str) -> tuple[dict[str, float], bool]:
-    """(price row, known). Accepts suffixed ids such as ``claude-haiku-4-5-20251001``."""
+    """(price row, known). Accepts suffixed ids such as ``claude-haiku-4-5-20251001``, but not a
+    newer version: ``claude-opus-5-7`` is not ``claude-opus-5``."""
     _load_refreshed()
     m = (model or "").strip()
     if m in BILLED:
         return BILLED[m], True
     for key in sorted(PRICES, key=len, reverse=True):
-        if m == key or m.startswith(key + "-"):
+        if m == key or (m.startswith(key + "-") and not VERSION.match(m[len(key) :])):
             return PRICES[key], True
     default = surface.current().default_model
     return PRICES.get(default, PRICES[DEFAULT_MODEL]), False

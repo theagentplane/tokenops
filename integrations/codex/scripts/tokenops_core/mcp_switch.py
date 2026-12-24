@@ -109,10 +109,10 @@ def _trusted(cwd: str) -> bool:
     """Whether Gemini CLI reads this folder's settings: with folder trust on, which is the default
     (0.74.0), only when the folder is trusted."""
     user = _user_settings("gemini")
-    trust = ((_read_json(user) or {}).get("security") or {}).get("folderTrust") or {}
+    trust = ((read_json(user) or {}).get("security") or {}).get("folderTrust") or {}
     if trust.get("enabled") is False:
         return True
-    known = _read_json(os.path.join(os.path.dirname(user), "trustedFolders.json")) or {}
+    known = read_json(os.path.join(os.path.dirname(user), "trustedFolders.json")) or {}
     at = os.path.abspath(cwd)
     while True:
         for folder, level in known.items():
@@ -142,9 +142,9 @@ def scope_of(file: str, cwd: str) -> str:
 def claude_servers(cwd: str) -> dict[str, str]:
     """``overhead.key``: name, of the servers in Claude Code's config. Read only."""
     base = os.environ.get("CLAUDE_CONFIG_DIR")
-    data = _read_json(os.path.join(base, ".claude.json") if base else _home(".claude.json")) or {}
+    data = read_json(os.path.join(base, ".claude.json") if base else _home(".claude.json")) or {}
     local = [p for p in (data.get("projects") or {}).values() if isinstance(p, dict)]
-    shared = _read_json(os.path.join(cwd, ".mcp.json")) or {}
+    shared = read_json(os.path.join(cwd, ".mcp.json")) or {}
     out: dict[str, str] = {}
     for entry in (data, shared, *local):
         for name in entry.get("mcpServers") or {}:
@@ -159,7 +159,7 @@ def _inside(path: str, folder: str) -> bool:
     return a.startswith(b.rstrip(os.sep) + os.sep)
 
 
-def _read_json(path: str) -> dict | None:
+def read_json(path: str) -> dict | None:
     """The file as a dict; {} when it does not exist; None when TokenOps must not rewrite it
     (comments, or not a JSON object)."""
     try:
@@ -246,7 +246,7 @@ def _prune(data: dict, keys: list[str], created: int) -> None:
 
 def _add(rec: dict) -> str:
     """Add ``items`` to the list at ``path`` in a JSON file."""
-    data = _read_json(rec["file"])
+    data = read_json(rec["file"])
     if data is None:
         return _COMMENTS
     keys = rec["path"]
@@ -265,7 +265,7 @@ def _add(rec: dict) -> str:
 
 
 def _remove(rec: dict) -> str:
-    data = _read_json(rec["file"])
+    data = read_json(rec["file"])
     if data is None:
         return _COMMENTS
     keys = rec["path"]
@@ -282,7 +282,7 @@ def _remove(rec: dict) -> str:
 
 def _set(rec: dict) -> str:
     """Set ``path`` (the last key is the field) to ``value`` in a JSON file."""
-    data = _read_json(rec["file"])
+    data = read_json(rec["file"])
     if data is None:
         return _COMMENTS
     keys = rec["path"]
@@ -300,7 +300,7 @@ def _set(rec: dict) -> str:
 
 
 def _unset(rec: dict) -> str:
-    data = _read_json(rec["file"])
+    data = read_json(rec["file"])
     if data is None:
         return _COMMENTS
     keys = rec["path"]
@@ -470,7 +470,7 @@ def state(rec: dict) -> str:
         at = _toml_line(lines, span, rec["key"])
         same = at is not None and lines[at].split("#")[0].split("=", 1)[1].strip() == rec["value"]
         return "off" if same else "on"
-    data = _read_json(path)
+    data = read_json(path)
     if data is None:
         return "unknown"
     if op == "cli":
@@ -524,19 +524,19 @@ def already_off(
     ``overhead.configured`` reads) has the server off already."""
     how = surface.current().mcp_switch
     if how == "copilot":
-        data = _read_json(_user_settings(how)) or {}
+        data = read_json(_user_settings(how)) or {}
         return name in (data.get("disabledMcpServers") or [])
     if how in ("gemini", "qwen"):
         files = [_user_settings(how), file]
         files += [os.path.join(cwd, f".{how}", "settings.json")] if cwd else []
         return any(
-            name in (((_read_json(f) or {}).get("mcp") or {}).get("excluded") or [])
+            name in (((read_json(f) or {}).get("mcp") or {}).get("excluded") or [])
             for f in files
             if f
         )
     if how == "opencode" and cwd:
         for each in ("opencode.json", "opencode.jsonc"):
-            spec = ((_read_json(os.path.join(cwd, each)) or {}).get("mcp") or {}).get(name)
+            spec = ((read_json(os.path.join(cwd, each)) or {}).get("mcp") or {}).get(name)
             if isinstance(spec, dict) and spec.get("enabled") is False:
                 return True
     if how == "codex" and cwd:
@@ -546,7 +546,7 @@ def already_off(
         at = _toml_line(lines, span, "enabled") if span else None
         return at is not None and lines[at].split("#")[0].split("=", 1)[1].strip() == "false"
     if how == "claude":
-        entries = _denied(_read_json(claude_settings()) or {}) or []
+        entries = _denied(read_json(claude_settings()) or {}) or []
         names = _claude_names(name, aliases)
         # ``claude_ai_X`` is how tool names spell ``claude.ai X``, not a server's own name
         real = [n for n in names if _claude_name(n) == n]
@@ -568,7 +568,7 @@ def plan(name: str, file: str, aliases: tuple[str, ...] = (), cwd: str = "") -> 
         return Target(name, manual=by_hand + (f" ({why})" if why else ""), aliases=aliases)
 
     def target(path: str, change: str, edit: dict, scope: str = EVERYWHERE) -> Target:
-        if path.endswith((".json", ".jsonc")) and edit["op"] != "cli" and _read_json(path) is None:
+        if path.endswith((".json", ".jsonc")) and edit["op"] != "cli" and read_json(path) is None:
             return manual(f"TokenOps would lose the comments in {path}")
         return Target(name, path, change, "", aliases, scope, {**edit, "file": path})
 
@@ -591,9 +591,9 @@ def plan(name: str, file: str, aliases: tuple[str, ...] = (), cwd: str = "") -> 
             path = ""
         scope = PROJECT if path else EVERYWHERE
         items = [name]
-        if path and how == "qwen" and "excluded" not in ((_read_json(path) or {}).get("mcp") or {}):
+        if path and how == "qwen" and "excluded" not in ((read_json(path) or {}).get("mcp") or {}):
             # its docs do not say that the project's list adds to the user's, so carry it over
-            user = ((_read_json(_user_settings(how)) or {}).get("mcp") or {}).get("excluded")
+            user = ((read_json(_user_settings(how)) or {}).get("mcp") or {}).get("excluded")
             items += [i for i in user or [] if i != name]
         edit = {"op": "add", "path": ["mcp", "excluded"], "items": items}
         return target(
@@ -618,7 +618,7 @@ def plan(name: str, file: str, aliases: tuple[str, ...] = (), cwd: str = "") -> 
 
 
 def _plan_opencode(name: str, file: str, cwd: str, target, manual) -> Target:  # type: ignore[no-untyped-def]
-    mcp = (_read_json(file) or {}).get("mcp") or {}
+    mcp = (read_json(file) or {}).get("mcp") or {}
     inside = _inside(file, cwd)
     shared = "this project's opencode.json is in git, so your team shares it"
     if isinstance(mcp.get("servers"), dict) and name in mcp["servers"]:  # version 2's layout
@@ -647,7 +647,7 @@ def plan_tools(name: str, file: str, keep: list[str], cwd: str = "") -> Target |
         return None
     scope = PROJECT if inside else EVERYWHERE
     if how == "gemini":
-        spec = ((_read_json(file) or {}).get("mcpServers") or {}).get(name)
+        spec = ((read_json(file) or {}).get("mcpServers") or {}).get(name)
         if not isinstance(spec, dict) or "includeTools" in spec or "excludeTools" in spec:
             return None
         path = ["mcpServers", name, "includeTools"]
@@ -665,16 +665,17 @@ def plan_tools(name: str, file: str, keep: list[str], cwd: str = "") -> Target |
     return Target(name, file, change, "", (), scope, {**edit, "file": file})
 
 
-def off(t: Target) -> dict | str:
-    """Switch it off: the record that undoes it, or why not."""
+def off(t: Target, backup: bool = True) -> dict | str:
+    """Switch it off: the record that undoes it, or why not. ``backup=False``: the file was copied
+    already, for an edit just before this one."""
     if t.manual:
         return t.manual
     rec = dict(t.edit)
     try:
-        backup = _backup(t.file)
+        copy = _backup(t.file) if backup else ""
         why = _do(rec)
     except OSError as e:
         return f"{t.file} could not be written ({e.strerror or e})"
     if why:
         return why if rec["op"] == "cli" else f"{t.file} {why}"
-    return {**rec, "backup": backup}
+    return {**rec, "backup": copy}

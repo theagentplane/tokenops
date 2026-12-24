@@ -138,7 +138,7 @@ fails open.
 
 ### Settings, per saver
 
-Savers here: `resume_guard`, `rtk`, `trim`, `loop_guard`, `cap`, `prune`, `caveman`, `mcp`. Each is on unless you turn it off, except that `prune`, `caveman` and `mcp` are off until you ask; `cap` acts once you set an amount.
+Savers here: `resume_guard`, `rtk`, `trim`, `loop_guard`, `cap`, `prune`, `caveman`, `mcp`, `keepwarm`, `skills`. Each is on unless you turn it off, except that `prune`, `caveman`, `mcp`, `keepwarm` and `skills` are off until you ask; `cap` acts once you set an amount.
 
 `/tokenops:saver status` lists them, and `/tokenops:saver set <saver> on|off|ab` changes one, for example
 `/tokenops:saver set rtk off`. The settings file is `~/.tokenops/claude-code/config.json`; edit it by hand if you prefer:
@@ -228,6 +228,23 @@ python scripts/sync-agent-plugins.py   # after changing DEFAULT_RATES or integra
 python -m pytest tests/claude_code
 ```
 
+## Unused skills
+
+Claude Code sends the description of every skill it lists with every call. The `skills` saver lists
+the ones you never use by name only: `"name-only"` in `skillOverrides`, a documented setting in
+`~/.claude/settings.json`. It is off by default; in saver mode, turn it on with
+`/tokenops:saver set skills on`.
+
+- Unused means not run by you or Claude in 30 days, and listed for at least 14.
+- A skill listed by name only still works, for you and for Claude. Claude may pick it less often on
+  its own, because it sees only the name. Once it is used, it gets its description back.
+- It acts at a session's start, tells you, and takes effect from the next session. It never changes a
+  `skillOverrides` entry of yours.
+- `/tokenops:saver skills` shows what it did and would do, changing nothing.
+  `/tokenops:saver skills restore <name>` (or `all`) undoes it and leaves the skill alone for 14 days.
+- The setting does not reach skills of marketplace plugins. The dry run lists those, so you can turn
+  off what you don't need in `/plugin`.
+
 ## Keep-warm
 
 The `keepwarm` saver keeps a session's 1-hour prompt cache alive while you are away. It is off by
@@ -238,4 +255,7 @@ session mentions it at most once in 14 days.
 - A background `Stop` hook wakes Claude Code, which sends one short turn. Each ping adds a few
   lines to the conversation and uses plan usage or API credit.
 - The session must stay open and the machine awake. Headless (`claude -p`) sessions are skipped.
+- With no internet it waits for a connection, and a ping that fails is retried up to 3 times, as long
+  as the cache still lives. Only a ping that got its reply counts. To know whether it is online, it
+  opens a connection to the API host Claude Code already uses and sends nothing.
 - On an API key the cache lasts 5 minutes by default; keep-warm then does nothing.
