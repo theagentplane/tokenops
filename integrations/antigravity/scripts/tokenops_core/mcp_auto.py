@@ -250,20 +250,25 @@ def _scan_key(cwd: str) -> str:
 
 def _start_scan(cwd: str) -> None:
     """Run ``scan`` in its own process: the hook must not wait for it."""
-    cli = Path(__file__).resolve().parent.parent / "tokenops_cli.py"
-    if not cli.exists():
-        return
     data = settings.read_json(SCAN)
     entry = data.setdefault("projects", {}).setdefault(_scan_key(cwd), {})
     if time.time() - entry.get("started", 0) < SCAN_RUNS:
         return
     entry["started"] = time.time()
     settings.write_json(SCAN, data)
+    run_apart(["mcp", "scan"], cwd)
+
+
+def run_apart(words: list[str], cwd: str) -> None:
+    """Run ``tokenops saver <words>`` in its own process, which outlives the hook."""
+    cli = Path(__file__).resolve().parent.parent / "tokenops_cli.py"
+    if not cli.exists():
+        return
     apart: dict = {"start_new_session": True}
     if sys.platform == "win32":
         apart = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
     subprocess.Popen(
-        [sys.executable, str(cli), "saver", "mcp", "scan"],
+        [sys.executable, str(cli), "saver", *words],
         cwd=cwd,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,

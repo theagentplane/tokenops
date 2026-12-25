@@ -1,6 +1,6 @@
 ---
-description: Saver mode - make your Claude limit last longer, like Low Power Mode (on | off | status | set <saver> on|off|ab | cap <$> [day|session] | trim <tokens> | mcp [restore <name>|all])
-argument-hint: "[on | off | status | cap 5 day | cap off | trim 4000 | set rtk off | set mcp on | mcp | mcp restore all]"
+description: Saver mode - make your Claude limit last longer, like Low Power Mode (on | off | status | set <saver> on|off|ab | cap <$> [day|session] | trim <tokens> | mcp [restore <name>|all] | skills [restore <name>|all])
+argument-hint: "[on | off | status | cap 5 day | cap off | trim 4000 | set rtk off | set mcp on | mcp | mcp restore all | set skills on | skills]"
 allowed-tools: Bash(tokenops:*)
 ---
 

@@ -7,6 +7,9 @@ credentials: a ``Stop`` hook with ``asyncRewake`` waits in the background and, s
 
 It sends as many pings as would have paid off over the user's own past breaks, never pings a cache
 that has already expired, and stops for the session when a ping turns out to have rewritten it.
+
+A ping counts once a reply follows it. With no connection it waits for one while the cache still
+lives, and a ping that fails anyway is retried (``StopFailure``).
 """
 
 from __future__ import annotations
@@ -15,10 +18,12 @@ import glob
 import json
 import os
 import re
+import socket
 import sys
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from tokenops_core import modes, prices, settings
 from tokenops_core.sessions import epoch
@@ -39,6 +44,21 @@ MIN_BREAKS = 10
 STEP = 15
 TAIL_BYTES = 4_000_000
 NUDGE_EVERY = 14 * 86400
+RETRY = 60  # seconds from a failed ping to the next try
+MAX_RETRIES = 3  # per cache lifetime; each failed ping leaves a line in the conversation
+#: Failures that a second try within the hour does not fix (``StopFailure``'s ``error``).
+PERMANENT = {
+    "account_on_hold",
+    "authentication_failed",
+    "billing_error",
+    "cloud_credential_error",
+    "invalid_request",
+    "max_output_tokens",
+    "model_not_found",
+    "oauth_org_not_allowed",
+    "rate_limit",
+}
+CLOUDS = ("CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
 
 
 def _path(session_id: str) -> Path:
@@ -106,15 +126,45 @@ def last_call(transcript: str) -> dict | None:
 
 
 def _typed(o: dict) -> bool:
-    """A prompt the user typed, not a tool result, a meta line or our own ping."""
+    """A prompt the user typed, not a tool result, a meta line, a notification or our own ping."""
     if o.get("type") != "user" or o.get("isMeta") or o.get("isSidechain"):
+        return False
+    origin = o.get("origin")
+    if isinstance(origin, dict) and origin.get("kind") == "task-notification":
         return False
     content = (o.get("message") or {}).get("content")
     if isinstance(content, list):
         if any(b.get("type") == "tool_result" for b in content if isinstance(b, dict)):
             return False
         content = " ".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
-    return bool(content) and MARK not in str(content)
+    return bool(content) and not _ours(str(content))
+
+
+def _ours(text: str) -> bool:
+    """Our ping as Claude Code delivers it: the whole message, inside a tag. A prompt that only
+    quotes it is the user's."""
+    return MESSAGE in text and text.lstrip().startswith("<")
+
+
+def online() -> bool:
+    """Whether the API's host, or the proxy in front of it, takes a connection. Sends nothing."""
+    if any(os.environ.get(name) for name in CLOUDS):
+        return True  # the host depends on the cloud's own settings
+    from urllib.request import proxy_bypass_environment
+
+    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
+    try:
+        api = _address(os.environ.get("ANTHROPIC_BASE_URL") or "https://api.anthropic.com")
+        where = _address(proxy) if proxy and not proxy_bypass_environment(api[0]) else api
+        with socket.create_connection(where, timeout=5):
+            return True
+    except (OSError, ValueError):
+        return False
+
+
+def _address(url: str) -> tuple[str, int]:
+    parts = urlsplit(url if "://" in url else f"http://{url}")
+    return parts.hostname or "", parts.port or (443 if parts.scheme == "https" else 80)
 
 
 def breaks(projects: str, now: float, days: int = 30) -> list[float]:
@@ -198,8 +248,14 @@ def wait(payload: dict, projects: str = "", clock=time.time, sleep=time.sleep) -
     if not last:
         return None
     state = load(sid)
-    if state.pop("pinged", False) and last["write"] > last["read"] / 4:
-        state["broken"] = "the last ping rewrote the cache instead of reading it"
+    pinged = state.pop("pinged", None)
+    if isinstance(pinged, dict) and last["ts"] > pinged["ts"]:  # a reply followed it
+        state["pings"] = state.get("pings", 0) + 1
+        state["total_pings"] = state.get("total_pings", 0) + 1
+        state["spent"] = state.get("spent", 0.0) + pinged["usd"]
+        state["retries"] = 0
+        if last["write"] > last["read"] / 4:
+            state["broken"] = "the last ping rewrote the cache instead of reading it"
     if state.get("broken"):
         _why(sid, state, state["broken"])
         return None
@@ -223,35 +279,63 @@ def wait(payload: dict, projects: str = "", clock=time.time, sleep=time.sleep) -
     if state.get("pings", 0) >= state["limit"]:
         _why(sid, state, f"your past breaks justify {state['limit']} pings per break")
         return None
+    return _send(sid, state, path, last["ts"] + WAIT, clock, sleep)
+
+
+def _send(sid: str, state: dict, path: str, due: float, clock, sleep) -> str | None:
+    """Wait until ``due``, then for a connection, and return the message if a ping still pays."""
     nonce = state["nonce"] = uuid.uuid4().hex
     state["why"] = ""
     save(sid, state)
-    due = last["ts"] + WAIT
     while clock() < due:
         sleep(min(STEP, max(0.0, due - clock())))
         if load(sid).get("nonce") != nonce:  # a new turn, a new prompt or the session's end
             return None
-    state = load(sid)
-    now = last_call(path)
-    if state.get("nonce") != nonce or not now or not enabled(sid):
-        return None
-    if clock() > now["ts"] + TTL - MARGIN:  # the machine slept through the window
-        _why(sid, state, "the cache had expired when the timer woke (machine asleep?)")
-        return None
-    state["pings"] = state.get("pings", 0) + 1
-    state["total_pings"] = state.get("total_pings", 0) + 1
-    state["spent"] = state.get("spent", 0.0) + last["context"] * read
-    state["pinged"] = True
+    offline = False
+    while True:
+        state = load(sid)
+        now = last_call(path)
+        if state.get("nonce") != nonce or not now or not enabled(sid):
+            return None
+        if clock() > now["ts"] + TTL - MARGIN:
+            why = (
+                "there was no connection to the API until the cache expired"
+                if offline
+                else "the cache had expired when the timer woke (machine asleep?)"
+            )
+            _why(sid, state, why)
+            return None
+        if online():
+            break
+        offline = True
+        sleep(STEP)
+    state["pinged"] = {"ts": now["ts"], "usd": now["context"] * _rates(now["model"])[0]}
     save(sid, state)
     return MESSAGE
+
+
+def retry(payload: dict, clock=time.time, sleep=time.sleep) -> str | None:
+    """``StopFailure`` handler: when the turn that failed was our ping, try again while the cache
+    lives. Returns the message to wake Claude with, or None."""
+    sid = payload.get("session_id") or "unknown"
+    state = load(sid)
+    if not state.get("pinged") or not enabled(sid):
+        return None  # the user's own turn failed, or there is nothing to keep warm
+    state["pinged"] = None
+    error = str(payload.get("error") or "unknown")
+    tries = state["retries"] = state.get("retries", 0) + 1
+    if error in PERMANENT or tries > MAX_RETRIES:
+        _why(sid, state, f"the last ping failed ({error})")
+        return None
+    return _send(sid, state, payload.get("transcript_path") or "", clock() + RETRY, clock, sleep)
 
 
 def on_prompt(payload: dict) -> None:
     """``UserPromptSubmit``: a real prompt cancels the waiting timer. Our own ping does not."""
     sid = payload.get("session_id") or "unknown"
     state = load(sid)
-    if state and MARK not in str(payload.get("prompt") or ""):
-        state.update(nonce="", pinged=False)
+    if state and not _ours(str(payload.get("prompt") or "")):
+        state.update(nonce="", pinged=None, retries=0)
         save(sid, state)
 
 
@@ -300,9 +384,10 @@ def main(event: str) -> int:
     """Hook entry. Exit code 2 wakes Claude; anything else, and any error, does nothing."""
     try:
         payload = json.load(sys.stdin)
-        if event == "Stop":
+        if event in ("Stop", "StopFailure"):
             home = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
-            message = wait(payload, os.path.join(home, "projects"))
+            projects = os.path.join(home, "projects")
+            message = wait(payload, projects) if event == "Stop" else retry(payload)
             if message:
                 sys.stderr.write(message)
                 return 2

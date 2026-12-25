@@ -74,6 +74,11 @@
    "output": 20.0,
    "cache_read": 0.2
   },
+  "claude-opus-5-6": {
+   "input": 4.0,
+   "output": 20.0,
+   "cache_read": 0.2
+  },
   "claude-sonnet-4-5": {
    "input": 3.0,
    "output": 15.0,
@@ -90,6 +95,11 @@
    "cache_read": 0.2
   },
   "claude-sonnet-5-5": {
+   "input": 2.0,
+   "output": 10.0,
+   "cache_read": 0.1
+  },
+  "claude-sonnet-5-6": {
    "input": 2.0,
    "output": 10.0,
    "cache_read": 0.1

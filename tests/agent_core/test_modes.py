@@ -96,7 +96,8 @@ def test_what_earlier_versions_wrote_still_counts(load):
 )
 def test_a_saver_the_agent_cannot_run_says_why(load, plugin, package, missing):
     cli, modes, _ = load(plugin, package)
-    assert {n for n in modes.SAVERS if modes.why_not(n)} == missing
+    own = {"skills"} if package else set()  # savers of the Claude Code plugin alone
+    assert {n for n in modes.SAVERS if modes.why_not(n)} == missing | own
     for name in missing:
         assert "cannot run" in cli.saver_mode(f"set {name} on", dict)
         assert modes.mode(name) == "off"

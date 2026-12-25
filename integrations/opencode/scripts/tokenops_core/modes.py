@@ -23,8 +23,15 @@ SAVERS = {
     "caveman": "asks for terse replies, with caveman's own rules",
     "mcp": "switches off MCP servers you never call or that never start",
     "keepwarm": "pings the 1-hour prompt cache while you are away",
+    "skills": "lists the skills you never use by name only",
 }
-DEFAULTS = {"caveman": "off", "prune": "off", "mcp": "off", "keepwarm": "off"}  # the others are on
+DEFAULTS = {  # the others are on
+    "caveman": "off",
+    "prune": "off",
+    "mcp": "off",
+    "keepwarm": "off",
+    "skills": "off",
+}
 #: The SDK policy behind a saver, under its own name in the engine and the action log.
 SDK = {
     "trim": "tool_output_cap",
@@ -38,6 +45,7 @@ MODES = ("on", "off", "ab")
 NO_AB = {
     "cap": "a limit you set is never skipped at random.",
     "mcp": "a server it switches off is off for every session.",
+    "skills": "a skill it shortens is short in every session.",
 }
 
 
@@ -53,6 +61,8 @@ def why_not(name: str) -> str:
     s = surface.current()
     if name == "keepwarm" and s.slug != "claude-code":
         return "only the Claude Code plugin can wake an idle session"
+    if name == "skills" and s.slug != "claude-code":
+        return "only Claude Code has a setting to list a skill by name only"
     return s.cannot.get(name, "")
 
 
