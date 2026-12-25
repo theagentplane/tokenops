@@ -99,8 +99,9 @@ def _line(o: dict, seen: Seen, newest: dict[str, float], since: float) -> None:
         return
     content = (o.get("message") or {}).get("content")
     if o.get("type") == "user":
-        text = content if isinstance(content, str) else json.dumps(content or "")
-        found = _COMMAND.findall(text)
+        blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content or []
+        typed = [b.get("text") or "" for b in blocks if b.get("type") == "text"]  # not tool output
+        found = _COMMAND.findall("\n".join(typed))
     else:
         found = [
             str((b.get("input") or {}).get("skill") or "")

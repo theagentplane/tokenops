@@ -181,3 +181,10 @@ def test_a_skill_listed_with_an_alias(home):
     log(home, line, typed("go"))
     session()
     assert config(home) == {"skillOverrides": {"ship-local": "name-only"}}
+
+
+def test_a_command_in_tool_output_is_not_a_use(home):
+    result = {"type": "tool_result", "content": "<command-name>/pdf</command-name>"}
+    log(home, listing(20, "pdf"), {**typed("x"), "message": {"content": [result]}})
+    session()
+    assert config(home) == {"skillOverrides": {"pdf": "name-only"}}
