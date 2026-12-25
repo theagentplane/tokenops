@@ -12,12 +12,15 @@ Claude still sees the name, and you and Claude can still run the skill (ADR 0030
 2. shortens what the last scan found, unless it was used since, and says so;
 3. starts the next scan in the background, once a day: a month of logs takes longer than a hook may.
 
-A setting you made is never changed. Skills of marketplace plugins do not follow ``skillOverrides``,
+The logs of every project on this machine count, because the setting applies to all of them. A
+project's own skills keep their descriptions: one you rarely open looks unused. A setting you made
+is never changed. Skills of marketplace plugins do not follow ``skillOverrides``,
 so they are left to ``/plugin``.
 """
 
 from __future__ import annotations
 
+import functools
 import glob
 import json
 import os
@@ -48,6 +51,7 @@ class Seen:
     chars: dict[str, int] = field(default_factory=dict)  # its line in the newest listing
     alias: dict[str, str] = field(default_factory=dict)  # listed as "name (alias): description"
     used: set[str] = field(default_factory=set)
+    project: set[str] = field(default_factory=set)  # kept in a project's own .claude folder
 
     def was_used(self, name: str) -> bool:
         names = {name.lower(), name.lower().split(":")[-1], self.alias.get(name, name).lower()}
@@ -83,6 +87,7 @@ def _line(o: dict, seen: Seen, newest: dict[str, float], since: float) -> None:
     a = o.get("attachment")
     if isinstance(a, dict) and a.get("type") == "skill_listing":
         at = epoch(o.get("timestamp")) or 0.0
+        seen.project |= _project_skills(str(o.get("cwd") or ""))
         lines = str(a.get("content") or "").splitlines()
         for name in a.get("names") or []:
             described = re.compile(rf"- {re.escape(name)}(?: \(([^)]+)\))?: ")
@@ -113,6 +118,27 @@ def _line(o: dict, seen: Seen, newest: dict[str, float], since: float) -> None:
         seen.used |= {name.lower(), name.lower().split(":")[-1]}
 
 
+@functools.cache
+def _project_skills(cwd: str) -> frozenset[str]:
+    """Skills and commands in the ``.claude`` of ``cwd`` and the folders above it, up to home."""
+    names: set[str] = set()
+    home, folder = os.path.realpath(os.path.expanduser("~")), os.path.realpath(cwd) if cwd else ""
+    while folder and folder != home:
+        base = os.path.join(folder, ".claude")
+        names |= {
+            os.path.basename(os.path.dirname(p))
+            for p in glob.glob(os.path.join(glob.escape(base), "skills", "*", "SKILL.md"))
+        }
+        names |= {
+            os.path.splitext(os.path.basename(p))[0]
+            for p in glob.glob(
+                os.path.join(glob.escape(base), "commands", "**", "*.md"), recursive=True
+            )
+        }
+        folder = "" if os.path.dirname(folder) == folder else os.path.dirname(folder)
+    return frozenset(names)
+
+
 def follows_setting(name: str) -> bool:
     """Whether ``skillOverrides`` applies: to an account's skill, but not a plugin's."""
     return ":" not in name.removeprefix(ACCOUNT)
@@ -128,6 +154,7 @@ def find(seen: Seen, now: float) -> list[dict]:
         and now - first >= KNOWN_DAYS * DAY
         and not seen.was_used(name)
         and follows_setting(name)
+        and name not in seen.project
         and not _set_by_user(name, theirs)
         and snooze.get(name, 0) <= now
     ]

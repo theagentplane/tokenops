@@ -17,7 +17,10 @@ shell output (no gain once the agent fetches the cut text again) and skipping du
 A `skills` saver in the Claude Code plugin, off by default. It sets unused skills to `"name-only"` in
 the documented `skillOverrides` setting of `~/.claude/settings.json`.
 
-- **Unused:** not run by the user or Claude in 30 days, subagents included, and listed for 14 or more.
+- **Unused:** not run by the user or Claude in 30 days in any project on the machine, subagents
+  included, and listed for 14 or more. The setting is global, so a use anywhere counts.
+- **Not a project's own skills:** in a project opened rarely they look unused, and they cost 0.1% of
+  spend in the same logs.
 - **Name only, not off:** the skill stays usable, so a wrong guess costs little.
 - **It corrects itself:** a skill that is used gets its description back at the next session start.
 - It works like the `mcp` saver (ADR 0028): a daily background scan, a change at a session's start

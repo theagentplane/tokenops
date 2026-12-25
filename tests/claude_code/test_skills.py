@@ -188,3 +188,23 @@ def test_a_command_in_tool_output_is_not_a_use(home):
     log(home, listing(20, "pdf"), {**typed("x"), "message": {"content": [result]}})
     session()
     assert config(home) == {"skillOverrides": {"pdf": "name-only"}}
+
+
+def test_a_projects_own_skills_keep_their_descriptions(home, tmp_path):
+    repo = tmp_path / "repo"
+    (repo / ".claude" / "skills" / "deploy").mkdir(parents=True)
+    (repo / ".claude" / "skills" / "deploy" / "SKILL.md").write_text("x")
+    (repo / "src").mkdir()
+    log(home, {**listing(20, "deploy", "pdf"), "cwd": str(repo / "src")})
+    log(home, listing(20, "deploy"), name="elsewhere")
+    session()
+    assert config(home) == {"skillOverrides": {"pdf": "name-only"}}
+
+
+def test_a_use_in_another_project_counts(home):
+    log(home, listing(20, "pdf", "docx"))
+    other = home / "projects" / "other"
+    other.mkdir()
+    (other / "s.jsonl").write_text(json.dumps(ran("pdf")) + "\n")
+    session()
+    assert config(home) == {"skillOverrides": {"docx": "name-only"}}

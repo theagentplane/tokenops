@@ -235,7 +235,8 @@ the ones you never use by name only: `"name-only"` in `skillOverrides`, a docume
 `~/.claude/settings.json`. It is off by default; in saver mode, turn it on with
 `/tokenops:saver set skills on`.
 
-- Unused means not run by you or Claude in 30 days, and listed for at least 14.
+- Unused means not run by you or Claude in 30 days in any project on this machine, and listed for at
+  least 14. A project's own skills keep their descriptions: one you rarely open looks unused.
 - A skill listed by name only still works, for you and for Claude. Claude may pick it less often on
   its own, because it sees only the name. Once it is used, it gets its description back.
 - It acts at a session's start, tells you, and takes effect from the next session. It never changes a
