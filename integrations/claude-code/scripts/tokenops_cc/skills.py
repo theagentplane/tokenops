@@ -46,10 +46,12 @@ class Seen:
 
     first: dict[str, float] = field(default_factory=dict)  # listed with a description since
     chars: dict[str, int] = field(default_factory=dict)  # its line in the newest listing
+    alias: dict[str, str] = field(default_factory=dict)  # listed as "name (alias): description"
     used: set[str] = field(default_factory=set)
 
     def was_used(self, name: str) -> bool:
-        return bool({name.lower(), name.lower().split(":")[-1]} & self.used)
+        names = {name.lower(), name.lower().split(":")[-1], self.alias.get(name, name).lower()}
+        return bool(names & self.used)
 
 
 def _logs(since: float) -> list[str]:
@@ -61,7 +63,8 @@ def _logs(since: float) -> list[str]:
     return overhead.written_since(paths, since)
 
 
-def read(paths: list[str]) -> Seen:
+def read(paths: list[str], since: float) -> Seen:
+    """What was listed and used since ``since``. A log touched since then can start long before."""
     seen = Seen()
     newest: dict[str, float] = {}
     for path in paths:
@@ -70,24 +73,29 @@ def read(paths: list[str]) -> Seen:
                 if not any(w in raw for w in ('"skill_listing"', '"Skill"', "<command-name>")):
                     continue
                 try:
-                    _line(json.loads(raw), seen, newest)
+                    _line(json.loads(raw), seen, newest, since)
                 except (ValueError, AttributeError, TypeError):
                     continue
     return seen
 
 
-def _line(o: dict, seen: Seen, newest: dict[str, float]) -> None:
+def _line(o: dict, seen: Seen, newest: dict[str, float], since: float) -> None:
     a = o.get("attachment")
     if isinstance(a, dict) and a.get("type") == "skill_listing":
         at = epoch(o.get("timestamp")) or 0.0
         lines = str(a.get("content") or "").splitlines()
         for name in a.get("names") or []:
-            line = next((x for x in lines if x.startswith(f"- {name}: ")), "")
-            if line:
+            described = re.compile(rf"- {re.escape(name)}(?: \(([^)]+)\))?: ")
+            line, found = next(((x, m) for x in lines if (m := described.match(x))), ("", None))
+            if found:
                 seen.first[name] = min(at, seen.first.get(name, at))
-            if at >= newest.get(name, 0.0):
+                if found[1]:
+                    seen.alias[name] = found[1]
+            if at >= max(since, newest.get(name, 0.0)):
                 newest[name] = at
                 seen.chars[name] = max(0, len(line) - len(f"- {name}"))
+        return
+    if (epoch(o.get("timestamp")) or since) < since:
         return
     content = (o.get("message") or {}).get("content")
     if o.get("type") == "user":
@@ -191,7 +199,7 @@ def _since(at: float) -> Seen | None:
     """What the logs written since the last scan say; None when that is too much to read now."""
     paths = _logs(at)
     if at and sum(os.path.getsize(p) for p in paths) <= RECHECK_BYTES:
-        return read(paths)
+        return read(paths, at)
     return None
 
 
@@ -261,7 +269,7 @@ def _undo(state: dict, name: str) -> str:
 def scan() -> None:
     """Find what to shorten and keep it for the next session start."""
     now = time.time()
-    seen = read(_logs(now - DAYS * DAY))
+    seen = read(_logs(now - DAYS * DAY), now - DAYS * DAY)
     state = _state()  # read after the logs: a session may have started meanwhile
     state["scan"] = {
         "at": now,
@@ -286,7 +294,7 @@ def command(words: list[str]) -> str:
 def status() -> str:
     """What the saver did and would do. Changes no setting."""
     now = time.time()
-    seen, state = read(_logs(now - DAYS * DAY)), _state()
+    seen, state = read(_logs(now - DAYS * DAY), now - DAYS * DAY), _state()
     found = find(seen, now)
     if is_on():
         lines = ["The skills saver is on: it does the below at the start of a session."]

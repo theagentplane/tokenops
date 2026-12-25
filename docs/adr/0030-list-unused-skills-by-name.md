@@ -8,7 +8,7 @@
 
 Claude Code sends the name and description of every listed skill with every call. The doctor already
 names skills that are never used (ADR 0027), but the user has to act on each. In one user's 30 days of
-logs, 65 of 72 listed skills were never used and their descriptions cost about 3.5% of spend. On 95 short
+logs, 53 of 60 listed skills were never used and their descriptions cost about 3.5% of spend. On 95 short
 SWE-bench runs the skill list was 16% of spend. The same logs argued against two other ideas: trimming
 shell output (no gain once the agent fetches the cut text again) and skipping duplicate results (0.01%).
 

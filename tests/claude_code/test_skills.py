@@ -47,9 +47,9 @@ def listing(days_ago, *names, short=()):
     return {"type": "attachment", "timestamp": stamp(days_ago), "attachment": a}
 
 
-def ran(name):
+def ran(name, days_ago=0):
     use = {"type": "tool_use", "name": "Skill", "input": {"skill": name}}
-    return {"type": "assistant", "timestamp": stamp(0), "message": {"content": [use]}}
+    return {"type": "assistant", "timestamp": stamp(days_ago), "message": {"content": [use]}}
 
 
 def typed(name):
@@ -166,3 +166,18 @@ def test_an_account_skill_goes_by_its_full_name(home):
     assert config(home) == {"skillOverrides": {**mine, "anthropic-skills:pdf": "name-only"}}
     skills.command(["restore", "pdf"])
     assert config(home) == {"skillOverrides": mine}
+
+
+def test_an_old_line_in_a_log_still_in_use_does_not_count(home):
+    log(home, listing(60, "pdf", "gone"), ran("pdf", days_ago=40), listing(1, "pdf"))
+    session()
+    assert config(home) == {"skillOverrides": {"pdf": "name-only"}}
+
+
+def test_a_skill_listed_with_an_alias(home):
+    line = listing(20, "ship-local", "run-local")
+    a = line["attachment"]
+    a["content"] = f"- ship-local (ship): {TEXT}\n- run-local (go): {TEXT}"
+    log(home, line, typed("go"))
+    session()
+    assert config(home) == {"skillOverrides": {"ship-local": "name-only"}}
