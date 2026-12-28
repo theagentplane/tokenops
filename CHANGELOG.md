@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.15.0] - 2026-12-28
+
+Compatible: additive. The new `skills` saver is in the Claude Code plugin and is off by default. The SDK
+gains prices for Opus 5.6 and Sonnet 5.6 and is otherwise unchanged. Update your plugin to get the rest;
+its README says how. Plugin versions: Claude Code 0.12.0; Codex 0.8.4; Gemini CLI and Antigravity 0.8.3;
+opencode, Copilot CLI and Pi 0.7.3; Qwen Code 0.6.3; Cursor 0.3.3.
+
 ### Added
 
 - Claude Code plugin: a `skills` saver, off by default. Claude Code sends every skill's description
