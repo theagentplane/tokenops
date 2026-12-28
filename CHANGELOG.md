@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.15.1] - 2026-12-28
+
+Compatible: a bug fix in the agent plugins; the SDK is unchanged. Update your plugin to get it; its
+README says how. Plugin versions: Claude Code 0.12.1; Codex 0.8.5; Gemini CLI and Antigravity 0.8.4;
+opencode, Copilot CLI and Pi 0.7.4; Qwen Code 0.6.4; Cursor 0.3.4.
+
 ### Fixed
 
 - Saver, daily spend cap: a session that began before midnight no longer has yesterday's spend counted
