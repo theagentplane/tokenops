@@ -3,7 +3,8 @@
 Codex sends ``session_id``, ``transcript_path`` (the rollout file), ``cwd`` and, per event,
 ``prompt`` or ``tool_name`` / ``tool_input`` / ``tool_response``. A held prompt is
 ``{"decision": "block", "reason": ...}``; a rewritten shell command is ``permissionDecision:
-"allow"`` with ``updatedInput`` (Codex accepts ``updatedInput`` only with an allow). On
+"allow"`` with ``updatedInput`` (Codex accepts ``updatedInput`` only with an allow), and a refused
+tool call is ``permissionDecision: "deny"`` with ``permissionDecisionReason``. On
 ``PostToolUse``, ``decision: "block"`` replaces the result the model reads with the ``reason``,
 ``additionalContext`` is added to it and ``continue: false`` stops the turn, so Codex can do
 everything the governor asks for (``CAN``). Not for a command run by a script, though, where only
@@ -18,7 +19,7 @@ import time
 
 from tokenops_core import diagnostics, governor, mcp_auto, modes, rtk, settings
 from tokenops_core.governor import Can, Event
-from tokenops_core.sessions import last_response
+from tokenops_core.sessions import last_response, project_name
 
 from . import rollout
 
@@ -95,7 +96,7 @@ def session_start(payload: dict) -> dict | None:
     return {"systemMessage": note} if note else None
 
 
-CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.OUTPUT, Can.STOP})
+CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.REFUSE, Can.OUTPUT, Can.STOP})
 #: Codex often runs commands from a small script (its ``exec`` tool). There ``decision: "block"``
 #: throws in the script, so its later commands never run, and ``continue: false`` is ignored.
 CAN_IN_SCRIPT = CAN - {Can.OUTPUT, Can.STOP}
@@ -113,7 +114,11 @@ def _event(kind: str, payload: dict, **fields) -> Event:
         kind,
         payload.get("session_id") or "",
         last=lambda: last_response(events()),
-        calls=lambda: governor.session_calls(events()),
+        calls=lambda: governor.session_calls(*rollout.family_events(path)),
+        owner=lambda: rollout.root(path),
+        log=path,
+        project=project_name(payload.get("cwd")),
+        model=payload.get("model") or "",
         **fields,
     )
 
@@ -134,9 +139,15 @@ def _command(payload: dict) -> str:
 
 def pre_tool_use(payload: dict) -> dict | None:
     command = _command(payload) if rtk_status().startswith("on") else ""
-    if not command:
-        return None
     d = governor.handle(_event(governor.BEFORE_TOOL, payload, command=command), CAN)
+    if d.refuse:
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": d.refuse,
+            }
+        }
     if not d.command:
         return None
     return {

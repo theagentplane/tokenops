@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Saver, spend caps that stop a run (ADR 0031): once a cap is reached, every tool call is refused and the
+  agent is asked for a short summary, in every agent but Cursor. `saver cap +5` goes on for $5 more.
+  - Over a session, a day, a week or the next hours (`cap 10 8h`), from now (`cap 10 session now`), on one
+    project (`cap 20 week project`) or one model (`cap 5 day model opus`). Several apply at once.
+  - Copilot CLI gets a spend cap for the first time.
+  - Subagents count in Codex, Gemini CLI, Qwen Code and opencode, as they did in Claude Code.
+
+### Changed
+
+- Saver, spend cap: messages are held until you type `saver cap +<dollars>` or `saver cap off`. Before,
+  sending the same message again went through. A cap you already set keeps its amount and time frame.
+- Claude Code keep-warm sends no ping once a spend cap is reached.
+
+### Fixed
+
+- Gemini CLI: the extension was switched off after its first run by Gemini CLI's integrity check (seen on
+  0.74.1), because Python wrote compiled files into its folder. They now go to TokenOps' data folder. If
+  it is off, uninstall and install it again.
+
 ## [2.15.1] - 2026-12-28
 
 Compatible: a bug fix in the agent plugins; the SDK is unchanged. Update your plugin to get it; its

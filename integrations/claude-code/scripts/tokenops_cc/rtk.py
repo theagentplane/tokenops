@@ -1,4 +1,4 @@
-"""Claude Code's tool hooks: smart RTK on Bash, and the governor's tool policies on every tool.
+"""Claude Code's tool hooks: smart RTK on Bash, the spend caps and the governor's tool policies on every tool.
 
 When RTK's own hook is installed in Claude Code, smart RTK stays off so a command is never
 rewritten twice.
@@ -40,16 +40,24 @@ def _active() -> bool:
 
 
 def pre_tool_use(payload: dict) -> dict | None:
-    """Rewrite a Bash command to its RTK form when that is safe."""
+    """Refuse the call at a spend cap; rewrite a Bash command to its RTK form when that is safe."""
     from .guard import CAN, event
 
     tool_input = payload.get("tool_input") or {}
     command = str(tool_input.get("command") or "")
-    if payload.get("tool_name") != "Bash" or not command or not _active():
-        return None
+    if payload.get("tool_name") != "Bash" or not _active():
+        command = ""
     d = governor.handle(
         event(governor.BEFORE_TOOL, payload, command=command, powershell=False), CAN
     )  # Claude Code runs Bash, Git Bash on Windows
+    if d.refuse:
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": d.refuse,
+            }
+        }
     if not d.command:
         return None
     return {

@@ -214,8 +214,8 @@ Saver mode is off until you turn it on, and every hook fails open. Click an agen
 | <a href="#-codex"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/codex.svg" width="28" height="28" alt="" /></a> | [**Codex**](#-codex) | ✅ | ✅ | ✅ | ⚠️¹ | ⚠️² | ✅ | ✅ | ✅ |
 | <a href="#-gemini-cli"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/gemini-cli.svg" width="28" height="28" alt="" /></a> | [**Gemini&nbsp;CLI**](#-gemini-cli) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | <a href="#-antigravity"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/antigravity.svg" width="28" height="28" alt="" /></a> | [**Antigravity**](#-antigravity) | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ |
-| <a href="#-github-copilot"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/copilot.svg" width="28" height="28" alt="" /></a> | [**GitHub&nbsp;Copilot**](#-github-copilot) | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ |
-| <a href="#-cursor"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/cursor.svg" width="28" height="28" alt="" /></a> | [**Cursor**](#-cursor) | ⚠️³ | ✅ | ✅ | ✅ | ⚠️⁴ | ✅ | ✅ | ✅ |
+| <a href="#-github-copilot"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/copilot.svg" width="28" height="28" alt="" /></a> | [**GitHub&nbsp;Copilot**](#-github-copilot) | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ |
+| <a href="#-cursor"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/cursor.svg" width="28" height="28" alt="" /></a> | [**Cursor**](#-cursor) | ⚠️³ | ✅ | ✅ | ✅ | ⚠️⁴ | ✅ | ⚠️⁵ | ✅ |
 | <a href="#-qwen-code"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/qwen-code.svg" width="28" height="28" alt="" /></a> | [**Qwen&nbsp;Code**](#-qwen-code) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | <a href="#-opencode"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/opencode.svg" width="28" height="28" alt="" /></a> | [**opencode**](#-opencode) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | <a href="#-pi"><img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/pi.svg" width="28" height="28" alt="" /></a> | [**Pi**](#-pi) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -226,6 +226,7 @@ Saver mode is off until you turn it on, and every hook fails open. Click an agen
 - ² Output of a command Codex runs from a script is left whole; Codex is told to read less next time.
 - ³ Counts usage from the day you install it, main agent only: Cursor keeps no token counts in its logs.
 - ⁴ Trims MCP results only; for Cursor's own tools the agent is told to read a narrower part.
+- ⁵ Acts between messages only: Cursor reports tokens when a turn ends.
 
 In every agent you also get `send-diagnostics`, price refresh (`prices refresh`, `prices auto on`) and
 the opt-in `prune` saver, which hides code comments and docstrings the agent reads.
@@ -241,7 +242,7 @@ the opt-in `prune` saver, which hides code comments and docstrings the agent rea
 | **Smart RTK** | With [RTK](https://github.com/rtk-ai/rtk) installed, rewrites shell commands to their compact form, except file reads, diffs and the test run after a failing one. |
 | **Output trim** | Cuts a tool result over about 8,000 tokens to its start and end, with a note on how to read the rest. |
 | **Loop guard** | When the agent repeats a call that keeps returning the same thing, tells it so, then stops the turn. |
-| **Spend cap** | `saver cap 5 day` (or `session`) holds your next message once spend reaches $5 at API list prices. |
+| **Spend cap** | `saver cap 5 day` stops the agent once today's spend reaches $5 at API list prices, even in the middle of a run: it refuses further tool calls, has the agent sum up, and waits until you type `saver cap +5` for $5 more. Per session, day, week or the next hours, for everything, one project or one model; set as many as you like. |
 | **Unused MCP off** | `saver set mcp on` switches off, at a session's start, MCP servers you have not called in 7 days or that failed their last 10 starts (failures: Claude Code only), tells you, and takes effect from the next session. `saver mcp` is a dry run; `saver mcp restore <name>` turns one back on and leaves it alone for 14 days. |
 | **Unused skills by name** | Claude Code only. `saver set skills on` lists the skills you have not used in 30 days by name only, so their descriptions stop going out with every call. They still work, and one you use gets its description back. `saver skills` is a dry run; `saver skills restore <name>` undoes it. |
 | **Saver A/B** | Set a saver to `ab` and it runs in a random half of your sessions; `saver-eval` shows what it saved or cost you. |
@@ -355,7 +356,7 @@ On Windows, allow `bin\tokenops.cmd` the first time Copilot asks.
 | What each saver saved | `/tokenops-saver-eval` |
 
 The doctor shows the AI credits Copilot billed for each call. Copilot ignores hooks that try to hold a
-prompt, so the resume guard and spend cap do not run here.
+prompt, so the resume guard does not run here, and a spend cap refuses tool calls but not your message.
 **Update:** `copilot plugin update tokenops`. [Full guide](integrations/copilot-cli/README.md)
 
 ### <img src="https://raw.githubusercontent.com/theagentplane/tokenops/main/docs/assets/logos/agents/cursor.svg" width="28" height="28" alt="" align="center" /> Cursor

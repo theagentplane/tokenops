@@ -61,9 +61,14 @@ runs the same report.
 - **Smart RTK.** With [RTK](https://github.com/rtk-ai/rtk) installed, `run_command` calls are
   rewritten to their compact RTK form, except file reads, diffs and the test run after a failing
   one. agy still asks for permission as usual.
-- **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
-  today's spend reaches $5, at API list prices. Sending it again goes through; `/tokenops:saver cap off`
-  removes it.
+- **Spend caps.** `/tokenops:saver cap 5` stops the agent once this session has spent $5, at API list prices, even
+  in the middle of a run: the tool that is running finishes, every later one is refused, and the agent
+  sums up what is done and what is left. Messages are held until you go on with `/tokenops:saver cap +5`
+  ($5 more from now) or `/tokenops:saver cap off`.
+  - Over a time: `cap 5 day`, `cap 20 week`, or `cap 10 8h` for the next 8 hours.
+  - On one thing: `cap 20 week project` for this folder, `cap 5 day model opus` for models named opus.
+  - From now, not from the session's start: `cap 10 session now`.
+  - You can set several. `/tokenops:saver status` numbers them; `cap off 2` removes one.
 - agy's hooks do not see a tool's output, so the output trim and the loop guard do not run
   in Antigravity.
 - **Unused MCP servers.** `/tokenops:saver set mcp on` (off until you ask) switches off, at a

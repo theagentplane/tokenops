@@ -123,6 +123,13 @@ def files() -> list[str]:
     )
 
 
+def subagents(path: str, session_id: str) -> list[str]:
+    """The logs of a session's subagents: ``chats/<session id>/<agent id>.jsonl``."""
+    if not path or not session_id:
+        return []
+    return glob.glob(os.path.join(glob.escape(os.path.dirname(path)), session_id, "*.jsonl"))
+
+
 def _folder(path: str) -> str:
     """Where a session ran: Gemini CLI names it in ``.project_root`` beside its chats, or ''."""
     root = os.path.join(os.path.dirname(os.path.dirname(path)), ".project_root")

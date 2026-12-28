@@ -9,10 +9,17 @@
         "timeoutSec": 10
       }
     ],
+    "userPromptSubmitted": [
+      {
+        "type": "command",
+        "bash": "python3 \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" userPromptSubmitted || true",
+        "powershell": "& \"${PLUGIN_ROOT}\\bin\\tokenops.cmd\" hook userPromptSubmitted",
+        "timeoutSec": 10
+      }
+    ],
     "preToolUse": [
       {
         "type": "command",
-        "matcher": "bash|powershell",
         "bash": "python3 \"${PLUGIN_ROOT}/scripts/tokenops_hook.py\" preToolUse || true",
         "powershell": "& \"${PLUGIN_ROOT}\\bin\\tokenops.cmd\" hook preToolUse",
         "timeoutSec": 10

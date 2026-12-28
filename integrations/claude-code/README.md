@@ -119,9 +119,14 @@ fails open.
   since Claude Code numbers their lines: after a huge one Claude is told to read less next time.
 - **Loop guard.** When Claude repeats a call that keeps returning the same thing it is told so,
   then its turn is stopped.
-- **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
-  today's spend reaches $5, at API list prices. Sending it again goes through; `/tokenops:saver cap off`
-  removes it.
+- **Spend caps.** `/tokenops:saver cap 5` stops the agent once this session has spent $5, at API list prices, even
+  in the middle of a run: the tool that is running finishes, every later one is refused, and the agent
+  sums up what is done and what is left. Messages are held until you go on with `/tokenops:saver cap +5`
+  ($5 more from now) or `/tokenops:saver cap off`.
+  - Over a time: `cap 5 day`, `cap 20 week`, or `cap 10 8h` for the next 8 hours.
+  - On one thing: `cap 20 week project` for this folder, `cap 5 day model opus` for models named opus.
+  - From now, not from the session's start: `cap 10 session now`.
+  - You can set several. `/tokenops:saver status` numbers them; `cap off 2` removes one.
 
 `/tokenops:saver off` turns it all off.
 

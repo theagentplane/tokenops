@@ -16,14 +16,14 @@ const PYTHONS = process.platform === "win32"
   : [["python3"], ["python"]];
 let working; // the first of PYTHONS that ran
 
-function start([cmd, ...pre], script, args, input, timeout) {
+function start([cmd, ...pre], script, args, input, timeout, env) {
   return new Promise((resolve) => {
     let out = "";
     let err = "";
     const child = spawn(cmd, [...pre, path.join(SCRIPTS, script), ...args], {
       windowsHide: true,
       timeout,
-      env: { ...process.env, PYTHONIOENCODING: "utf-8", NO_COLOR: "1" },
+      env: { ...process.env, PYTHONIOENCODING: "utf-8", NO_COLOR: "1", ...env },
     });
     child.stdout.setEncoding("utf8").on("data", (d) => { out += d; });
     child.stderr.setEncoding("utf8").on("data", (d) => { err += d; });
@@ -35,9 +35,9 @@ function start([cmd, ...pre], script, args, input, timeout) {
   });
 }
 
-async function run(script, args, input = "", timeout = 120000) {
+async function run(script, args, input = "", timeout = 120000, env = {}) {
   for (const python of working ? [working] : PYTHONS) {
-    const r = await start(python, script, args, input, timeout);
+    const r = await start(python, script, args, input, timeout, env);
     if (r) {
       working = python;
       return r;
@@ -46,21 +46,25 @@ async function run(script, args, input = "", timeout = 120000) {
   return null;
 }
 
-async function report(args) {
-  const r = await run("tokenops_cli.py", args);
+async function report(args, ctx) {
+  const env = { TOKENOPS_SESSION: ctx.sessionManager.getSessionId(), TOKENOPS_PROJECT: ctx.cwd ?? process.cwd() };
+  const r = await run("tokenops_cli.py", args, "", 120000, env);
   if (!r) return NO_PYTHON;
   return (r.out + r.err).replace(/\r\n/g, "\n").trimEnd() || "TokenOps: no output.";
 }
 
 // Saver mode's switch, read before any event starts Python, so with it off TokenOps costs nothing.
-function saverOn() {
+function config() {
   const dir = process.env.TOKENOPS_DATA || path.join(os.homedir(), ".tokenops", "pi");
   try {
-    return JSON.parse(fs.readFileSync(path.join(dir, "config.json"), "utf8")).saver === true;
+    return JSON.parse(fs.readFileSync(path.join(dir, "config.json"), "utf8")) || {};
   } catch {
-    return false;
+    return {};
   }
 }
+const saverOn = () => config().saver === true;
+// A spend cap is set, so every tool call is checked, not only the shell's.
+const capped = () => Boolean(config().caps || config().cap);
 
 // A diagnostics window the user started has ended, and they were not told yet (send-diagnostics).
 function diagnosticsReady() {
@@ -79,6 +83,7 @@ async function ask(event, ctx, payload = {}, always = false) {
     const body = {
       session_id: ctx.sessionManager.getSessionId(),
       session_file: ctx.sessionManager.getSessionFile() ?? "",
+      cwd: ctx.cwd ?? process.cwd(),
       ...payload,
     };
     const r = await run("tokenops_hook.py", [event], JSON.stringify(body), 10000);
@@ -104,7 +109,7 @@ export default function tokenops(pi) {
   const command = (name, description, extra = []) =>
     pi.registerCommand(`tokenops-${name}`, {
       description,
-      handler: async (args, ctx) => show(await report([name, ...words(args), ...extra]), ctx),
+      handler: async (args, ctx) => show(await report([name, ...words(args), ...extra], ctx), ctx),
     });
 
   command(
@@ -112,7 +117,7 @@ export default function tokenops(pi) {
     "Why am I hitting my limit? Where your Pi tokens go and what to change. Optional: days (default 7).",
     ["--format", "text"],
   );
-  command("saver", "Saver mode: make your limit last longer (on | off | status | set <saver> on|off|ab | cap <$> [day|session] | trim <tokens>).");
+  command("saver", "Saver mode: make your limit last longer (on | off | status | set <saver> on|off|ab | cap <$> [session|day|week] | cap +<$> | trim <tokens>).");
   command("saver-eval", "What each saver saved or cost you, and which to turn off.");
   command("send-diagnostics", "Help TokenOps find out why a policy cost more - see exactly what would be sent, then decide (start 7d | review | send | discard).");
   command("prices", "How old TokenOps' prices are, and refresh them (status | refresh | auto on | auto off).");
@@ -132,10 +137,12 @@ export default function tokenops(pi) {
   });
 
   pi.on("tool_call", async (event, ctx) => {
-    // A call made by another tool (codemode) is left alone: its script reads the raw output.
-    if (event.parentToolCallId || !["bash", "powershell"].includes(event.toolName)) return undefined;
+    // A call made by another tool (codemode) keeps its command: its script reads the raw output.
+    const shell = !event.parentToolCallId && ["bash", "powershell"].includes(event.toolName);
+    if (!shell && !capped()) return undefined;
     const answer = await ask("BeforeTool", ctx, { tool_name: event.toolName, tool_input: event.input });
-    if (answer?.command) event.input.command = answer.command;
+    if (answer?.refuse) return { block: true, reason: answer.refuse };
+    if (shell && answer?.command) event.input.command = answer.command;
     return undefined;
   });
 

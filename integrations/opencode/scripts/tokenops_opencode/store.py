@@ -117,6 +117,46 @@ def read(session_id: str, db: str | None = None) -> tuple[list, tuple[int, int]]
             return [], (0, 0)
 
 
+def _family(con: sqlite3.Connection, session_id: str) -> list[str]:
+    """The session a subagent works for, then every session under it."""
+    top = session_id
+    for _ in range(10):  # subagents can start subagents
+        row = con.execute("select parent_id from session where id = ?", (top,)).fetchone()
+        if not row or not row[0]:
+            break
+        top = row[0]
+    ids, todo = [top], [top]
+    while todo:
+        rows = con.execute("select id from session where parent_id = ?", (todo.pop(),))
+        new = [r[0] for r in rows if r[0] not in ids]
+        ids += new
+        todo += new
+    return ids
+
+
+def root(session_id: str) -> str:
+    con = _connect(path())
+    if con is None:
+        return session_id
+    with closing(con):
+        try:
+            return _family(con, session_id)[0]
+        except sqlite3.Error:
+            return session_id
+
+
+def family_events(session_id: str) -> list[list]:
+    """The events of a session and of every subagent's session under it, one list per session."""
+    con = _connect(path())
+    if con is None:
+        return []
+    with closing(con):
+        try:
+            return [_events(con, sid, i > 0)[0] for i, sid in enumerate(_family(con, session_id))]
+        except sqlite3.Error:
+            return []
+
+
 def mcp_logs(since: float, project: str) -> list[str]:
     """The tool calls made since ``since`` in ``project`` ('' for all), one record per line, for the
     ``mcp`` saver: opencode keeps every session in one database."""

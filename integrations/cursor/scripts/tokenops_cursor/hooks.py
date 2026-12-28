@@ -4,7 +4,8 @@ Cursor sends snake_case JSON with ``conversation_id``, ``generation_id``, ``mode
 ``workspace_roots`` on every hook (docs: cursor.com/docs/hooks).
 
 * ``beforeSubmitPrompt`` (``prompt``) records the prompt; answering ``continue: false`` with a
-  ``user_message`` holds it, so the resume guard and the spend cap run here.
+  ``user_message`` holds it, so the resume guard and the spend caps run here. Cursor
+  reports tokens when a turn ends, so a cap cannot act inside one: it never refuses a tool call.
 * ``preToolUse`` for the ``Shell`` tool: ``updated_input`` replaces the tool's input, which is
   how smart RTK rewrites a command. ``beforeShellExecution`` cannot change a command.
 * ``postToolUse`` (``tool_output``, a JSON string) records the call; ``additional_context`` is
@@ -22,6 +23,7 @@ import re
 
 from tokenops_core import governor, modes, rtk, settings
 from tokenops_core.governor import Can, Event
+from tokenops_core.sessions import project_name
 
 from . import ledger
 
@@ -67,7 +69,14 @@ def _event(kind: str, payload: dict, **fields) -> Event:
         conv = ledger.read(conversation=sid).get(sid)
         return ledger.calls(conv) if conv else []
 
-    return Event(kind, sid, last=lambda: ledger.last_response(sid), calls=calls, **fields)
+    return Event(
+        kind,
+        sid,
+        last=lambda: ledger.last_response(sid),
+        calls=calls,
+        project=project_name(ledger.cwd(payload)),
+        **fields,
+    )
 
 
 def session_start(payload: dict) -> dict | None:

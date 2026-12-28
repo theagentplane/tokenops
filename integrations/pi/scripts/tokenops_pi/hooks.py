@@ -4,7 +4,7 @@ The extension (``index.js``) forwards Pi's events here as ``tokenops_hook.py <Ev
 payload of ``session_id``, ``session_file`` and, per event, ``prompt`` (``Prompt``, Pi's ``input``) or
 ``tool_name`` / ``tool_input`` / ``tool_output`` (``BeforeTool`` and ``AfterTool``, Pi's ``tool_call``
 and ``tool_result``). The answer is agent-neutral: ``block`` holds the prompt and is shown to the
-user, ``command`` replaces the shell command, ``output`` replaces what the model reads, ``context``
+user, ``refuse`` refuses the tool call, ``command`` replaces the shell command, ``output`` replaces what the model reads, ``context``
 is added to it and ``stop`` ends the turn. Pi can carry every decision (``CAN``).
 """
 
@@ -15,11 +15,11 @@ import re
 
 from tokenops_core import diagnostics, governor, modes, rtk, settings
 from tokenops_core.governor import Can, Event
-from tokenops_core.sessions import last_response
+from tokenops_core.sessions import last_response, project_name
 
 from . import session_files
 
-CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.OUTPUT, Can.STOP})
+CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.REFUSE, Can.OUTPUT, Can.STOP})
 #: Pi's shell tools. ``bash`` is Git Bash on Windows; ``powershell`` is optional there.
 SHELLS = ("bash", "powershell")
 
@@ -47,6 +47,8 @@ def _event(kind: str, payload: dict, **fields) -> Event:
         payload.get("session_id") or "",
         last=lambda: last_response(session_files.read(path)[0]) if path else None,
         calls=lambda: governor.session_calls(session_files.read(path)[0]) if path else [],
+        log=path,
+        project=project_name(payload.get("cwd")),
         powershell=payload.get("tool_name") == "powershell",
         **fields,
     )
@@ -76,9 +78,9 @@ def prompt(payload: dict, now: float | None = None) -> dict | None:
 
 def before_tool(payload: dict) -> dict | None:
     command = _command(payload) if rtk_status().startswith("on") else ""
-    if not command:
-        return None
     d = governor.handle(_event(governor.BEFORE_TOOL, payload, command=command), CAN)
+    if d.refuse:
+        return {"refuse": d.refuse}
     return {"command": d.command} if d.command else None
 
 

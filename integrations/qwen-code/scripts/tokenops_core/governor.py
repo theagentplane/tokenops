@@ -8,9 +8,9 @@ they allow less (ADR 0017).
 
 Savers, in the order they run:
 
+* spend caps (``caps``): once a cap the user set is reached, refuse every tool call and hold every
+  message until the user lifts it;
 * resume guard (``guard``): holds the first prompt after the prompt cache expired;
-* spend cap: holds the next prompt once this session's or today's spend reaches the cap the
-  user set, through the SDK's ``cost_budget`` policy;
 * smart RTK (``rtk``): rewrites shell commands to their compact form;
 * the SDK's tool policies (``tokenops_engine``, a generated copy of ``tokenops.framework``):
   ``tool_output_cap`` trims an oversized tool result, ``progress_guard`` steers, then stops, an
@@ -23,7 +23,6 @@ step fails open.
 
 from __future__ import annotations
 
-import datetime as dt
 import hashlib
 import json
 import os
@@ -32,7 +31,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from . import guard, modes, payload, rtk, settings, surface
+from . import caps, guard, modes, payload, rtk, settings, surface
 
 PROMPT, BEFORE_TOOL, AFTER_TOOL = "prompt", "before_tool", "after_tool"
 
@@ -43,6 +42,7 @@ class Can:
     BLOCK = "block"  # hold a prompt, with a message to the user
     CONTEXT = "context"  # add text to what the model reads next
     COMMAND = "command"  # rewrite a shell command before it runs
+    REFUSE = "refuse"  # refuse a tool call, with a message to the model
     OUTPUT = "output"  # replace a tool's output before the model reads it
     STOP = "stop"  # stop the agent's turn after a tool
 
@@ -71,13 +71,20 @@ class Event:
     powershell: bool = os.name == "nt"
     #: The session's newest response, for the resume guard (``sessions.last_response``).
     last: Callable[[], dict | None] = lambda: None
-    #: The session's model calls so far (``calls.Call``), for the spend cap.
+    #: The session's model calls so far (``calls.Call``), its subagents' included, for the
+    #: spend caps.
     calls: Callable[[], list] = lambda: []
+    #: The session that ``calls`` belong to, where a subagent's hooks name the subagent's own.
+    owner: Callable[[], str] = lambda: ""
+    log: str = ""  # the session's log file, if it has one
+    project: str = ""  # the folder's name (``sessions.project_name``)
+    model: str = ""  # the model in use, where the agent tells its hooks
 
 
 @dataclass
 class Decision:
     block: str = ""  # hold the prompt (or stop after a tool) with this message
+    refuse: str = ""  # refuse the tool call with this message
     context: str = ""  # add this to what the model reads
     command: str = ""  # run this shell command instead
     output: str | None = None  # the model reads this instead of the tool's output
@@ -101,18 +108,19 @@ def policies(session_id: str = "") -> dict[str, dict]:
     return chosen
 
 
-def cap() -> dict | None:
-    """The spend cap: ``{"usd": 5.0, "per": "day" | "session"}``, or None when it is off."""
-    c = settings.load_config().get("cap")
-    return c if isinstance(c, dict) and modes.mode("cap") == "on" else None
-
-
 def handle(event: Event, can: set[str] | frozenset[str]) -> Decision:
     d = Decision()
     if not settings.load_config().get("saver"):
         return d
     try:
-        if event.kind == PROMPT and Can.BLOCK in can:
+        if event.kind == PROMPT and Can.BLOCK not in can:
+            caps.note_prompt(event.session_id or "unknown", event.prompt)
+        elif event.kind == PROMPT:
+            reason = _hold(event)
+            if reason:
+                d.block, d.acted = reason, ["cost_budget"]
+                _log(event, d)
+                return d
             # A message no person typed is never held: nobody would send it again.
             held = modes.active("resume_guard", event.session_id) and not guard.automated(
                 event.prompt
@@ -125,10 +133,14 @@ def handle(event: Event, can: set[str] | frozenset[str]) -> Decision:
                 return d
             if _watched(event, "held") is not None:
                 _cause(event, "held_prompt_resent", "resume_guard")
-            reason = _over_cap(event)
-            if reason:
-                d.block, d.acted = reason, ["cost_budget"]
-        elif event.kind == BEFORE_TOOL and event.command and Can.COMMAND in can:
+        elif event.kind == BEFORE_TOOL:
+            reached = _over_cap(event) if Can.REFUSE in can else []
+            if reached and not caps.in_command(event.session_id or "unknown"):
+                d.refuse, d.acted = caps.refused(reached), ["cost_budget"]
+                _log(event, d)
+                return d
+            if not event.command or Can.COMMAND not in can:
+                return d
             new = rtk.for_session(event.session_id, event.command, event.powershell)
             before = _watched(event, "rewritten")
             if before and before["sig"] == _hash(event.command):
@@ -212,90 +224,46 @@ def _run(fn: Callable[[], object]) -> None:
         pass  # expected: how a control stops a run; the event log already has it
 
 
-def _over_cap(event: Event) -> str | None:
-    """Hold the prompt once when the spend cap is reached; sending again goes through."""
-    c = cap()
-    if not c:
-        return None
-    sid = event.session_id or "unknown"
-    date = dt.date.today()
-    today = date.isoformat()
-    midnight = dt.datetime.combine(date, dt.time.min).timestamp()  # local time
+def _over_cap(event: Event) -> list[caps.Reached]:
+    """The spend caps this session has reached. Leaves its spend for the other sessions' caps."""
+    if modes.mode("cap") != "on":
+        return []
+    chosen = caps.load()
+    sid = event.owner() or event.session_id or "unknown"
+    now = time.time() if event.now is None else event.now
     calls = event.calls()
-    calls_today = [call for call in calls if call.ts >= midnight]
-    state = settings.load_session(sid)
-    # Other sessions add this to their daily total, so it is today's part under either cap.
-    state.update(id=sid, spent=sum(call_cost(call) for call in calls_today), day=today)
-    settings.save_session(sid, state)
-    per_day = c.get("per") == "day"
-    if per_day:  # a session can start before midnight
-        calls = calls_today
-    spent = sum(call_cost(call) for call in calls)
-    others = 0.0
-    if per_day:
-        others = sum(
-            s.get("spent", 0.0)
-            for s in settings.all_sessions()
-            if s.get("day") == today and s.get("id") != sid
-        )
-    limit = int(float(c["usd"]) * 1e6)
-    budget = {"id": "cap", "limit_micros": limit, "dimension": "user" if per_day else "trace"}
-    prices: dict[int, int] = {}
-    stack = _stack({"cost_budget": {"budget": "cap"}}, prices, [budget])
-    if stack is None:
-        return None
-    governor, controls = stack
-    from tokenops_engine.core import Observation, Usage
+    rows = [(c.ts, c.model, call_cost(c)) for c in calls if c.ts is not None]
+    if any(caps.shared(c) for c in chosen):
+        caps.record(sid, event.project, rows, now)
+    reached = caps.check(chosen, rows, sid, event.project, event.log, now)
+    model = event.model or (max(calls, key=lambda c: c.ts).model if calls else "")
+    return [r for r in reached if caps.is_model(r.cap, model)]
 
-    ledger = governor.ledger
-    ledger.open_run(sid)
-    if others:
-        ledger.open_run("today")
-        obs = Observation(
-            attr=_attr(sid, "today"),
-            node_type="delegate",
-            boundary_id="other sessions today",
-            ts=time.time(),
-            rolled_up_cost_micros=int(others * 1e6),
-        )
-        _run(lambda: governor.observe(obs))
-    for call in calls:
-        u = call.usage
-        usage = Usage(
-            input=int(u.get("input_tokens", 0)) + int(u.get("cache_creation_input_tokens", 0)),
-            output=int(u.get("output_tokens", 0)),
-            cached=int(u.get("cache_read_input_tokens", 0)),
-        )
-        prices[id(usage)] = int(call_cost(call) * 1e6)
-        obs = Observation(
-            attr=_attr(sid),
-            node_type="llm",
-            boundary_id="model",
-            ts=call.ts,
-            model=call.model,
-            usage=usage,
-        )
-        _run(lambda o=obs: governor.observe(o))
-        if ledger.is_halted(sid):
-            break
-    if not ledger.is_halted(sid) and not (per_day and others * 1e6 >= limit):
+
+def capped(event: Event) -> bool:
+    """Whether a spend cap is reached, for a saver that would spend by itself (keep-warm)."""
+    return bool(_over_cap(event))
+
+
+def _hold(event: Event) -> str | None:
+    """Hold a message while a cap is reached. A TokenOps command runs: it is how to go on."""
+    if caps.note_prompt(event.session_id or "unknown", event.prompt):
         return None
-    total = spent + others
-    key = today if per_day else "session"
-    warned = state.get("cap_warned") or []
-    if len(warned) == 2 and warned[0] == key and total < warned[1] * 1.25:
-        return None  # warned already: warn again only after another quarter of the cap
-    state["cap_warned"] = [key, round(total, 4)]
-    settings.save_session(sid, state)
-    scope = "today" if per_day else "in this session"
-    s = surface.current()
-    return (
-        f"TokenOps: you have spent ${total:.2f} {scope}, at API list prices; your cap is "
-        f"${float(c['usd']):.2f}.\n"
-        "  - Send the same message again to continue anyway.\n"
-        f"  - Or change the cap: {s.saver.rsplit(' ', 1)[0]} cap <dollars> [day|session], "
-        "or 'cap off'."
-    )
+    reached = _over_cap(event)
+    if not reached:
+        return None
+    if not event.model and all(r.cap.get("model") for r in reached):
+        # The log shows only the model of the last call. The user may have switched since, so the
+        # same message goes through once; the tool calls after it are checked against the new one.
+        sid = event.session_id or "unknown"
+        state = settings.load_session(sid)
+        key = _hash("".join(r.key() for r in reached) + event.prompt)
+        if state.pop("cap_model", None) == key:
+            settings.save_session(sid, state)
+            return None
+        state["cap_model"] = key
+        settings.save_session(sid, state)
+    return caps.held(reached)
 
 
 def _tool_policies(event: Event, can: set[str] | frozenset[str], d: Decision) -> None:
@@ -488,11 +456,8 @@ def saved(days: int = 7) -> dict:
 
 
 def status_lines() -> list[str]:
-    """Saver-mode status lines every plugin shares: the cap's amount, what was cut, what acted."""
-    c = cap()
-    lines = []
-    if c:
-        lines.append(f"  Spend cap:    ${float(c['usd']):.2f} per {c.get('per', 'session')}")
+    """Saver-mode status lines every plugin shares: the caps, what was cut, what acted."""
+    lines = caps.status_lines() if modes.mode("cap") == "on" else []
     kept_out = saved()
     if kept_out["tokens"]:
         lines.append(
@@ -515,8 +480,10 @@ def call_cost(call) -> float:
     return usage_cost(call.model, call.usage)[0]
 
 
-def session_calls(events: list) -> list:
-    """The model calls in one session's events (``sessions.Typed`` / ``sessions.Used``)."""
+def session_calls(*logs: list) -> list:
+    """The model calls in one session's events (``sessions.Typed`` / ``sessions.Used``), and in its
+    subagents' own logs. A call copied from one log to another counts once."""
     from .sessions import prompts
 
-    return [c for p in prompts(events, "", "", set()) for c in p.calls]
+    seen: set[str] = set()
+    return [c for events in logs for p in prompts(events, "", "", seen) for c in p.calls]

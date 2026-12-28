@@ -10,6 +10,7 @@ CODEX = surface.Surface(
     # No data_env: only the hooks get PLUGIN_DATA, not the shell that runs $tokenops:saver, so both use
     # ~/.tokenops/codex.
     cache_writes=False,  # OpenAI's automatic cache: no write premium in Codex's logs
+    session_env=("CODEX_THREAD_ID", "CODEX_SESSION_ID"),
     ttl=600,  # OpenAI keeps an idle prompt cache about 5 to 10 minutes
     saver="$tokenops:saver on",
     doctor="$tokenops:doctor",
