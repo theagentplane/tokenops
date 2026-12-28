@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import pathlib
 import sys
 import time
@@ -135,6 +136,33 @@ def test_daily_cap_counts_other_sessions_today(gov):
     assert not gov.handle(first, ALL).block
     second = gov.Event(gov.PROMPT, "b", calls=lambda: [_call(gov, 0.40, now)])
     assert "today" in gov.handle(second, ALL).block
+
+
+def test_daily_cap_leaves_out_what_a_session_spent_before_midnight(gov):
+    from tokenops_core import settings
+
+    settings.save_config({"saver": True, "cap": {"usd": 5.0, "per": "day"}})
+    now = time.time()
+    midnight = dt.datetime.combine(dt.date.fromtimestamp(now), dt.time.min).timestamp()
+    calls = [_call(gov, 18.0, midnight - 1), _call(gov, 0.10, midnight)]
+    prompt = lambda sid: gov.Event(gov.PROMPT, sid, prompt="go", calls=lambda: calls)  # noqa: E731
+    assert not gov.handle(prompt("a"), ALL).block
+    # Nor does yesterday's spend reach the total through another session's prompt.
+    other = gov.Event(gov.PROMPT, "b", prompt="go", calls=lambda: [_call(gov, 0.10, now)])
+    assert not gov.handle(other, ALL).block
+
+    calls.append(_call(gov, 5.0, now))  # today's own spend still reaches the cap
+    held = gov.handle(prompt("a"), ALL).block
+    assert "$5.20 today" in held and "your cap is $5.00" in held
+
+
+def test_session_cap_still_counts_the_whole_session_past_midnight(gov):
+    from tokenops_core import settings
+
+    settings.save_config({"saver": True, "cap": {"usd": 5.0, "per": "session"}})
+    calls = [_call(gov, 18.0, time.time() - 86400), _call(gov, 0.10, time.time())]
+    d = gov.handle(gov.Event(gov.PROMPT, "s1", prompt="go", calls=lambda: calls), ALL)
+    assert "$18.10 in this session" in d.block
 
 
 def test_a_broken_reader_never_breaks_the_agent(gov):

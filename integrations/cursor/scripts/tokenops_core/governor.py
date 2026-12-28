@@ -218,13 +218,19 @@ def _over_cap(event: Event) -> str | None:
     if not c:
         return None
     sid = event.session_id or "unknown"
-    today = dt.date.today().isoformat()
+    date = dt.date.today()
+    today = date.isoformat()
+    midnight = dt.datetime.combine(date, dt.time.min).timestamp()  # local time
     calls = event.calls()
-    spent = sum(call_cost(call) for call in calls)
+    calls_today = [call for call in calls if call.ts >= midnight]
     state = settings.load_session(sid)
-    state.update(id=sid, spent=spent, day=today)
+    # Other sessions add this to their daily total, so it is today's part under either cap.
+    state.update(id=sid, spent=sum(call_cost(call) for call in calls_today), day=today)
     settings.save_session(sid, state)
     per_day = c.get("per") == "day"
+    if per_day:  # a session can start before midnight
+        calls = calls_today
+    spent = sum(call_cost(call) for call in calls)
     others = 0.0
     if per_day:
         others = sum(
