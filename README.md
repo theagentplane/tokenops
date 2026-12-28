@@ -243,6 +243,7 @@ the opt-in `prune` saver, which hides code comments and docstrings the agent rea
 | **Loop guard** | When the agent repeats a call that keeps returning the same thing, tells it so, then stops the turn. |
 | **Spend cap** | `saver cap 5 day` (or `session`) holds your next message once spend reaches $5 at API list prices. |
 | **Unused MCP off** | `saver set mcp on` switches off, at a session's start, MCP servers you have not called in 7 days or that failed their last 10 starts (failures: Claude Code only), tells you, and takes effect from the next session. `saver mcp` is a dry run; `saver mcp restore <name>` turns one back on and leaves it alone for 14 days. |
+| **Unused skills by name** | Claude Code only. `saver set skills on` lists the skills you have not used in 30 days by name only, so their descriptions stop going out with every call. They still work, and one you use gets its description back. `saver skills` is a dry run; `saver skills restore <name>` undoes it. |
 | **Saver A/B** | Set a saver to `ab` and it runs in a random half of your sessions; `saver-eval` shows what it saved or cost you. |
 
 </details>

@@ -3,6 +3,7 @@
 tokenops [doctor] [--days N] [--redact]    Why am I hitting my limit? (doctor is the default)
 tokenops saver [on|off|status]             Saver mode
 tokenops saver set <saver> on|off|ab       One saver's setting
+tokenops saver skills [restore <name>|all] Skills listed by name only, and what comes next
 tokenops saver-eval                        What each saver saved or cost
 tokenops prices [status|refresh|auto on|auto off]
 """
@@ -14,7 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from tokenops_cc import ab, keepwarm  # noqa: E402
+from tokenops_cc import ab, keepwarm, skills  # noqa: E402
 from tokenops_cc.doctor import diagnose, mcp_logs  # noqa: E402
 from tokenops_core import cli  # noqa: E402
 
@@ -33,6 +34,8 @@ def main(argv: list[str] | None = None) -> None:
         tools=ab.tools,
         session_usage=ab.session_usage,
         mcp_logs=mcp_logs,
+        own={"skills": skills.command},
+        left=skills.still_short,
         hooks_note=lambda: keepwarm.note(os.environ.get("CLAUDE_CODE_SESSION_ID", "")),
         in_plugin=os.path.isdir(os.path.join(here, "commands")),
     )

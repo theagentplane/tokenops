@@ -64,6 +64,7 @@ def _set(words: list[str], config: dict) -> str:
     return (
         "Use: saver on | off | status | set <saver> on|off|ab | cap <dollars> [day|session] | "
         "trim <tokens> | mcp [restore <name>|all]"
+        + ("" if modes.why_not("skills") else " | skills [restore <name>|all]")
     )
 
 
@@ -71,8 +72,10 @@ def saver_mode(
     action: str | list[str],
     tools: Callable[[], dict[str, str]],
     hooks_note: Callable[[], str] = lambda: "",
+    left: Callable[[], str] = lambda: "",
 ) -> str:
-    """``hooks_note``: why the agent did not run the saver's hooks lately, or ''."""
+    """``hooks_note``: why the agent did not run the saver's hooks lately, or ''. ``left``: what the
+    agent's own savers leave changed while they are off."""
     from . import governor, surface
 
     words = action.split() if isinstance(action, str) else list(action) or ["status"]
@@ -103,8 +106,11 @@ def saver_mode(
     if on:
         lines.append(f"Turn it all off with {command} off")
     if not on or modes.mode("mcp", config) == "off":
-        left = mcp_auto.still_off(os.getcwd())
-        lines += [left] if left else []
+        servers = mcp_auto.still_off(os.getcwd())
+        lines += [servers] if servers else []
+    kept = left()
+    if kept and (not on or modes.mode("skills", config) == "off"):
+        lines.append(kept)
     return "\n".join(lines)
 
 
@@ -116,9 +122,13 @@ def main(
     in_plugin: bool = True,
     hooks_note: Callable[[], str] = lambda: "",
     mcp_logs: mcp_auto.Logs = lambda _since, _project: [],
+    own: dict[str, Callable[[list[str]], str]] | None = None,
+    left: Callable[[], str] = lambda: "",
 ) -> None:
-    """``mcp_logs``: the agent's logs written since a time, for the ``mcp`` saver. ``hooks_note``: why the agent did not run the saver's hooks lately, or '' (saver and doctor
-    show it, so saver mode never looks on while nothing runs)."""
+    """``mcp_logs``: the agent's logs written since a time, for the ``mcp`` saver. ``hooks_note``:
+    why the agent did not run the saver's hooks lately, or '' (saver and doctor show it, so saver
+    mode never looks on while nothing runs). ``own``: commands of savers only this agent has, by
+    name, called as ``mcp_auto.command`` is. ``left``: what those leave changed while off."""
     argv = sys.argv[1:] if argv is None else list(argv)
     if not argv or argv[0].isdigit() or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
         argv = ["doctor", *argv]  # `tokenops` on its own runs the doctor
@@ -159,7 +169,7 @@ def main(
         "action",
         nargs="*",
         default=["status"],
-        help="on, off, status, set, cap, trim, mcp",
+        help="on, off, status, set, cap, trim, mcp, skills (Claude Code)",
     )
     sub.add_parser("saver-eval", help="what each saver saved or cost")
     prices = sub.add_parser("prices", help="status, refresh, auto on, auto off")
@@ -168,7 +178,7 @@ def main(
     send.add_argument("action", nargs="*", default=["status"])
     a = ap.parse_args(argv)
     try:
-        _run(a, diagnose, tools, session_usage, in_plugin, hooks_note, mcp_logs)
+        _run(a, diagnose, tools, session_usage, in_plugin, hooks_note, mcp_logs, own or {}, left)
     except OSError as e:  # a sandbox (Codex) or a read-only home: one line, not a traceback
         print(not_saved(e), file=sys.stderr)
         sys.exit(1)
@@ -218,14 +228,19 @@ def _run(
     in_plugin: bool,
     hooks_note: Callable[[], str],
     mcp_logs: mcp_auto.Logs,
+    own: dict[str, Callable[[list[str]], str]],
+    left: Callable[[], str],
 ) -> None:
     from . import governor
+
+    # savers with a command of their own: what they did and would do
+    own = {"mcp": lambda words: mcp_auto.command(words, diagnose, mcp_logs), **own}
 
     if a.cmd == "send-diagnostics":
         print(diagnostics.command(a.action, diagnose, session_usage, tools))
         return
-    if a.cmd == "saver" and a.action == ["mcp", "scan"]:  # in the background: prints nothing
-        mcp_auto.command(["scan"], diagnose, mcp_logs)
+    if a.cmd == "saver" and a.action[1:] == ["scan"] and a.action[0] in own:
+        own[a.action[0]](["scan"])  # in the background: prints nothing
         return
     ready = diagnostics.ready_note()
     if ready:
@@ -233,15 +248,16 @@ def _run(
     waiting = mcp_auto.waiting_note()
     if waiting:
         print(waiting + "\n")
-    if a.cmd == "saver" and a.action and a.action[0] == "mcp":
-        print(mcp_auto.command(a.action[1:], diagnose, mcp_logs))
+    if a.cmd == "saver" and a.action and a.action[0] in own:
+        print(own[a.action[0]](a.action[1:]))
         return
     if a.cmd == "saver":
-        was = modes.mode("mcp")
-        print(saver_mode(a.action, tools, hooks_note))
-        if was != "on" and modes.mode("mcp") == "on":  # say now what the next session start does
-            mcp_auto.command(["scan"], diagnose, mcp_logs)
-            print("\n" + mcp_auto.command([], diagnose, mcp_logs))
+        was = {name: modes.mode(name) for name in own}
+        print(saver_mode(a.action, tools, hooks_note, left))
+        for name, command in own.items():
+            if was[name] != "on" and modes.mode(name) == "on":
+                command(["scan"])  # say now what the next session start does
+                print("\n" + command([]))
         return
     if a.cmd == "saver-eval":
         print(evaluate.report(session_usage))

@@ -29,3 +29,6 @@ cache.
 - Each ping adds a short turn to the conversation and uses plan usage or API credit.
 - It needs the session open and the machine awake, and depends on `asyncRewake` behaviour.
 - Whether automated pings count as ordinary subscription use has not been confirmed with Anthropic.
+- When it is offline it waits, so it opens a connection to the API host Claude Code uses, and sends
+  nothing. A failed ping is retried from a `StopFailure` hook; Claude Code 2.1.358 wakes on that hook's
+  exit code although its docs say the event ignores it.

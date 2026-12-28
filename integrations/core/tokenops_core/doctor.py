@@ -314,6 +314,16 @@ def _switch_hint() -> str:
     return f" Or let TokenOps do it for you: {command} set mcp on (undo any with {command} mcp restore)."
 
 
+def _skills_hint() -> str:
+    """The ``skills`` saver, where it exists and is off."""
+    if modes.why_not("skills"):
+        return ""
+    if modes.mode("skills") == "on":
+        return " The skills saver is on: it lists the ones it can reach by name only."
+    command = surface.current().saver.rsplit(" ", 1)[0]
+    return f" Or list them by name only, still usable: {command} set skills on."
+
+
 def _unused_fixes(d: Diagnosis, total: float) -> list[tuple[float, str]]:
     """Fixes for MCP servers and skills you pay for and never use, weighted by their cost."""
     s = surface.current()
@@ -374,7 +384,7 @@ def _unused_fixes(d: Diagnosis, total: float) -> list[tuple[float, str]]:
                 f"{'their descriptions add' if len(skills) > 1 else 'its description adds'} up to "
                 f"~{_tok(per_call)} "
                 f"tokens to every call ({spend(usd)}, {100 * usd / total:.1f}% of usage). Turn "
-                "off plugins you don't use (/plugin), and remove skills you don't need.",
+                f"off plugins you don't use (/plugin), and remove skills you don't need.{_skills_hint()}",
             )
         )
     if d.unused_config:
