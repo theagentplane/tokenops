@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Saver, daily spend cap: a session that began before midnight no longer has yesterday's spend counted
+  as today's, which held a message too early with a wrong "you have spent $X today". Affects every
+  plugin with a spend cap.
+
 ## [2.15.0] - 2026-12-28
 
 Compatible: additive. The new `skills` saver is in the Claude Code plugin and is off by default. The SDK
