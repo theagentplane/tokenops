@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.16.0] - 2026-12-29
+
+Compatible: the SDK is unchanged. In the agent plugins, spend caps now stop a run, and a cap you already
+set keeps its amount and time frame but now holds until you go on (see Changed). Update your plugin to get
+it; its README says how. Plugin versions: Claude Code 0.13.0; Codex, Gemini CLI and Antigravity 0.9.0;
+opencode, Copilot CLI and Pi 0.8.0; Qwen Code 0.7.0; Cursor 0.4.0.
+
 ### Added
 
 - Saver, spend caps that stop a run (ADR 0031): once a cap is reached, every tool call is refused and the
