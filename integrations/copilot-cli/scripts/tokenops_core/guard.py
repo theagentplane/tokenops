@@ -58,11 +58,15 @@ def hold(last: dict | None, session_id: str, now: float | None = None) -> str | 
 
     ``last`` is the session's newest main-thread response: ``ts`` (epoch seconds), ``model``,
     ``context`` (tokens it sent) and ``ttl`` (the cache lifetime it wrote to, in seconds).
+    ``hold_after`` (seconds), if there, replaces ``ttl`` where the cache usually outlives it; the
+    message then says "probably", since nothing in the log proves the cache is gone.
     """
     if not settings.load_config().get("saver"):
         return None
     now = time.time() if now is None else now
-    if not last or last["context"] < MIN_CONTEXT_TOKENS or now - last["ts"] <= last["ttl"]:
+    if not last or last["context"] < MIN_CONTEXT_TOKENS:
+        return None
+    if now - last["ts"] <= (last.get("hold_after") or last["ttl"]):
         return None
     sid = session_id or "unknown"
     state = settings.load_session(sid)
@@ -83,11 +87,22 @@ def hold(last: dict | None, session_id: str, now: float | None = None) -> str | 
     warm = last["context"] * p["cache_read"] / 1e6
     hours = (now - last["ts"]) / 3600
     away = f"{hours:.1f} h" if hours >= 1 else f"{(now - last['ts']) / 60:.0f} min"
+    expired = "has probably expired" if last.get("hold_after") else "expired"
+    if s.guard_new_first:
+        ways = (
+            f"  - Cheapest: {s.clear} and paste a 3-line summary of where you were.\n"
+            "  - Or send the same message again to continue here. "
+            f"{s.compact} now reads the whole conversation uncached too."
+        )
+    else:
+        ways = (
+            "  - Send the same message again to continue anyway.\n"
+            f"  - Or run {s.compact} first: it keeps the gist in far fewer tokens.\n"
+            f"  - Or {s.clear} and paste a 3-line summary of where you were (cheapest)."
+        )
     return (
-        f"TokenOps: this session's cache expired ({away} since the last reply). Sending now "
+        f"TokenOps: this session's cache {expired} ({away} since the last reply). Sending now "
         + how.format(k=f"{last['context'] / 1000:,.0f}")
         + f": about ${cold:.2f} API-equivalent, against ${warm:.2f} while the cache was warm.\n"
-        "  - Send the same message again to continue anyway.\n"
-        f"  - Or run {s.compact} first: it keeps the gist in far fewer tokens.\n"
-        f"  - Or {s.clear} and paste a 3-line summary of where you were (cheapest)."
+        + ways
     )

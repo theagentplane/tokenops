@@ -147,6 +147,34 @@ def test_guard_holds_once_after_the_cache_expired(tmp_path):
     assert hooks.user_prompt_submit({**payload, "session_id": "s2"}, now=soon) is None
 
 
+def test_guard_waits_two_hours_on_a_chatgpt_plan(tmp_path):
+    from tokenops_codex import hooks, rollout
+    from tokenops_core import settings
+    from tokenops_core.sessions import epoch
+
+    def limits(plan):
+        payload = {"type": "token_count", "info": None, "rate_limits": {"plan_type": plan}}
+        return {"type": "event_msg", "timestamp": "2026-12-16T10:00:01Z", "payload": payload}
+
+    settings.save_config({"saver": True})
+    record = _record("2026-12-16T10:00:00Z", "r1", 200_000, 190_000)
+    # A failed call can log no plan after one that did (seen in Codex 0.178.0).
+    plan = _rollout(tmp_path, [record, limits("plus"), limits(None)])
+    key = _rollout(tmp_path, [record, limits(None)], name="rollout-2026-12-16T10-00-00-y.jsonl")
+    assert rollout.on_plan(str(plan)) and not rollout.on_plan(str(key))
+
+    def send(path, sid, at):
+        payload = {"session_id": sid, "transcript_path": str(path), "prompt": "go on"}
+        return hooks.user_prompt_submit(payload, now=epoch(at))
+
+    assert send(plan, "s1", "2026-12-16T11:15:00Z") is None  # 75 min: likely still cached
+    reason = send(plan, "s1", "2026-12-16T12:05:00Z")["reason"]
+    assert "has probably expired (2.1 h" in reason
+    assert reason.index("/new") < reason.index("/compact now reads the whole")
+    assert send(plan, "s1", "2026-12-16T12:05:00Z") is None  # sent again: goes through
+    assert "cache expired (31 min" in send(key, "s2", "2026-12-16T10:31:00Z")["reason"]
+
+
 def test_rtk_rewrites_shell_commands_with_an_allow(monkeypatch):
     from tokenops_codex import hooks
     from tokenops_core import settings

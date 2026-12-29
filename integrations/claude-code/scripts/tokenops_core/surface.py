@@ -26,6 +26,9 @@ class Surface:
     prices: str = "/tokenops:prices"
     compact: str = "/compact"
     clear: str = "/clear"
+    #: The resume guard offers a new chat first and says that compacting an expired session reads
+    #: all of it uncached too.
+    guard_new_first: bool = False
     install: tuple[str, ...] = ()  # how to get saver mode when run outside the plugin
     share: str = "uvx tokenops doctor"
     plan_note: str = ""  # when the log has no billed amounts

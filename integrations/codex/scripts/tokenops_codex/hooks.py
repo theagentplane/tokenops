@@ -107,13 +107,26 @@ def _in_script(payload: dict) -> bool:
     return str(payload.get("tool_use_id") or "").startswith("exec-")
 
 
+#: On a ChatGPT plan the cache often outlives OpenAI's 30-minute minimum. It was whole after 75
+#: minutes in our test. In users' reports, breaks of 30 minutes to 2 hours lost it in 2 of 14, 7 of
+#: 19 and 35 of 225 cases, and longer ones mostly did (openai/codex issues 70463, 70700; Dec 2026).
+PLAN_HOLD_AFTER = 2 * 3600
+
+
+def _last(path: str) -> dict | None:
+    """The newest response, for the resume guard."""
+    last = last_response(rollout.read(path)[0]) if path else None
+    if last and rollout.on_plan(path):
+        last["hold_after"] = max(PLAN_HOLD_AFTER, last["ttl"])
+    return last
+
+
 def _event(kind: str, payload: dict, **fields) -> Event:
     path = payload.get("transcript_path") or ""
-    events = (lambda: rollout.read(path)[0]) if path else (lambda: [])
     return Event(
         kind,
         payload.get("session_id") or "",
-        last=lambda: last_response(events()),
+        last=lambda: _last(path),
         calls=lambda: governor.session_calls(*rollout.family_events(path)),
         owner=lambda: rollout.root(path),
         log=path,

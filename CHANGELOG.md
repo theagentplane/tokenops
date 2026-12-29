@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Codex resume guard: on a ChatGPT plan it holds a message after 2 hours idle instead of 30 minutes,
+  because the cache often lasts longer than 30 minutes, and says the cache has "probably" expired. It now
+  suggests `/new` first: once the cache is gone, `/compact` reads the whole conversation uncached too.
+
 ## [2.16.0] - 2026-12-29
 
 Compatible: the SDK is unchanged. In the agent plugins, spend caps now stop a run, and a cap you already
