@@ -33,6 +33,8 @@ terminal, `node bin/run.js doctor` in this folder runs the same report.
 
 ## Saver mode
 
+New to savers? The [savers guide](../../docs/savers.md) explains each one, with the commands for every agent.
+
 `/tokenops:saver on` turns on the hooks' saver features. Off by default; every hook fails open.
 
 - **Resume guard.** After a break longer than the prompt cache lasts, the next message sends the

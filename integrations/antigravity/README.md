@@ -52,6 +52,8 @@ runs the same report.
 
 ## Saver mode
 
+New to savers? The [savers guide](../../docs/savers.md) explains each one, with the commands for every agent.
+
 `/tokenops:saver on` turns on the hooks' saver features. Off by default; every hook fails open.
 
 - **Resume guard.** Gemini caches your conversation implicitly for a few minutes. After a longer

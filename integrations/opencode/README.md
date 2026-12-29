@@ -50,6 +50,8 @@ same report.
 
 ## Saver mode
 
+New to savers? The [savers guide](../../docs/savers.md) explains each one, with the commands for every agent.
+
 `/tokenops-saver on` turns on the hooks' saver features. Off by default; every hook fails open,
 and with saver mode off the plugin starts no Python at all.
 

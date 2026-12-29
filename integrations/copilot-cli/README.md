@@ -61,6 +61,8 @@ Checked on VS Code 1.148 on Windows.
 
 ## Saver mode
 
+New to savers? The [savers guide](../../docs/savers.md) explains each one, with the commands for every agent.
+
 `/tokenops-saver on` turns on the hooks' saver features. Off by default; every hook fails open
 (a `preToolUse` hook always exits 0, since a failing one would deny the tool).
 

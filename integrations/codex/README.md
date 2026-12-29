@@ -60,6 +60,8 @@ install Python from python.org if Codex says Python is missing.
 
 ## Saver mode
 
+New to savers? The [savers guide](../../docs/savers.md) explains each one, with the commands for every agent.
+
 `$tokenops:saver on` turns on the hooks. Off by default; every hook fails open.
 
 - **Resume guard.** OpenAI caches your conversation automatically for a few minutes. After a
