@@ -39,6 +39,11 @@ theagentplane/tokenops`.
 We will ship Option A. The Codex surface prices a break as uncached input after more than 10
 minutes idle, and suggests `/compact` or `/new`.
 
+Updated 2026-12-29: the doctor uses OpenAI's lifetime for the model (30 minutes for GPT-5.6 and later)
+and counts a break only when the log shows the uncached input. The resume guard cannot see that before
+the message is sent, so on a ChatGPT plan it waits 2 hours, says the cache has "probably" expired, and
+suggests `/new` first, because `/compact` would read the conversation uncached too.
+
 ## Consequences
 
 - **Good:** Codex users get the doctor and saver mode with two commands.

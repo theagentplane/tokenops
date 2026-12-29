@@ -16,6 +16,7 @@ CODEX = surface.Surface(
     doctor="$tokenops:doctor",
     prices="$tokenops:prices",
     compact="/compact",
+    guard_new_first=True,
     clear="/new",
     install=(
         "  Warn me before the next one, in Codex:",

@@ -64,10 +64,12 @@ New to savers? The [savers guide](../../docs/savers.md) explains each one, with 
 
 `$tokenops:saver on` turns on the hooks. Off by default; every hook fails open.
 
-- **Resume guard.** OpenAI caches your conversation automatically for a few minutes. After a
-  longer break, the next message sends the whole conversation uncached, at about 10x the cached
-  price. The guard holds that message once, says what it will cost, and suggests `/compact` or
-  `/new` with a short note. Sending it again goes through.
+- **Resume guard.** OpenAI caches your conversation automatically. After a long break the cache
+  is gone, and the next message sends the whole conversation uncached, at 10x to 20x the cached
+  price. The guard holds that message once, says what it will cost, and suggests `/new` with a short
+  note. Sending it again goes through. On a ChatGPT plan it holds after 2 hours: the cache often
+  lasts longer than OpenAI's 30-minute minimum, but is mostly gone by then. With an API key it holds
+  after that minimum (10 minutes for models before GPT-5.6).
 - **Smart RTK.** With [RTK](https://github.com/rtk-ai/rtk) installed, shell commands are rewritten
   to their compact RTK form, except file reads, diffs and the test run after a failing one. Off on
   Windows for now: Codex runs commands there as a separate user, where RTK 1.2.0 stops with an error.

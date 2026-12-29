@@ -105,6 +105,24 @@ def read(path: str) -> tuple[list, str | None, tuple[int, int]]:
     return events, cwd, (tool, rtk)
 
 
+def on_plan(path: str) -> bool:
+    """Whether a session used a ChatGPT plan: its rate limits then name the plan."""
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            for raw in f:
+                if '"plan_type"' not in raw:
+                    continue
+                try:
+                    p = json.loads(raw).get("payload") or {}
+                except (ValueError, AttributeError):
+                    continue
+                if isinstance(p, dict) and (p.get("rate_limits") or {}).get("plan_type"):
+                    return True
+    except OSError:
+        pass
+    return False
+
+
 def _meta(path: str) -> tuple[str, str]:
     """(thread id, parent thread id) from a rollout's first line."""
     try:
