@@ -36,6 +36,17 @@ then copy the plugin into Cursor's local plugin folder:
 - macOS and Linux: `cp -R tokenops/integrations/cursor ~/.cursor/plugins/local/tokenops`
 - Windows (PowerShell): `Copy-Item -Recurse tokenops\integrations\cursor $HOME\.cursor\plugins\local\tokenops`
 
+Then add TokenOps' hooks to your own `~/.cursor/hooks.json`:
+
+- macOS and Linux: `~/.cursor/plugins/local/tokenops/bin/tokenops hooks install`
+- Windows (PowerShell): `& "$HOME\.cursor\plugins\local\tokenops\bin\tokenops.cmd" hooks install`
+
+Cursor's new app (the Agents window) loads a plugin's skills but never runs its hooks, only the ones
+in that file. Without this step nothing is recorded there, and no saver or spend cap acts. Your own
+hooks in the file are kept, and the classic editor, which runs both, still counts each turn once.
+`/tokenops-saver on` adds the hooks too, and the doctor and `/tokenops-saver status` warn when they are missing or
+did not run. Before you delete the plugin, run the same command with `hooks remove`.
+
 Restart Cursor (or run **Developer: Reload Window**) and check that TokenOps is listed under
 **Customize**. To update, pull and copy again. Needs Python 3.9+; nothing to `pip install`. On Windows,
 hooks and skills start Python through `bin\tokenops.cmd`, which finds a real `python.exe` and skips the

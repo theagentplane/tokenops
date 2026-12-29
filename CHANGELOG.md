@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Cursor: usage tracking, savers and spend caps work in Cursor's new app (the Agents window). It runs the
+  hooks in `~/.cursor/hooks.json` but not a plugin's, so TokenOps recorded nothing there and said nothing.
+  `/tokenops-saver on`, or `tokenops hooks install`, now adds TokenOps to that file and keeps your own hooks
+  (ADR 0032). The doctor and `/tokenops-saver status` warn when the hooks are missing or did not run.
 - Codex resume guard: on a ChatGPT plan it holds a message after 2 hours idle instead of 30 minutes,
   because the cache often lasts longer than 30 minutes, and says the cache has "probably" expired. It now
   suggests `/new` first: once the cache is gone, `/compact` reads the whole conversation uncached too.

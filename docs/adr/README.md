@@ -72,6 +72,7 @@ Do not write one for routine changes: a bug fix, a rename, a small refactor.
 | [0029](0029-claude-code-keep-warm.md) | Keep the Claude Code prompt cache warm with a background hook | Proposed |
 | [0030](0030-list-unused-skills-by-name.md) | List the skills you never use by name only | Proposed |
 | [0031](0031-spend-caps-stop-a-run.md) | Spend caps stop a run, and cover a segment over a time frame | Proposed |
+| [0032](0032-cursor-user-hooks.md) | TokenOps for Cursor adds its hooks to the user's own hooks file | Proposed |
 
 Decisions taken in the suite for the 1.0 rework (trace as run, governance pulled from the
 database, halt as a trace attribute, no deduplication of ledger events, ledger counters) are

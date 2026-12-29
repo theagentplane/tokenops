@@ -26,6 +26,7 @@ def plugin(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(EXT / "scripts"))
     monkeypatch.setenv("TOKENOPS_DATA", str(tmp_path / "data"))
     monkeypatch.setenv("TOKENOPS_CURSOR_HOME", str(tmp_path / ".cursor"))
+    monkeypatch.setenv("TOKENOPS_GROK_HOME", str(tmp_path / ".grok"))
     monkeypatch.delenv("TOKENOPS_RTK", raising=False)
     yield
     for name in list(sys.modules):
@@ -385,3 +386,142 @@ def test_mcp_servers_set_up_are_unused_until_any_mcp_tool_is_called(tmp_path, mo
     mcp = json.dumps({"content": [{"type": "text", "text": "ok"}]})
     hooks.post_tool_use(_base("g1", tool_name="MCP:list_issues", tool_input={}, tool_output=mcp))
     assert tokenops_cli.diagnose(7, 3).unused_config == []  # Cursor's log can't say which server
+
+
+def _hook(event, *words, cwd=None, env=None, payload=None):
+    return subprocess.run(
+        [sys.executable, str(EXT / "scripts" / "tokenops_hook.py"), event, *words],
+        input=json.dumps(payload or _base(input_tokens=1000, output_tokens=10)),
+        capture_output=True,
+        text=True,
+        env={**os.environ, **(env or {})},
+    )
+
+
+def test_user_hooks_are_added_once_and_keep_the_users_own(tmp_path):
+    """Cursor's new app runs the hooks in ~/.cursor/hooks.json only, never a plugin's."""
+    from tokenops_cursor import user_hooks
+
+    file = tmp_path / ".cursor" / "hooks.json"
+    file.parent.mkdir(parents=True)
+    mine = {"command": "./mine.sh"}
+    file.write_text(json.dumps({"version": 1, "hooks": {"stop": [mine], "sessionEnd": [mine]}}))
+    assert "Added TokenOps' hooks" in user_hooks.install()
+    hooks = json.loads(file.read_text(encoding="utf-8"))["hooks"]
+    assert hooks["stop"][0] == mine and hooks["sessionEnd"] == [mine]
+    plugin = json.loads((EXT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+    assert set(hooks) == {*plugin, "sessionEnd"}
+    for event in plugin:
+        ours = hooks[event][-1]
+        assert ours["command"].endswith(f" hook {event} user") and ours["timeout"] == 10
+        assert user_hooks.covers(event)
+    assert hooks["preToolUse"][0]["matcher"] == "Shell"
+    before = file.read_bytes()
+    assert user_hooks.install() == "" and file.read_bytes() == before
+    assert "Took TokenOps' hooks out" in user_hooks.remove()
+    kept = json.loads(file.read_text(encoding="utf-8"))["hooks"]
+    assert kept == {"stop": [mine], "sessionEnd": [mine]}
+    assert "has no hooks" in user_hooks.remove()
+
+
+def test_user_hooks_of_a_moved_plugin_are_replaced(tmp_path):
+    from tokenops_cursor import user_hooks
+
+    file = tmp_path / ".cursor" / "hooks.json"
+    file.parent.mkdir(parents=True)
+    old = {"command": "& 'C:/old one/bin/tokenops.cmd' hook stop user"}
+    file.write_text(json.dumps({"version": 1, "hooks": {"stop": [old]}}))
+    assert not user_hooks.covers("stop")  # its launcher is gone, so the plugin's own hook runs
+    user_hooks.install()
+    [entry] = json.loads(file.read_text(encoding="utf-8"))["hooks"]["stop"]
+    assert entry["command"] == user_hooks.command("stop")
+
+
+@pytest.mark.parametrize("text", ['{"hooks": // mine\n{}}', "[]", '{"hooks": {"stop": {}}}'])
+def test_a_hooks_file_we_cannot_read_is_left_alone(tmp_path, text):
+    from tokenops_cursor import user_hooks
+
+    file = tmp_path / ".cursor" / "hooks.json"
+    file.parent.mkdir(parents=True)
+    file.write_text(text)
+    assert "did not change" in user_hooks.install() and "did not change" in user_hooks.remove()
+    assert file.read_text() == text
+
+
+def test_a_launcher_path_with_a_space_is_quoted_and_found_again(monkeypatch):
+    from tokenops_cursor import user_hooks
+
+    monkeypatch.setattr(user_hooks, "PLUGIN", pathlib.Path("/tmp/it's a folder"))
+    text = user_hooks.command("stop")
+    assert text.endswith("hook stop user") and "'" in text
+    if os.name == "nt":
+        assert text.startswith("& '")
+        assert user_hooks._launcher({"command": text}).endswith("it's a folder/bin/tokenops.cmd")
+
+
+def test_the_classic_editor_runs_both_hooks_but_counts_once(tmp_path):
+    from tokenops_cursor import user_hooks
+
+    data = tmp_path / "d"
+    env = {"TOKENOPS_DATA": str(data)}
+    assert _hook("stop", env=env).returncode == 0  # not in the user's file yet: the plugin's runs
+    assert len((data / "turns.jsonl").read_text().splitlines()) == 1
+    user_hooks.install()
+    _hook("stop", env=env)  # the plugin's own hook steps aside
+    assert len((data / "turns.jsonl").read_text().splitlines()) == 1
+    _hook("stop", "user", env=env)
+    assert len((data / "turns.jsonl").read_text().splitlines()) == 2
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Cursor runs hooks in PowerShell on Windows only")
+def test_powershell_runs_the_installed_command(tmp_path):
+    """As Cursor's new app does it: the payload in a here-string, piped to the command."""
+    from tokenops_cursor import user_hooks
+
+    payload = json.dumps(_base(input_tokens=1000, output_tokens=10))
+    script = f"@'\n{payload}\n'@ | {user_hooks.command('stop')}"
+    r = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        env={**os.environ, "TOKENOPS_DATA": str(tmp_path / "d")},
+    )
+    assert (r.returncode, r.stdout) == (0, b"")
+    row = json.loads((tmp_path / "d" / "turns.jsonl").read_text(encoding="utf-8"))
+    assert row["in"] == 1000
+
+
+def test_changing_a_saver_adds_the_hooks_and_status_only_warns(tmp_path, capsys):
+    import tokenops_cli
+
+    file = tmp_path / ".cursor" / "hooks.json"
+    tokenops_cli.main(["doctor"])
+    assert "no usage" in capsys.readouterr().out and not file.exists()  # the doctor needs them too
+    tokenops_cli.main(["saver", "off"])
+    assert "hooks.json" not in capsys.readouterr().out and not file.exists()
+    tokenops_cli.main(["saver", "on"])
+    out = capsys.readouterr().out
+    assert "Added TokenOps' hooks" in out and "Warning" not in out and file.is_file()
+    tokenops_cli.main(["saver", "status"])
+    assert "hooks.json" not in capsys.readouterr().out
+    tokenops_cli.main(["hooks", "remove"])
+    capsys.readouterr()
+    tokenops_cli.main(["saver", "status"])
+    assert "Warning: TokenOps' hooks are not in" in capsys.readouterr().out
+
+
+def test_a_chat_without_hook_records_is_warned_about(tmp_path, monkeypatch):
+    from tokenops_cursor import hooks, user_hooks
+
+    user_hooks.install()
+    assert user_hooks.silent_note() == ""  # no chat yet
+    made = time.time() + 100
+    meta = tmp_path / ".grok" / "agent-host-daemon" / "sessions" / "c1" / "meta.json"
+    meta.parent.mkdir(parents=True)
+    meta.write_text(
+        json.dumps({"sessionId": "c1", "createdAtMs": made * 1000, "updatedAtMs": made * 1000})
+    )
+    assert user_hooks.silent_note(made + 10) == ""  # its first hooks may still be running
+    assert "did not run the TokenOps hooks" in user_hooks.silent_note(made + 600)
+    monkeypatch.setattr(time, "time", lambda: made + 1)
+    hooks.before_submit_prompt(_base(prompt="hi"))
+    assert user_hooks.silent_note(made + 600) == ""
