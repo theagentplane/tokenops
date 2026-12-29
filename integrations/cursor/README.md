@@ -60,6 +60,8 @@ Grok Build's models page. Models TokenOps has no price for are priced as Claude 
 
 ## Saver mode
 
+New to savers? The [savers guide](../../docs/savers.md) explains each one, with the commands for every agent.
+
 `/tokenops-saver on` turns on the hooks' saver features. Off by default; every hook fails open and
 always exits 0.
 

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     project (`cap 20 week project`) or one model (`cap 5 day model opus`). Several apply at once.
   - Copilot CLI gets a spend cap for the first time.
   - Subagents count in Codex, Gemini CLI, Qwen Code and opencode, as they did in Claude Code.
+- A [savers guide](docs/savers.md): what each saver does, and the commands to use it in each agent.
 
 ### Changed
 

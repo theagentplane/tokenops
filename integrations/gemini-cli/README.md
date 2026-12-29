@@ -48,6 +48,8 @@ off: `/hooks` lists them. Needs Node (which Gemini CLI has) and Python 3.9+; not
 
 ## Saver mode
 
+New to savers? The [savers guide](../../docs/savers.md) explains each one, with the commands for every agent.
+
 `/tokenops:saver on` turns on the hooks' saver features. Off by default; every hook fails open.
 
 - **Resume guard.** Gemini caches your conversation implicitly for a few minutes. After a longer

@@ -84,6 +84,8 @@ uvx tokenops doctor
 
 ## Saver mode
 
+New to savers? The [savers guide](../../docs/savers.md) explains each one, with the commands for every agent.
+
 `/tokenops:saver on` lets TokenOps act on what the doctor finds. Off by default; every hook
 fails open.
 

@@ -32,6 +32,8 @@ PATH (`py -3` on Windows); nothing to `pip install`. From a terminal,
 
 ## Saver mode
 
+New to savers? The [savers guide](../../docs/savers.md) explains each one, with the commands for every agent.
+
 `/tokenops-saver on` turns on the extension's saver features. Off by default; every event fails open,
 and with saver mode off the extension starts no Python for them.
 
