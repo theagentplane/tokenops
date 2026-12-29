@@ -69,9 +69,16 @@ install Python from python.org if Codex says Python is missing.
 - **Smart RTK.** With [RTK](https://github.com/rtk-ai/rtk) installed, shell commands are rewritten
   to their compact RTK form, except file reads, diffs and the test run after a failing one. Off on
   Windows for now: Codex runs commands there as a separate user, where RTK 1.2.0 stops with an error.
-- **Spend cap.** `$tokenops:saver cap 5 day` (or `session`) holds your next message once this session's or
-  today's spend reaches $5, at API list prices. Sending it again goes through; `$tokenops:saver cap off`
-  removes it.
+- **Spend caps.** `$tokenops:saver cap 5` stops the agent once this session has spent $5, at API list prices, even
+  in the middle of a run: the tool that is running finishes, every later one is refused, and the agent
+  sums up what is done and what is left. Messages are held until you go on with `$tokenops:saver cap +5`
+  ($5 more from now) or `$tokenops:saver cap off`. Codex's own hosted
+  tools, such as web search, cannot be refused.
+  - Over a time: `cap 5 day`, `cap 20 week`, or `cap 10 8h` for the next 8 hours.
+  - On one thing: `cap 20 week project` for this folder, `cap 5 day model opus` for models named opus.
+  - From now, not from the session's start: `cap 10 session now`.
+  - `codex exec` shows no reason when a message is held: the turn is empty and the exit code is 0.
+  - You can set several. `$tokenops:saver status` numbers them; `cap off 2` removes one.
 - **Output trim.** A command's output over about 8,000 tokens is cut to its start and end, with a
   note on how to read the rest. `$tokenops:saver trim 4000` sets the size (2,500 tokens or more),
   `$tokenops:saver trim off` turns it off. When Codex runs the command from a script, as it often

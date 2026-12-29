@@ -4,7 +4,8 @@ description: TokenOps saver mode for Codex, like Low Power Mode for your limit. 
 ---
 
 Run the TokenOps CLI once, with what the user typed after the command: `on`, `off`, `status` (the
-default), `cap <dollars> [day|session]`, `cap off`, `trim <tokens>`, `set <saver> on|off|ab`, `mcp`
+default), `cap <dollars> [session|day|week|<N>h] [now] [project] [model <name>]`,
+`cap +<dollars>` (go on after a cap was reached), `cap off [number]`, `trim <tokens>`, `set <saver> on|off|ab`, `mcp`
 (which MCP servers the `mcp` saver switched off and would switch off; changes nothing) or
 `mcp restore <name>|all`.
 Replace `status` below with it.

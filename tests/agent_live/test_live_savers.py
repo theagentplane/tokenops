@@ -8,7 +8,6 @@ changed. The checks look at what the model was sent. Run with ``pytest -m live t
 from __future__ import annotations
 
 import contextlib
-import datetime as dt
 import json
 import os
 import pathlib
@@ -169,11 +168,17 @@ class Copilot(Agent):
             COPILOT_PROVIDER_API_KEY="fake",
             COPILOT_MODEL="fake",
         )
-        allow = [f"--allow-tool=shell({c}:*)" for c in ("git status", "rtk", "python")]
+        allow = [f"--allow-tool=shell({c}:*)" for c in ("git status", "rtk", "python", "python3")]
         allow.append(f"--allow-tool=shell({self.launcher().as_posix()}:*)")
         folder = str(PLUGINS / "copilot-cli")
         plugin = ("--plugin-dir", folder, "--add-dir", folder)
         return self.run("copilot", "-p", text, *plugin, *allow)
+
+    def cap_command(self) -> str:
+        """As the skill spells it on this system."""
+        if os.name == "nt":
+            return self.launcher().as_posix()
+        return f'python3 "{self.launcher().parent.parent.as_posix()}/scripts/tokenops_cli.py"'
 
     def launcher(self) -> pathlib.Path:
         """As the skill spells it. A bare path, unlike ``& "path"``, can be allowed by a rule."""
@@ -208,6 +213,8 @@ class Codex(Agent):
         # only ones there; Codex's command sandbox stays on.
         # A new home also fetches Codex's plugin catalogue, so the first run is slow.
         return self.run("codex", "exec", "--dangerously-bypass-hook-trust", text, timeout=240)
+
+    cap_command = Copilot.cap_command
 
     def launcher(self) -> pathlib.Path:
         return next((self.home / "plugins" / "cache").glob("tokenops/tokenops/*/bin/tokenops.cmd"))
@@ -315,16 +322,40 @@ def test_saver_off_changes_nothing(agent):
     assert not (agent.data / "actions.jsonl").exists()
 
 
-def test_spend_cap_holds_the_prompt_before_any_model_call(agent):
-    if agent.exe == "copilot":
-        pytest.skip("Copilot CLI ignores what a prompt hook answers")
-    _configure(agent, saver=True, cap={"usd": 5, "per": "day"}, savers={"rtk": "off"})
-    spent = {"id": "other", "spent": 9.0, "day": dt.date.today().isoformat()}
-    (agent.data / "sessions").mkdir()
-    (agent.data / "sessions" / "other.json").write_text(json.dumps(spent), encoding="utf-8")
+def test_a_spend_cap_stops_the_run_and_a_typed_command_lifts_it(agent):
+    """The scripted model ignores the refusal and asks again, so every later call must fail too."""
+    _configure(agent, saver=True, caps=[{"usd": 1e-6, "per": "day"}], savers={"rtk": "off"})
     out = agent.prompt(f"{MARK} run the two commands")
-    assert not [r for r in agent.model.seen if r["marked"]], out[-1500:]
-    assert "cost_budget" in (agent.data / "actions.jsonl").read_text(encoding="utf-8")
+    results = _results(agent)
+    assert results and "spend cap reached" in results[-1], (results, out[-1500:])
+    # An agent may write a call to its log just after the hook reads it, so one tool may still run.
+    assert not any(ROW in r for r in results), results
+    log = (agent.data / "actions.jsonl").read_text(encoding="utf-8")
+    assert '"event": "before_tool"' in log and "cost_budget" in log
+
+    # Another session under the same daily cap: held before any model call.
+    before = len(agent.model.seen)
+    out = agent.prompt(f"{MARK} run the two commands again")
+    new = [r for r in agent.model.seen[before:] if r["marked"]]
+    if agent.exe == "copilot":  # it ignores what a prompt hook answers: its tools are refused
+        assert new and all("spend cap reached" in r for r in new[-1]["results"]), out[-1500:]
+    else:
+        assert not new, out[-1500:]
+
+    if agent.exe in ("codex", "copilot"):  # skills: the model runs the command
+        lift = f"{agent.cap_command()} saver cap +5"
+        agent.model.plan = [lift]
+        out = agent.prompt(f"{agent.command}saver cap +5 {MARK}")
+        agent.model.plan = PLAN
+    else:
+        out = agent.prompt(f"{agent.command}saver cap +5")
+    config = json.loads((agent.data / "config.json").read_text(encoding="utf-8"))
+    assert config["caps"][0]["plus"]["usd"] == 5, out[-1500:]
+    assert config["caps"][-1].get("session") or len(config["caps"]) == 1, config
+    before = len(agent.model.seen)
+    out = agent.prompt(f"{MARK} run the two commands")
+    results = max((r["results"] for r in agent.model.seen[before:] if r["marked"]), key=len)
+    assert len(results) == 2 and ROW in results[1], out[-1500:]
 
 
 #: Agents whose plugin answers the doctor command itself, and how the command is typed there.

@@ -134,7 +134,7 @@ def test_a_result_with_an_image_is_never_replaced():
     assert "updatedToolOutput" not in (out or {}).get("hookSpecificOutput", {})
 
 
-def test_the_spend_cap_holds_the_prompt_once(session):
+def test_the_spend_cap_holds_the_prompt(session):
     from tokenops_core import settings
     from tokenops_qwen import hooks
 
@@ -143,7 +143,7 @@ def test_the_spend_cap_holds_the_prompt_once(session):
     payload["transcript_path"] = str(session)
     held = hooks.user_prompt_submit(payload, now=1797580693.0)
     assert held["decision"] == "block" and "your cap is $0.00" in held["reason"]
-    assert hooks.user_prompt_submit(payload, now=1797580693.0) is None
+    assert hooks.user_prompt_submit(payload, now=1797580693.0)  # and again
 
 
 def test_saver_off_does_nothing():

@@ -169,12 +169,17 @@ def test_doctor_report_names_copilot_commands(tmp_path):
     assert "/tokenops-saver on" in text and "Copilot" in text
 
 
-def test_prompt_hooks_are_not_used():
+def test_the_prompt_hook_cannot_hold_a_message():
     from tokenops_copilot import hooks
     from tokenops_core.governor import Can
 
     assert Can.BLOCK not in hooks.CAN and Can.STOP not in hooks.CAN
-    assert set(hooks.HANDLERS) == {"sessionStart", "preToolUse", "postToolUse"}
+    assert set(hooks.HANDLERS) == {
+        "sessionStart",
+        "userPromptSubmitted",
+        "preToolUse",
+        "postToolUse",
+    }
 
 
 def test_rtk_rewrites_programs_but_not_powershell_cmdlets(monkeypatch):
@@ -247,7 +252,12 @@ def test_manifest_hooks_and_skills():
     hooks_file = EXT / "com.github.copilot" / "hooks" / "hooks.json"
     hooks = json.loads(hooks_file.read_text(encoding="utf-8"))
     assert hooks["version"] == 1
-    assert set(hooks["hooks"]) == {"sessionStart", "preToolUse", "postToolUse"}
+    assert set(hooks["hooks"]) == {
+        "sessionStart",
+        "userPromptSubmitted",
+        "preToolUse",
+        "postToolUse",
+    }
     for entries in hooks["hooks"].values():
         for e in entries:
             assert "tokenops_hook.py" in e["bash"] and "|| true" in e["bash"]

@@ -5,7 +5,8 @@ Copilot CLI sends camelCase JSON with ``sessionId`` and ``cwd`` and, per event, 
 (``postToolUse``). ``modifiedArgs`` on ``preToolUse`` replaces the tool's arguments;
 ``modifiedResult`` on ``postToolUse`` replaces what the model reads and ``additionalContext`` is
 appended to it. A command hook's output on ``userPromptSubmitted`` is ignored, so Copilot CLI
-cannot hold a prompt: the resume guard and the spend cap do not run here (``CAN``).
+cannot hold a prompt: the resume guard does not run here, and a spend cap refuses the tool calls
+(``permissionDecision: "deny"``) but not the message (``CAN``).
 """
 
 from __future__ import annotations
@@ -15,11 +16,11 @@ import re
 
 from tokenops_core import governor, mcp_auto, modes, rtk, settings
 from tokenops_core.governor import Can, Event
-from tokenops_core.sessions import last_response
+from tokenops_core.sessions import last_response, project_name
 
 from . import events
 
-CAN = frozenset({Can.CONTEXT, Can.COMMAND, Can.OUTPUT})
+CAN = frozenset({Can.CONTEXT, Can.COMMAND, Can.REFUSE, Can.OUTPUT})
 
 
 def active_savers() -> list[str]:
@@ -68,8 +69,15 @@ def _event(kind: str, payload: dict, **fields) -> Event:
         payload.get("sessionId") or "",
         last=lambda: last_response(_events(path)),
         calls=lambda: governor.session_calls(_events(path)),
+        log=path,
+        project=project_name(payload.get("cwd")),
         **fields,
     )
+
+
+def user_prompt_submitted(payload: dict) -> None:
+    """Cannot hold the prompt; notes whether it is a TokenOps command, which runs at a cap too."""
+    governor.handle(_event(governor.PROMPT, payload, prompt=payload.get("prompt") or ""), CAN)
 
 
 def _args(payload: dict) -> dict:
@@ -86,12 +94,12 @@ def _command(payload: dict) -> str:
 
 def pre_tool_use(payload: dict) -> dict | None:
     command = _command(payload) if rtk_status().startswith("on") else ""
-    if not command:
-        return None
     powershell = payload.get("toolName") == "powershell"  # RTK runs only plain program calls there
     d = governor.handle(
         _event(governor.BEFORE_TOOL, payload, command=command, powershell=powershell), CAN
     )
+    if d.refuse:
+        return {"permissionDecision": "deny", "permissionDecisionReason": d.refuse}
     # modifiedArgs replaces every argument, so the others are kept. No permissionDecision: the
     # user's own permission rules still decide whether the command runs.
     return {"modifiedArgs": {**_args(payload), "command": d.command}} if d.command else None
@@ -123,6 +131,7 @@ def post_tool_use(payload: dict) -> dict | None:
 
 HANDLERS = {
     "sessionStart": session_start,
+    "userPromptSubmitted": user_prompt_submitted,
     "preToolUse": pre_tool_use,
     "postToolUse": post_tool_use,
 }

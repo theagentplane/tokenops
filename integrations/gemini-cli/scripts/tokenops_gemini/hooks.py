@@ -2,7 +2,8 @@
 
 Gemini CLI sends ``session_id``, ``transcript_path``, ``cwd`` and, per event, ``prompt``
 (``BeforeAgent``) or ``tool_name`` / ``tool_input`` / ``tool_response`` (``BeforeTool``,
-``AfterTool``). ``{"decision": "deny", "reason": ...}`` on ``BeforeAgent`` holds the prompt;
+``AfterTool``). ``{"decision": "deny", "reason": ...}`` on ``BeforeAgent`` holds the prompt, and on
+``BeforeTool`` refuses the call;
 ``hookSpecificOutput.tool_input`` on ``BeforeTool`` is merged over the tool's arguments.
 On ``AfterTool``, ``decision: "deny"`` with a ``reason`` replaces the output the model reads,
 ``hookSpecificOutput.additionalContext`` is appended to it, and ``continue: false`` stops the turn.
@@ -17,9 +18,9 @@ import json
 import os
 import shlex
 
-from tokenops_core import diagnostics, governor, mcp_auto, modes, rtk, settings
+from tokenops_core import caps, diagnostics, governor, mcp_auto, modes, rtk, settings
 from tokenops_core.governor import Can, Event
-from tokenops_core.sessions import last_response
+from tokenops_core.sessions import last_response, project_name
 
 from . import chats
 
@@ -52,12 +53,15 @@ def session_start(payload: dict) -> dict | None:
 COMMAND = "TokenOps command:"
 
 
-def run_command(prompt: str) -> dict | None:
+def run_command(prompt: str, payload: dict | None = None) -> dict | None:
     """Answer a /tokenops:* command here, so it costs no model call: the report is the reason."""
     first = prompt.strip().splitlines()[0] if prompt.strip() else ""
     if not first.startswith(COMMAND):
         return None
     import tokenops_cli
+
+    payload = payload or {}
+    caps.answering(payload.get("session_id") or "", payload.get("cwd") or "")
 
     out = io.StringIO()
     try:
@@ -68,7 +72,7 @@ def run_command(prompt: str) -> dict | None:
     return {"decision": "deny", "reason": out.getvalue().rstrip() or "TokenOps: no output."}
 
 
-CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.OUTPUT, Can.STOP})
+CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.REFUSE, Can.OUTPUT, Can.STOP})
 
 
 def _events(path: str) -> list:
@@ -81,13 +85,18 @@ def _event(kind: str, payload: dict, **fields) -> Event:
         kind,
         payload.get("session_id") or "",
         last=lambda: last_response(_events(path)),
-        calls=lambda: governor.session_calls(_events(path)),
+        calls=lambda: governor.session_calls(
+            _events(path),
+            *map(_events, chats.subagents(path, payload.get("session_id") or "")),
+        ),
+        log=path,
+        project=project_name(payload.get("cwd")),
         **fields,
     )
 
 
 def before_agent(payload: dict, now: float | None = None) -> dict | None:
-    answered = run_command(payload.get("prompt") or "")
+    answered = run_command(payload.get("prompt") or "", payload)
     if answered:
         return answered
     d = governor.handle(
@@ -105,9 +114,9 @@ def _command(payload: dict) -> str:
 
 def before_tool(payload: dict) -> dict | None:
     command = _command(payload) if rtk_status().startswith("on") else ""
-    if not command:
-        return None
     d = governor.handle(_event(governor.BEFORE_TOOL, payload, command=command), CAN)
+    if d.refuse:
+        return {"decision": "deny", "reason": d.refuse}
     if not d.command:
         return None
     return {

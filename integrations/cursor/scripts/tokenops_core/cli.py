@@ -6,7 +6,10 @@ tokenops doctor --card [FILE.svg]          Also write a picture of the summary, 
 tokenops doctor --session last|ID          One session on its own (IDs are in the sessions table)
 tokenops saver [on|off|status]             Saver mode
 tokenops saver set <saver> on|off|ab       One saver's setting; ab = on in half of sessions, to measure
-tokenops saver cap <dollars> [day|session] | cap off      Hold the next prompt at a spend cap
+tokenops saver cap <dollars> [session|day|week|<N>h] [now] [project] [model <name>]
+                                           Stop the agent at a spend cap; several can be set
+tokenops saver cap +<dollars>              Go on, for this much more from now
+tokenops saver cap off [number]            Remove every cap, or one by its number in status
 tokenops saver trim <tokens> | trim off     Trim tool results over this size (default 8000)
 tokenops saver set mcp on|off              Switch off MCP servers you never call or that never start,
                                            at the start of a session
@@ -32,27 +35,18 @@ from . import card, diagnostics, evaluate, layout, mcp_auto, modes, pricebook, s
 from .doctor import Diagnosis, focus, render
 
 
-def _set(words: list[str], config: dict) -> str:
-    """Change one saver in ``config``: '' when done, else what is wrong."""
-    from . import governor
+def _set(words: list[str], config: dict, prompts: Callable[[int], list] = lambda _days: []) -> str:
+    """Change one saver in ``config``: '' when done, else what is wrong. ``prompts``: what the
+    agent's logs of the last days hold (``caps.change``)."""
+    from . import caps, governor
 
     if words[0] in ("set", "policy"):  # ``policy <name> on|off`` is how earlier versions spelled it
         return modes.set_mode(config, words[1:])
     if words[0] == "cap" and len(words) >= 2:
         if modes.why_not("cap"):
             return modes.set_mode(config, ["cap", "on"])  # says why it cannot
-        if words[1] == "off":
-            config.pop("cap", None)
-            return ""
-        try:
-            usd = float(words[1].lstrip("$"))
-        except ValueError:
-            return f"Not a dollar amount: {words[1]}"
-        per = words[2] if len(words) > 2 else "session"
-        if usd <= 0 or per not in ("day", "session"):
-            return "Use: cap <dollars> [day|session], or cap off"
-        config["cap"] = {"usd": usd, "per": per}
-        return modes.set_mode(config, ["cap", "on"])
+        error = caps.change(words[1:], config, prompts)
+        return error or (modes.set_mode(config, ["cap", "on"]) if caps.load(config) else "")
     if words[0] == "trim" and len(words) == 2:
         if words[1] == "off":
             return modes.set_mode(config, ["trim", "off"])
@@ -62,8 +56,8 @@ def _set(words: list[str], config: dict) -> str:
         config.setdefault("policies", {})["tool_output_cap"] = {"cap_tokens": int(words[1])}
         return modes.set_mode(config, ["trim", "ab" if was == "ab" else "on"])
     return (
-        "Use: saver on | off | status | set <saver> on|off|ab | cap <dollars> [day|session] | "
-        "trim <tokens> | mcp [restore <name>|all]"
+        "Use: saver on | off | status | set <saver> on|off|ab | "
+        "cap <dollars> [session|day|week] | cap +<dollars> | cap off | trim <tokens> | mcp [restore <name>|all]"
         + ("" if modes.why_not("skills") else " | skills [restore <name>|all]")
     )
 
@@ -73,8 +67,9 @@ def saver_mode(
     tools: Callable[[], dict[str, str]],
     hooks_note: Callable[[], str] = lambda: "",
     left: Callable[[], str] = lambda: "",
+    prompts: Callable[[int], list] = lambda _days: [],
 ) -> str:
-    """``hooks_note``: why the agent did not run the saver's hooks lately, or ''. ``left``: what the
+    """``prompts``: see ``_set``. ``hooks_note``: why the agent did not run the saver's hooks lately, or ''. ``left``: what the
     agent's own savers leave changed while they are off."""
     from . import governor, surface
 
@@ -88,7 +83,7 @@ def saver_mode(
         config["saver"] = words[0] == "on"
         settings.save_config(config)
     elif words[0] != "status":
-        error = _set(words, config)
+        error = _set(words, config, prompts)
         if error:
             return error
         settings.save_config(config)
@@ -253,7 +248,7 @@ def _run(
         return
     if a.cmd == "saver":
         was = {name: modes.mode(name) for name in own}
-        print(saver_mode(a.action, tools, hooks_note, left))
+        print(saver_mode(a.action, tools, hooks_note, left, lambda days: diagnose(days, 1).prompts))
         for name, command in own.items():
             if was[name] != "on" and modes.mode(name) == "on":
                 command(["scan"])  # say now what the next session start does

@@ -27,7 +27,6 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(Bash|shell|exec_command|local_shell|unified_exec)$",
         "hooks": [
           {
             "type": "command",

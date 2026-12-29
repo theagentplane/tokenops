@@ -89,7 +89,7 @@ def test_what_earlier_versions_wrote_still_counts(load):
     "plugin, package, missing",
     [
         ("antigravity", "tokenops_agy", {"trim", "loop_guard", "prune", "caveman", "keepwarm"}),
-        ("copilot-cli", "tokenops_copilot", {"resume_guard", "cap", "caveman", "keepwarm"}),
+        ("copilot-cli", "tokenops_copilot", {"resume_guard", "caveman", "keepwarm"}),
         ("cursor", "tokenops_cursor", {"caveman", "mcp", "keepwarm"}),
         ("claude-code", "", set()),
     ],

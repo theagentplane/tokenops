@@ -105,6 +105,15 @@ def files() -> list[str]:
     )
 
 
+def subagents(path: str, session_id: str) -> list[str]:
+    """The logs of a session's subagents: ``subagents/<session id>/agent-*.jsonl`` beside
+    ``chats``."""
+    if not path or not session_id:
+        return []
+    project = os.path.dirname(os.path.dirname(path))
+    return glob.glob(os.path.join(glob.escape(project), "subagents", session_id, "*.jsonl"))
+
+
 def _folder(path: str) -> str:
     """Where a session ran, from the first records of its log, or ''."""
     try:

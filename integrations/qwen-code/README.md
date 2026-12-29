@@ -47,9 +47,14 @@ terminal, `node bin/run.js doctor` in this folder runs the same report.
   more; `trim off` turns it off).
 - **Loop guard.** An agent that repeats a call that keeps returning the same thing is told so, then
   stopped.
-- **Spend cap.** `/tokenops:saver cap 5 day` (or `session`) holds your next message once this
-  session's or today's spend reaches $5, at API list prices. Sending it again goes through. Off
-  unless you set it; `/tokenops:saver cap off` removes it.
+- **Spend caps.** `/tokenops:saver cap 5` stops the agent once this session has spent $5, at API list prices, even
+  in the middle of a run: the tool that is running finishes, every later one is refused, and the agent
+  sums up what is done and what is left. Messages are held until you go on with `/tokenops:saver cap +5`
+  ($5 more from now) or `/tokenops:saver cap off`.
+  - Over a time: `cap 5 day`, `cap 20 week`, or `cap 10 8h` for the next 8 hours.
+  - On one thing: `cap 20 week project` for this folder, `cap 5 day model opus` for models named opus.
+  - From now, not from the session's start: `cap 10 session now`.
+  - You can set several. `/tokenops:saver status` numbers them; `cap off 2` removes one.
 - **Unused MCP servers.** `/tokenops:saver set mcp on` (off until you ask) switches off, at a
   session's start, the MCP servers you have set up for 7 days and not called in them. It uses
   `mcp.excluded` in the project's `.qwen/settings.json` (your own `settings.json` when git tracks

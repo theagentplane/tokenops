@@ -1,9 +1,11 @@
 ---
 name: tokenops-saver
-description: TokenOps saver mode for Cursor. Run when the user types /tokenops-saver with on, off, status, set, trim or mcp (which MCP servers you never call).
+description: TokenOps saver mode for Cursor. Run when the user types /tokenops-saver with on, off, status, set, cap, trim or mcp (which MCP servers you never call).
 ---
 
 Run the TokenOps CLI once, with the user's words after /tokenops-saver (default: status).
+A spend cap is `cap <dollars> [session|day|week|<N>h] [now] [project] [model <name>]`, `cap +<dollars>`
+(go on after a cap was reached) or `cap off [number]`.
 SKILL_DIR is the absolute folder that holds this SKILL.md;
 write it out in full, with forward slashes:
 

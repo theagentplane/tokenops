@@ -69,7 +69,10 @@ always exits 0.
   rewritten to their compact RTK form, except file reads, diffs and the test run after a failing one.
   In PowerShell only plain calls of programs such as `git` or `npm` are rewritten, never cmdlets. The
   rewrite only changes the command: your own allow and deny rules still decide whether it runs.
-- **Spend cap.** `/tokenops-saver cap 5 day` holds the next message once today's spend passes $5.
+- **Spend caps.** `/tokenops-saver cap 5 day` holds your messages once today's spend reaches $5, until you
+  go on with `/tokenops-saver cap +5` ($5 more from now) or `cap off`. Cursor reports tokens only when a
+  turn ends, so a cap acts between messages and cannot stop a run that is under way. Also `cap 20 week`,
+  `cap 10 8h` (the next 8 hours), `project` and `model <name>`; you can set several.
 - **Tool policies** (the same ones the TokenOps SDK runs): an MCP tool result over about 8,000 tokens is
   trimmed to its start and end. Cursor lets a hook replace only MCP results, so for its own tools
   (Shell, Read, Grep) the agent gets a note to read a narrower part next time. An agent that repeats a

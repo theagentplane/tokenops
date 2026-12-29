@@ -105,6 +105,52 @@ def read(path: str) -> tuple[list, str | None, tuple[int, int]]:
     return events, cwd, (tool, rtk)
 
 
+def _meta(path: str) -> tuple[str, str]:
+    """(thread id, parent thread id) from a rollout's first line."""
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            p = json.loads(f.readline()).get("payload") or {}
+    except (OSError, ValueError, AttributeError):
+        return "", ""
+    return str(p.get("id") or ""), str(p.get("parent_thread_id") or "")
+
+
+def _root(path: str) -> tuple[str, str]:
+    """(thread id, rollout) of the session a subagent works for; a session is its own."""
+    sid, parent = _meta(path)
+    for _ in range(10):  # subagents can start subagents
+        found = [p for p in files() if parent and p.endswith(f"{parent}.jsonl")]
+        if not found:
+            return parent or sid, path
+        path = found[0]
+        sid, parent = _meta(path)
+    return sid, path
+
+
+def root(path: str) -> str:
+    return _root(path)[0] if path else ""
+
+
+def family_events(path: str) -> list[list]:
+    """The events of a session and of every subagent under it, one list per rollout. A subagent
+    has a rollout of its own, which names its parent."""
+    if not path or not os.path.exists(path):
+        return []
+    sid, main = _root(path)
+    started = os.path.basename(main)  # rollout-<start time>-<id>.jsonl: names sort by start
+    children: dict[str, list[tuple[str, str]]] = {}
+    for p in files():
+        if os.path.basename(p) >= started and p != main:
+            child, parent = _meta(p)
+            children.setdefault(parent, []).append((child, p))
+    paths, todo = [main], [sid]
+    while todo:
+        for child, p in children.pop(todo.pop(), []):
+            paths.append(p)
+            todo.append(child)
+    return [read(p)[0] for p in paths]
+
+
 def latest_session() -> tuple[str, float] | None:
     """(id, start time) of the newest top-level Codex session, or None. Subagents are skipped."""
     files = glob.glob(os.path.join(home(), "sessions", "*", "*", "*", "rollout-*.jsonl"))

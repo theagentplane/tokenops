@@ -16,6 +16,7 @@ class Surface:
     slug: str  # data folder name: ~/.tokenops/<slug>
     default_model: str  # priced when a model is unknown, and flagged
     data_env: str = ""  # env var for the data folder, if hooks AND commands get it
+    session_env: tuple[str, ...] = ()  # env vars that give a command the session it runs in
     cache_writes: bool = True  # the provider bills writing the cache (Anthropic, some OpenAI)
     ttl: int = 300  # cache lifetime in seconds, when the log does not say
     window: str = "5-hour window"  # how the plan meters usage
@@ -71,6 +72,7 @@ CLAUDE_CODE = Surface(
     default_model="claude-opus-5-5",
     # No data_env: only the hooks get CLAUDE_PLUGIN_DATA, not the shell that runs /tokenops:saver, so
     # both use ~/.tokenops/claude-code.
+    session_env=("CLAUDE_CODE_SESSION_ID",),
     install=(
         "  Warn me before the next one, in Claude Code:",
         "    /plugin marketplace add theagentplane/tokenops, then /tokenops:saver on",

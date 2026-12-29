@@ -3,7 +3,8 @@
 Qwen Code forked Gemini CLI but its hooks follow Claude Code's: ``session_id``, ``transcript_path``
 and, per event, ``prompt`` (``UserPromptSubmit``) or ``tool_name`` / ``tool_input`` /
 ``tool_response`` {llmContent, returnDisplay} (``PreToolUse``, ``PostToolUse``).
-``{"decision": "block", "reason": ...}`` holds a prompt; ``updatedInput`` replaces a tool's whole
+``{"decision": "block", "reason": ...}`` holds a prompt; ``permissionDecision:
+"deny"`` refuses a tool call; ``updatedInput`` replaces a tool's whole
 input, ``updatedToolOutput.llmContent`` what the model reads, ``additionalContext`` adds to it, and
 ``continue: false`` stops the turn. Qwen Code can do everything the governor asks for (``CAN``).
 """
@@ -16,13 +17,13 @@ import json
 import os
 import shlex
 
-from tokenops_core import diagnostics, governor, mcp_auto, modes, rtk, settings
+from tokenops_core import caps, diagnostics, governor, mcp_auto, modes, rtk, settings
 from tokenops_core.governor import Can, Event
-from tokenops_core.sessions import last_response
+from tokenops_core.sessions import last_response, project_name
 
 from . import chats
 
-CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.OUTPUT, Can.STOP})
+CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.REFUSE, Can.OUTPUT, Can.STOP})
 
 
 def active_savers() -> list[str]:
@@ -50,7 +51,7 @@ def session_start(payload: dict) -> dict | None:
     return {"systemMessage": note} if note else None
 
 
-def run_command(prompt: str) -> dict | None:
+def run_command(prompt: str, payload: dict | None = None) -> dict | None:
     """Answer a /tokenops:* command here, so it costs no model call: the report is the reason.
 
     Qwen Code 0.30 passes the prompt as typed (``/tokenops:doctor 30``); the command file's own
@@ -61,6 +62,9 @@ def run_command(prompt: str) -> dict | None:
     if prefix is None:
         return None
     import tokenops_cli
+
+    payload = payload or {}
+    caps.answering(payload.get("session_id") or "", payload.get("cwd") or "")
 
     out = io.StringIO()
     try:
@@ -77,14 +81,21 @@ def _event(kind: str, payload: dict, **fields) -> Event:
         kind,
         payload.get("session_id") or "",
         last=lambda: last_response(chats.read(path)[0]),
-        calls=lambda: governor.session_calls(chats.read(path)[0]),
+        calls=lambda: governor.session_calls(
+            *(
+                chats.read(p)[0]
+                for p in [path, *chats.subagents(path, payload.get("session_id") or "")]
+            )
+        ),
+        log=path,
+        project=project_name(payload.get("cwd")),
         **fields,
     )
 
 
 def user_prompt_submit(payload: dict, now: float | None = None) -> dict | None:
     prompt = payload.get("prompt") or ""
-    answered = run_command(prompt)
+    answered = run_command(prompt, payload)
     if answered:
         return answered
     d = governor.handle(_event(governor.PROMPT, payload, prompt=prompt, now=now), CAN)
@@ -100,9 +111,15 @@ def _command(payload: dict) -> str:
 
 def pre_tool_use(payload: dict) -> dict | None:
     command = _command(payload) if rtk_status().startswith("on") else ""
-    if not command:
-        return None
     d = governor.handle(_event(governor.BEFORE_TOOL, payload, command=command), CAN)
+    if d.refuse:
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": d.refuse,
+            }
+        }
     if not d.command:
         return None
     # updatedInput replaces every argument, so the others are kept. No permissionDecision: the

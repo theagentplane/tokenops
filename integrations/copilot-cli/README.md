@@ -73,7 +73,12 @@ Checked on VS Code 1.148 on Windows.
   sets the size, 2,500 or more), and an agent that repeats
   a call that keeps returning the same thing is told so.
 - Copilot CLI ignores what a command hook answers to `userPromptSubmitted`, so it cannot hold a
-  prompt: the resume guard and the spend cap do not run here.
+  prompt: the resume guard does not run here.
+- **Spend caps.** `/tokenops-saver cap 5` refuses every tool call once this session has spent $5, at API
+  list prices, even in the middle of a run, and has Copilot sum up what is done and what is left. Your
+  messages still reach the model, one call each. `/tokenops-saver cap +5` goes on ($5 more from now),
+  `/tokenops-saver cap off` removes it. Also `cap 5 day`, `cap 20 week project`, `cap 5 day model opus`,
+  `cap 10 8h` (the next 8 hours) and `cap 10 session now`; you can set several.
 - **Unused MCP servers.** `/tokenops-saver set mcp on` (off until you ask) switches off, at a
   session's start, the MCP servers you have set up for 7 days and not called in them. It uses
   `copilot mcp disable`, so it covers every project. Copilot CLI shows nothing at a session's start,
@@ -85,7 +90,7 @@ Checked on VS Code 1.148 on Windows.
 
 ### Settings, per saver
 
-Savers here: `rtk`, `trim`, `loop_guard`, `prune`, `mcp`. Each is on unless you turn it off, except that `prune` (hides comments and docstrings in code the agent reads) and `mcp` are off until you ask.
+Savers here: `rtk`, `trim`, `loop_guard`, `cap`, `prune`, `mcp`. Each is on unless you turn it off, except that `prune` (hides comments and docstrings in code the agent reads) and `mcp` are off until you ask.
 
 `/tokenops-saver status` lists them, and `/tokenops-saver set <saver> on|off|ab` changes one, for example
 `/tokenops-saver set rtk off`. The settings file is `~/.tokenops/copilot-cli/config.json`; edit it by hand if you prefer:

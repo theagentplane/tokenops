@@ -13,7 +13,7 @@ const CLI = path.join(HERE, "scripts", "tokenops_cli.py");
 const HOOK = path.join(HERE, "scripts", "tokenops_hook.py");
 const COMMANDS = {
   "tokenops-doctor": "Why am I hitting my limit? Where your opencode tokens go and what to change. Optional: days (default 7).",
-  "tokenops-saver": "Saver mode: hold the first message after the cache expires, compact shell output (on | off | status | set <saver> on|off|ab | cap | trim | mcp [restore <name>|all]).",
+  "tokenops-saver": "Saver mode: hold the first message after the cache expires, compact shell output (on | off | status | set <saver> on|off|ab | cap <$> [session|day|week] | cap +<$> | trim | mcp [restore <name>|all]).",
   "tokenops-saver-eval": "What each saver saved or cost you, and which to turn off.",
   "tokenops-send-diagnostics": "Help TokenOps find out why a policy cost more - see exactly what would be sent, then decide (start 7d | review | send | discard).",
   "tokenops-prices": "How old TokenOps' prices are, and refresh them (status | refresh | auto on | auto off).",
@@ -42,7 +42,7 @@ function findPython() {
   return python;
 }
 
-function runPython(script, args, input, timeoutMs) {
+function runPython(script, args, input, timeoutMs, env = {}) {
   const py = findPython();
   if (!py) return Promise.resolve({ code: 9009, out: "" });
   return new Promise((resolve) => {
@@ -50,7 +50,7 @@ function runPython(script, args, input, timeoutMs) {
     let done = false;
     const finish = (code) => { if (!done) { done = true; resolve({ code, out }); } };
     const child = spawn(py[0], [...py.slice(1), script, ...args], {
-      windowsHide: true, env: { ...process.env, PYTHONIOENCODING: "utf-8", NO_COLOR: "1" },
+      windowsHide: true, env: { ...process.env, PYTHONIOENCODING: "utf-8", NO_COLOR: "1", ...env },
     });
     const timer = setTimeout(() => { child.kill(); finish(124); }, timeoutMs);
     child.stdout.on("data", (d) => { out += d; });
@@ -72,11 +72,14 @@ async function hook(event, payload, timeoutMs = 10000) {
 }
 
 // Saver mode's switch, read before any hook starts Python, so with it off TokenOps costs nothing.
-function saverOn() {
+function config() {
   const dir = process.env.TOKENOPS_DATA || path.join(os.homedir(), ".tokenops", "opencode");
-  try { return JSON.parse(fs.readFileSync(path.join(dir, "config.json"), "utf8")).saver === true; }
-  catch { return false; }
+  try { return JSON.parse(fs.readFileSync(path.join(dir, "config.json"), "utf8")) || {}; }
+  catch { return {}; }
 }
+const saverOn = () => config().saver === true;
+// A spend cap is set, so every tool call is checked, not only the shell's.
+const capped = () => { const c = config(); return c.saver === true && !!(c.caps || c.cap); };
 
 // A diagnostics window the user started has ended, and they were not told yet (send-diagnostics).
 function diagnosticsReady() {
@@ -123,7 +126,9 @@ export const TokenOps = async ({ client, directory }) => {
       if (!(input.command in COMMANDS)) return;
       const sub = input.command.replace(/^tokenops-/, "");
       const args = [sub, ...splitArgs(input.arguments), ...(sub === "doctor" ? ["--format", "markdown"] : [])];
-      const { code, out } = await runPython(CLI, args, "", 120000);
+      const { code, out } = await runPython(CLI, args, "", 120000, {
+        TOKENOPS_SESSION: input.sessionID, TOKENOPS_PROJECT: directory,
+      });
       const body = code === 9009
         ? "TokenOps needs Python 3.9 or newer: https://www.python.org/downloads/"
         : out.replace(/\r\n/g, "\n").trimEnd() || "TokenOps: no output.";
@@ -146,7 +151,7 @@ export const TokenOps = async ({ client, directory }) => {
         return; // the command's own (emptied) prompt: stopped just before the model call below
       }
       if (text.startsWith("TokenOps") || !saverOn()) return;
-      const answer = await hook("Prompt", { session_id: input.sessionID, prompt: text });
+      const answer = await hook("Prompt", { session_id: input.sessionID, prompt: text, cwd: directory });
       if (answer?.block) {
         output.parts.length = 0;
         output.parts.push({ type: "text", text: answer.block });
@@ -162,10 +167,11 @@ export const TokenOps = async ({ client, directory }) => {
     },
 
     "tool.execute.before": async (input, output) => {
-      if (input.tool !== "bash" || !saverOn()) return;
+      if (input.tool === "bash" ? !saverOn() : !capped()) return;
       const answer = await hook("BeforeTool", {
-        session_id: input.sessionID, tool_name: input.tool, tool_input: output.args,
+        session_id: input.sessionID, tool_name: input.tool, tool_input: output.args, cwd: directory,
       });
+      if (answer?.refuse) throw new Error(answer.refuse); // opencode gives the model the message
       if (answer?.tool_input && output.args) Object.assign(output.args, answer.tool_input);
     },
 

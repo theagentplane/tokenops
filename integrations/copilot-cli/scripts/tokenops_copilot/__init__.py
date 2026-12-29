@@ -10,9 +10,10 @@ COPILOT_CLI = surface.Surface(
     # No data_env: the skills run in the model's shell, which lacks COPILOT_PLUGIN_DATA, so hooks
     # and skills share ~/.tokenops/copilot-cli.
     cannot={
-        **{s: "Copilot CLI's hooks cannot hold a message" for s in ("resume_guard", "cap")},
+        "resume_guard": "Copilot CLI's hooks cannot hold a message",
         "caveman": "TokenOps can only load it in Claude Code",
     },
+    session_env=("COPILOT_AGENT_SESSION_ID",),
     cache_writes=False,  # Copilot bills AI credits; a break shows up as uncached input
     ttl=300,
     window="day",

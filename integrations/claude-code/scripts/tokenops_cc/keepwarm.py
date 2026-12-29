@@ -25,8 +25,10 @@ import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tokenops_core import modes, prices, settings
+from tokenops_core import governor, modes, prices, settings
 from tokenops_core.sessions import epoch
+
+from . import guard
 
 MARK = "TokenOps keep-warm ping"
 MESSAGE = (
@@ -309,6 +311,9 @@ def _send(sid: str, state: dict, path: str, due: float, clock, sleep) -> str | N
             break
         offline = True
         sleep(STEP)
+    if governor.capped(guard.event(governor.PROMPT, {"session_id": sid, "transcript_path": path})):
+        _why(sid, state, "a spend cap is reached")
+        return None
     state["pinged"] = {"ts": now["ts"], "usd": now["context"] * _rates(now["model"])[0]}
     save(sid, state)
     return MESSAGE

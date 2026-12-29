@@ -4,9 +4,10 @@ agy sends camelCase JSON: ``conversationId``, ``transcriptPath``, ``lastUserInpu
 event, ``invocationNum`` (``PreInvocation``, 0 for a turn's first model call) or ``toolCall``
 {name, args} and ``error`` (``PreToolUse``, ``PostToolUse``). Output is parsed strictly: a
 ``PreInvocation`` result is only ``injectSteps`` and ``terminationBehavior``; ``PreToolUse``
-``overwrite`` is merged over the tool's arguments. ``PostToolUse`` gets no tool output, so the
-governor's tool policies cannot judge it (``CAN``): agy gets the resume guard, the spend cap and
-smart RTK.
+``overwrite`` is merged over the tool's arguments and ``decision: "deny"`` with a ``reason``
+refuses the call. ``PostToolUse`` gets no tool output, so the
+governor's tool policies cannot judge it (``CAN``): agy gets the resume guard, the spend caps
+and smart RTK.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import os
 import re
 import shlex
 
-from tokenops_core import governor, layout, mcp_auto, modes, rtk
+from tokenops_core import caps, governor, layout, mcp_auto, modes, rtk
 from tokenops_core.governor import Can, Event
 from tokenops_core.sessions import last_response
 
@@ -68,7 +69,7 @@ def report_format(transcript: str) -> str:
     return "text" if "antigravity-cli" in parts else "plain"
 
 
-def run_command(text: str, transcript: str = "") -> dict | None:
+def run_command(text: str, transcript: str = "", payload: dict | None = None) -> dict | None:
     """Answer /tokenops:doctor, :saver and :prices here, so they cost no model call.
 
     agy names a plugin's skill ``<plugin>:<skill>``, so the menu shows ``/tokenops:doctor``. The older
@@ -85,6 +86,9 @@ def run_command(text: str, transcript: str = "") -> dict | None:
     if name not in COMMANDS:
         return None
     import tokenops_cli
+
+    payload = payload or {}
+    caps.answering(payload.get("conversationId") or "", _project(payload))
 
     args = shlex.split(words[1] if len(words) > 1 else "")
     markdown = False
@@ -128,7 +132,14 @@ def session_start(payload: dict) -> dict | None:
     return None
 
 
-CAN = frozenset({Can.BLOCK, Can.COMMAND})
+CAN = frozenset({Can.BLOCK, Can.COMMAND, Can.REFUSE})
+
+
+def _project(payload: dict) -> str:
+    """The workspace folder's name: agy's payload has no folder, its prompt history does."""
+    if not any(c.get("project") for c in caps.load()) and "lastUserInput" not in payload:
+        return ""  # no cap needs it: do not read the history on every tool call
+    return transcripts.workspaces().get(payload.get("conversationId") or "", "")
 
 
 def _event(kind: str, payload: dict, **fields) -> Event:
@@ -139,6 +150,8 @@ def _event(kind: str, payload: dict, **fields) -> Event:
         payload.get("conversationId") or "",
         last=lambda: last_response(events()),
         calls=lambda: governor.session_calls(events()),
+        log=path,
+        project=_project(payload),
         **fields,
     )
 
@@ -146,7 +159,9 @@ def _event(kind: str, payload: dict, **fields) -> Event:
 def pre_invocation(payload: dict, now: float | None = None) -> dict | None:
     if payload.get("invocationNum"):
         return None  # a follow-up call inside the turn
-    answered = run_command(payload.get("lastUserInput") or "", payload.get("transcriptPath") or "")
+    answered = run_command(
+        payload.get("lastUserInput") or "", payload.get("transcriptPath") or "", payload
+    )
     if answered:
         return answered
     prompt = payload.get("lastUserInput") or ""
@@ -169,9 +184,9 @@ def _command(payload: dict) -> str:
 
 def pre_tool_use(payload: dict) -> dict | None:
     command = _command(payload) if rtk_status().startswith("on") else ""
-    if not command:
-        return None
     d = governor.handle(_event(governor.BEFORE_TOOL, payload, command=command), CAN)
+    if d.refuse:
+        return {"decision": "deny", "reason": d.refuse}
     return {"overwrite": {"CommandLine": d.command}} if d.command else None  # agy still asks
 
 

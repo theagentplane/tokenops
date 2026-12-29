@@ -6,7 +6,7 @@ with a JSON payload: ``SessionStart`` {session_id}, ``Prompt`` {session_id, prom
 tool_output} (``tool.execute.before`` / ``.after``). Each is turned into a governor ``Event`` and the
 ``Decision`` into an agent-neutral answer the plugin applies: ``{"block": text}`` shows the text
 and stops the prompt before any model call; ``{"tool_input": {...}}`` is merged over the tool's
-arguments; after a tool, ``output`` replaces what the model reads, ``context`` is appended and
+arguments; ``{"refuse": text}`` refuses the call; after a tool, ``output`` replaces what the model reads, ``context`` is appended and
 ``stop`` aborts the turn.
 """
 
@@ -17,7 +17,7 @@ import re
 
 from tokenops_core import diagnostics, governor, mcp_auto, modes, rtk, settings
 from tokenops_core.governor import Can, Event
-from tokenops_core.sessions import last_response
+from tokenops_core.sessions import last_response, project_name
 
 from . import store
 
@@ -58,7 +58,7 @@ def session_start(payload: dict) -> dict | None:
 
 #: opencode's plugin hooks carry every decision: the plugin stops a prompt before the model call,
 #: rewrites tool arguments, replaces or extends tool output and aborts the turn.
-CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.OUTPUT, Can.STOP})
+CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.REFUSE, Can.OUTPUT, Can.STOP})
 
 
 def _event(kind: str, payload: dict, **fields) -> Event:
@@ -67,7 +67,9 @@ def _event(kind: str, payload: dict, **fields) -> Event:
         kind,
         sid,
         last=lambda: last_response(store.read(sid)[0]) if sid else None,
-        calls=lambda: governor.session_calls(store.read(sid)[0]) if sid else [],
+        calls=lambda: governor.session_calls(*store.family_events(sid)) if sid else [],
+        owner=lambda: store.root(sid) if sid else "",
+        project=project_name(payload.get("cwd")),
         **fields,
     )
 
@@ -88,9 +90,10 @@ def _command(payload: dict) -> str:
 
 def before_tool(payload: dict) -> dict | None:
     command = _command(payload) if rtk_status().startswith("on") else ""
-    if not command:  # on Windows opencode's bash tool is PowerShell: the governor's default
-        return None
+    # on Windows opencode's bash tool is PowerShell: the governor's default
     d = governor.handle(_event(governor.BEFORE_TOOL, payload, command=command), CAN)
+    if d.refuse:
+        return {"refuse": d.refuse}
     return {"tool_input": {"command": d.command}} if d.command else None
 
 

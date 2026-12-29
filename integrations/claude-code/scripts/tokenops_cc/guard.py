@@ -13,7 +13,7 @@ import os
 
 from tokenops_core import governor
 from tokenops_core.governor import Can, Event
-from tokenops_core.sessions import epoch
+from tokenops_core.sessions import epoch, project_name
 
 TAIL_BYTES = 4_000_000
 
@@ -56,7 +56,7 @@ def last_response(transcript_path: str) -> dict | None:
 
 #: What Claude Code's hooks can do for the governor (``tokenops_core.governor``). ``rtk`` adds
 #: ``Can.OUTPUT`` for the tool results it knows how to rebuild.
-CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.STOP})
+CAN = frozenset({Can.BLOCK, Can.CONTEXT, Can.COMMAND, Can.REFUSE, Can.STOP})
 
 
 def calls(transcript_path: str) -> list:
@@ -78,6 +78,8 @@ def event(kind: str, payload: dict, **fields) -> Event:
         payload.get("session_id") or "unknown",
         last=lambda: last_response(path),
         calls=lambda: calls(path),
+        log=path,
+        project=project_name(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd")),
         **fields,
     )
 

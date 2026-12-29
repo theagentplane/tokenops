@@ -111,7 +111,7 @@ def test_a_policy_can_be_turned_off_and_prune_turned_on(gov):
     assert d.output is not None and "Doc 1 explains" not in d.output and "return 7" in d.output
 
 
-def test_spend_cap_holds_the_prompt_once(gov):
+def test_spend_cap_holds_every_prompt_until_it_is_lifted(gov):
     from tokenops_core import settings
 
     settings.save_config({"saver": True, "cap": {"usd": 1.0, "per": "session"}})
@@ -122,9 +122,7 @@ def test_spend_cap_holds_the_prompt_once(gov):
     assert not gov.handle(prompt(under), ALL).block
     held = gov.handle(prompt(over), ALL)
     assert "your cap is $1.00" in held.block and "$1.10" in held.block
-    assert not gov.handle(prompt(over), ALL).block  # sending again goes through
-    more = [*over, _call(gov, 0.30, now)]  # another quarter of the cap: warn again
-    assert gov.handle(prompt(more), ALL).block
+    assert gov.handle(prompt(over), ALL).block  # sending it again does not help
 
 
 def test_daily_cap_counts_other_sessions_today(gov):
@@ -341,7 +339,7 @@ def test_codex_and_antigravity_get_the_spend_cap(monkeypatch, plugin):
 
     settings.save_config({"saver": True, "cap": {"usd": 0.5}})
     spent = [Call(ts=time.time(), cost=0.9, model="gpt-5", usage={}, gap=None)]
-    monkeypatch.setattr(governor, "session_calls", lambda events: spent)
+    monkeypatch.setattr(governor, "session_calls", lambda *logs: spent)
     if plugin == "codex":
         out = hooks.user_prompt_submit({"session_id": "x", "transcript_path": "", "prompt": "hi"})
         assert out["decision"] == "block" and "$0.90" in out["reason"]

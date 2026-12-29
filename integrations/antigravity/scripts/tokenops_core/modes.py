@@ -18,7 +18,7 @@ SAVERS = {
     "rtk": "compacts shell output with RTK",
     "trim": "cuts a very large tool result to its start and end",
     "loop_guard": "stops a call that keeps returning the same thing",
-    "cap": "holds the next message at your spend cap",
+    "cap": "stops the agent at your spend caps until you lift them",
     "prune": "hides comments and docstrings in code the agent reads",
     "caveman": "asks for terse replies, with caveman's own rules",
     "mcp": "switches off MCP servers you never call or that never start",
@@ -66,10 +66,16 @@ def why_not(name: str) -> str:
     return s.cannot.get(name, "")
 
 
+def _caps(config: dict) -> list[dict]:
+    from . import caps
+
+    return caps.load(config)
+
+
 def mode(name: str, config: dict | None = None) -> str:
     """``on``, ``off`` or ``ab``. Also reads what 0.5 and earlier plugins wrote."""
     config = settings.load_config() if config is None else config
-    if why_not(name) or (name == "cap" and not (config.get("cap") or {}).get("usd")):
+    if why_not(name) or (name == "cap" and not _caps(config)):
         return "off"
     chosen = config.get("savers")
     value = chosen.get(name) if isinstance(chosen, dict) else None
@@ -133,8 +139,8 @@ def set_mode(config: dict, words: list[str]) -> str:
             return f"{surface.current().name} cannot run {name}: {why_not(name)}"
         if name in NO_AB and value == "ab":
             return f"{name} can be on or off: {NO_AB[name]}"
-        if name == "cap" and value == "on" and not config.get("cap"):
-            return "Set an amount first: saver cap <dollars> [day|session]"
+        if name == "cap" and value == "on" and not _caps(config):
+            return "Set an amount first: saver cap <dollars> [session|day|week]"
         chosen[name] = value
     config["savers"] = chosen
     return ""
@@ -150,7 +156,7 @@ def status_lines(tools: dict[str, str]) -> list[str]:
         elif value != "off" and tools.get(name, "on").startswith("off"):
             value, note = "off", tools[name][3:].strip(" ()")
         elif name == "cap" and value == "off":
-            note = "set one with: cap <dollars> [day|session]"
+            note = "set one with: cap <dollars> [session|day|week]"
         elif value == "ab":
             note = f"{what} (in a random half of sessions)"
         lines.append(f"  {name:12s}  {value:3s}  {note}")
