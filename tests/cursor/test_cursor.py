@@ -406,7 +406,8 @@ def test_user_hooks_are_added_once_and_keep_the_users_own(tmp_path):
     file.parent.mkdir(parents=True)
     mine = {"command": "./mine.sh"}
     file.write_text(json.dumps({"version": 1, "hooks": {"stop": [mine], "sessionEnd": [mine]}}))
-    assert "Added TokenOps' hooks" in user_hooks.install()
+    added = user_hooks.install()
+    assert "Added TokenOps' hooks" in added
     hooks = json.loads(file.read_text(encoding="utf-8"))["hooks"]
     assert hooks["stop"][0] == mine and hooks["sessionEnd"] == [mine]
     plugin = json.loads((EXT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
@@ -417,11 +418,14 @@ def test_user_hooks_are_added_once_and_keep_the_users_own(tmp_path):
         assert user_hooks.covers(event)
     assert hooks["preToolUse"][0]["matcher"] == "Shell"
     before = file.read_bytes()
-    assert user_hooks.install() == "" and file.read_bytes() == before
-    assert "Took TokenOps' hooks out" in user_hooks.remove()
+    again = user_hooks.install()
+    assert again == "" and file.read_bytes() == before
+    removed = user_hooks.remove()
+    assert "Took TokenOps' hooks out" in removed
     kept = json.loads(file.read_text(encoding="utf-8"))["hooks"]
     assert kept == {"stop": [mine], "sessionEnd": [mine]}
-    assert "has no hooks" in user_hooks.remove()
+    removed = user_hooks.remove()
+    assert "has no hooks" in removed
 
 
 def test_user_hooks_of_a_moved_plugin_are_replaced(tmp_path):
@@ -444,7 +448,8 @@ def test_a_hooks_file_we_cannot_read_is_left_alone(tmp_path, text):
     file = tmp_path / ".cursor" / "hooks.json"
     file.parent.mkdir(parents=True)
     file.write_text(text)
-    assert "did not change" in user_hooks.install() and "did not change" in user_hooks.remove()
+    added, removed = user_hooks.install(), user_hooks.remove()
+    assert "did not change" in added and "did not change" in removed
     assert file.read_text() == text
 
 
