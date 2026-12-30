@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.16.1] - 2026-12-30
+
+Compatible: one fix, for Codex on a ChatGPT plan; the SDK and the other agents behave as before. Update
+your plugin to get it; its README says how. Plugin versions: Claude Code 0.13.1; Codex, Gemini CLI and
+Antigravity 0.9.1; opencode, Copilot CLI and Pi 0.8.1; Qwen Code 0.7.1; Cursor 0.4.1.
+
 ### Fixed
 
 - Codex resume guard: on a ChatGPT plan it holds a message after 2 hours idle instead of 30 minutes,

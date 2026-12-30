@@ -46,8 +46,13 @@ pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://
 
 ## Cutting a release
 
+Releases go out on Wednesdays and Saturdays when something users would notice has merged.
+
 1. Move the `CHANGELOG.md` `[Unreleased]` items under a new version heading with
-   today's date; start a fresh empty `[Unreleased]`.
+   today's date; start a fresh empty `[Unreleased]`. This section is the release
+   note: write it for users, short and plain, grouped by what they get. The
+   Release workflow puts it at the top of the GitHub Release, above the list of
+   PRs, and stops if it is missing (`python scripts/release-notes.py X.Y.Z` shows it).
 2. Bump `__version__` in `src/tokenops/_version.py` (the only place the version
    lives; `pyproject.toml` reads it) following SemVer.
 3. Bump the version of every agent plugin whose files changed since the last tag
@@ -59,12 +64,13 @@ pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://
    - Branch: `main` (the commit that has the version bump)
    - Tag (optional): e.g. `v0.1.0` — leave empty to use `v{version}` from
      `src/tokenops/_version.py`
-4. The workflow will, in one run:
-   1. Require the tag to match `src/tokenops/_version.py`
+5. The workflow will, in one run:
+   1. Require the tag to match `src/tokenops/_version.py` and `CHANGELOG.md` to have a
+      release note for the version
    2. Build a CycloneDX SBOM of a clean install of the wheel (the `sbom` job, same
       steps as the per-PR `sbom` check), then build sdist/wheel and `twine check`
    3. Create and push the git tag
-   4. Create the GitHub Release (attaches the dist artifacts and `agent-tokenops-X.Y.Z.cdx.json`)
+   4. Create the GitHub Release with the release note (attaches the dist artifacts and `agent-tokenops-X.Y.Z.cdx.json`)
    5. Move the `stable` branch to the release commit. Plugin installs follow
       `stable` (Codex `--ref stable`, `git clone -b stable`, Antigravity's
       `tree/stable` URL), so users get releases only, never every merge to `main`.

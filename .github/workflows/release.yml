@@ -79,6 +79,14 @@ jobs:
         # Agents only update a plugin whose version moved (Claude Code says "already latest").
         run: python scripts/check-plugin-versions.py
 
+      - name: Release note from CHANGELOG.md
+        # Fails here, before anything is tagged, when the version has no changelog section.
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          python scripts/release-notes.py "${VERSION}" > "${RUNNER_TEMP}/release-note.md"
+          cat "${RUNNER_TEMP}/release-note.md"
+
       - name: Build sdist and wheel
         run: |
           pip install "build>=1.2"
@@ -142,6 +150,7 @@ jobs:
 
           gh release create "${TAG}" dist/* "agent-tokenops-${VERSION}.cdx.json" \
             --title "agent-tokenops ${VERSION}" \
+            --notes-file "${RUNNER_TEMP}/release-note.md" \
             --generate-notes \
             --target "$GITHUB_SHA"
 
