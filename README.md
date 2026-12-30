@@ -348,9 +348,12 @@ prompt, so the resume guard does not run here, and a spend cap refuses tool call
 ```
 git clone -b stable https://github.com/theagentplane/tokenops
 cp -R tokenops/integrations/cursor ~/.cursor/plugins/local/tokenops
+~/.cursor/plugins/local/tokenops/bin/tokenops hooks install
 ```
 
-On Windows (PowerShell): `Copy-Item -Recurse tokenops\integrations\cursor $HOME\.cursor\plugins\local\tokenops`.
+On Windows (PowerShell): `Copy-Item -Recurse tokenops\integrations\cursor $HOME\.cursor\plugins\local\tokenops`,
+then `& "$HOME\.cursor\plugins\local\tokenops\bin\tokenops.cmd" hooks install`. The second command adds
+TokenOps to `~/.cursor/hooks.json`, because Cursor's new app does not run a plugin's hooks.
 Then run **Developer: Reload Window** and check that TokenOps is listed under **Customize**.
 
 | Run | Command |
